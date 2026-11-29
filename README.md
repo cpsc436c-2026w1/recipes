@@ -10,22 +10,6 @@ change the names and the data to your own.
 
 The course recommends the recipes and does not require them: a team may copy a whole recipe, take one part of it, or build that part its own way.
 
-**Changes since 24 Nov** (if you cloned before, clone again: `git pull` will report unrelated histories):
-
-- "Checkpoint 2 starting routes" below: one offline starting route for each project shape.
-- Two new ways to find a recipe: "Recipes by problem" and "Recipes by design item" (also in `index.json`). `llms.txt`
-  lists every extension and says what this repository does not show.
-- "Using more than one recipe": what to check when your project takes parts from several.
-- Every extension README has "Copy and test in your project".
-- First deploys of parts that bill while idle (streams, search collections, Fargate) show what they cost idle and
-  how to check they are gone.
-- The gateway's budget refusals (team budget, key budget) are explained separately; the Lambda concurrency of a team
-  lease and the Athena scan limit have their own steps.
-- `project-skeleton`'s clean-up keeps lake resources another recipe made. The Fargate scripts of
-  `dashboard-chat/ext-shiny-app` stop with an error when a lookup is refused.
-- `project-skeleton`: the reply check `grounded()` now refuses a reply that states a count the tool did not return,
-  also when a count it did return stands beside it. If you copied `rep-genai-first/genai.py`, copy it again.
-
 ## Checkpoint 2 starting routes
 
 Pick the route for your project shape. From the root of your clone, run `cd project-skeleton && uv sync` once.
@@ -57,7 +41,7 @@ practice behind it. Comments in the code that start with `Decision (...)` point 
 The project skeleton recipe has one `rep-<name>/` folder for each project shape in place of `main/`
 and `ext-*`, and its README compares them in one table.
 
-## Course constraints every recipe keeps
+## Course constraints for every recipe
 
 1. **Region and names.** Everything runs in `ca-central-1`. Every resource name starts with `$PREFIX` (default
    `recipe`). Teammates who share an account each set their own: `PREFIX=recipe-ana`.
