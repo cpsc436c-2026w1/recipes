@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+data/*.parquet
+output/traces.jsonl
+output/spans.jsonl
+ext-guardrails-redteam/data/
+state/
+build/
+.local/
