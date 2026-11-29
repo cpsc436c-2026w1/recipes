@@ -29,8 +29,9 @@ you are an assistant, follow these rules when you use a recipe or change one.
 The README section "Using more than one recipe" says what to check. In short:
 
 - Try each recipe on its own first, under its own `PREFIX`, and clean it up under that prefix. In the team's project,
-  run every part under one `PREFIX` (the lake recipes share one bucket; `lambda-dynamodb` uses the tables of
-  `dynamodb`).
+  run every part under one `PREFIX`, and rename what two recipes name the same (`$PREFIX-api` in `project-skeleton`
+  and `lambda-dynamodb`; `$PREFIX-updates` in `project-skeleton` and `streaming-ingestion`). The lake recipes share
+  one bucket on purpose, and `lambda-dynamodb` uses the tables of `dynamodb`.
 - Copy what the team takes into the team's repository ("Copy and test in your project" in an extension README,
   "Adapt it" in a recipe README). Keep each copied recipe folder as its own uv project, or merge them as the README
   says.

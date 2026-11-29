@@ -234,9 +234,13 @@ Each recipe was written and tested on its own, so every join between two of them
 2. **Try each recipe on its own first, under its own prefix** (`PREFIX=t07-ingest`, `PREFIX=t07-chat`), and clean it
    up under that prefix. A recipe's clean-up deletes by name under `$PREFIX` or by the recipe's ledger
    (`state/ledger.jsonl`, one line for each resource its scripts created), so it leaves another prefix alone.
-   **In your project, run every part under one `PREFIX`.** The lake recipes then share one bucket,
-   `$PREFIX-lake-<account>`, as their READMEs say, and `lambda-dynamodb` finds the tables of `dynamodb`, which it
-   needs under its own `PREFIX`, made with `KEEP=1`.
+   **In your project, run every part under one `PREFIX`, with your own names for your resources.** Unchanged, some
+   recipes use the same name after the prefix: `project-skeleton` and `lambda-dynamodb` both make a function
+   `$PREFIX-api` and its role, and `project-skeleton` and `streaming-ingestion` both make a stream and a table
+   `$PREFIX-updates`. Rename one of each pair before both run under one prefix. Two kinds of sharing are intended:
+   the lake recipes share one bucket, `$PREFIX-lake-<account>`, its workgroups and the run log, as their READMEs
+   say, and `lambda-dynamodb` uses the tables of `dynamodb`, which it needs under its own `PREFIX`, made with
+   `KEEP=1`.
 3. **Copy what you take into your own repository.** Each extension README has "Copy and test in your project" (which
    folders to copy, keeping the relative paths). Each recipe README has "Adapt it" (where your fields, keys and
    data go). Change the names and the data to your own.
