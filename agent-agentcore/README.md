@@ -152,7 +152,7 @@ Eval:
 
 ### Where each part runs
 
-| Part | Files | Laptop, offline | Laptop, against your team sandbox | In AWS |
+| Part | Files | Laptop, offline | Sandbox terminal (CloudShell, or your laptop after sign-in) | In AWS |
 |---|---|---|---|---|
 | Agent and hooks | `main/agent.py`, `main/hooks.py`, `main/contracts.py` | yes, on the stub model | yes, `--model gateway` | on AgentCore Runtime |
 | Tools | `main/tools.py`, `main/store.py` | yes, in memory | `--tools gateway`: through the Gateway | Lambda function behind the Gateway, two DynamoDB tables |
@@ -190,7 +190,9 @@ uv run --env-file .env inspect eval evals/task.py -T backend=gateway     # 6 req
 
 1. In `.env`, set `PREFIX` to a name of your own (`recipe-<you>`), and leave the three role settings empty to let
    the recipe create the roles.
-2. Sign in to the sandbox (`aws sso login`, then `aws sts get-caller-identity`).
+2. Open a sandbox terminal: a terminal signed in to your team sandbox, which is AWS CloudShell, or your laptop after
+   sign-in (`aws sso login`, or the sign-in your team uses; not needed in CloudShell). Check the account with
+   `aws sts get-caller-identity`.
 3. Deploy, call the Runtime, then clean up.
 
 ```bash

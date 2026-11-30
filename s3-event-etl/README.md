@@ -112,8 +112,9 @@ A team keeps 2 to 5 of these per story, with its own numbers.
 ## Run it
 
 > ⚠️ Commands run in two places. Offline commands run in a terminal on your laptop, in the copied recipe folder, and
-> need no AWS account. Live commands run in a terminal with your lease's credentials active, in the same folder, in
-> `ca-central-1`.
+> need no AWS account. Live commands run in a **sandbox terminal**, in the same folder, in `ca-central-1`.
+> A sandbox terminal is a terminal signed in to your team sandbox: AWS CloudShell, or your laptop after sign-in.
+> CloudShell does not have `uv`: install it there first.
 
 From your laptop, in a terminal in the recipe folder (offline):
 
@@ -125,12 +126,13 @@ uv run behave             # the scenarios of the Requirements; none should fail
 
 ### Run it live
 
-From a terminal with your lease's credentials, in the recipe folder. First choose a short lowercase prefix that no
-other resource in your lease uses, set the region, and check the account:
+From a sandbox terminal (CloudShell, or your laptop after sign-in), in the recipe folder. First sign in, choose a
+short lowercase prefix that no other resource in your lease uses, set the region, and check the account:
 
 ```bash
 export PREFIX=etl-yourname
 export AWS_DEFAULT_REGION=ca-central-1
+aws sso login                        # or the sign-in your team uses; not needed in CloudShell
 export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 echo "$ACCOUNT_ID"                   # must be your lease's account; stop if it is not
 export ALERT_EMAIL=you@example.com
@@ -292,7 +294,7 @@ runs; a run already started goes on until it ends.
 Against the 30 USD lease: 0.41% for the session; the one loading run is 0.08%. The three failures cost three times a
 load, and a real hang at the job's 10-minute timeout would cost 2 DPU × 10 min = 0.147 USD.
 
-Clean up from the terminal with your lease's credentials, in the recipe folder, with the same `PREFIX`. First check
+Clean up from the sandbox terminal, in the recipe folder, with the same `PREFIX`. First check
 that no load is running: `uv run python scripts/etl.py runs` must show no `RUNNING` run (a run ends within the job's
 10-minute timeout; with Athena, the Athena console's query history must show no running query). Then list, read the
 list, and delete:

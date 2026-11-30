@@ -181,8 +181,8 @@ delivery id), `{"fault": "late", "delivery_id", "event_id"}`, `{"fault": "never"
 ## Run it
 
 > ⚠️ Commands run in two places. Offline commands run in a terminal on your laptop, in the copied recipe folder, and
-> need no AWS account. AWS commands run in a laptop terminal (or CloudShell) in the same folder, with your lease's
-> credentials active and the region set to `ca-central-1`. Running an AWS command with another account's credentials
+> need no AWS account. AWS commands run in a **sandbox terminal**, in the same folder, with the region set to
+> `ca-central-1`. A sandbox terminal is a terminal signed in to your team sandbox: AWS CloudShell, or your laptop after sign-in. Running an AWS command with another account's credentials
 > creates resources there.
 
 From your laptop, in a terminal in the recipe folder (offline):
@@ -201,13 +201,14 @@ The plain `--to local` target sends into this recipe's stand-in pipeline, which 
 
 The local replay writes `evidence/try1/sent.jsonl`, one line per delivery; speed 0 sends without waiting.
 
-From a terminal with your lease's credentials, in the recipe folder (a stream bills by the hour while it exists, so
-delete it right after the replay). First choose a short lowercase prefix that no other resource in your lease uses,
-and check that the account is your lease's:
+From a sandbox terminal (CloudShell, or your laptop after sign-in), in the recipe folder (a stream bills by the hour
+while it exists, so delete it right after the replay). First sign in, choose a short lowercase prefix that no other
+resource in your lease uses, and check that the account is your lease's:
 
 ```bash
 export PREFIX=recipe-yourname
 export AWS_DEFAULT_REGION=ca-central-1
+aws sso login                                                     # or the sign-in your team uses; not needed in CloudShell
 aws sts get-caller-identity                                       # the Account must be your lease's; stop if not
 uv run python scripts/lake.py up                                  # the shared bucket and workgroups, if missing
 uv run python scripts/live_run.py stream-up                       # 1 provisioned shard; prints "created  Kinesis stream ..."
@@ -282,7 +283,7 @@ Where your SIM01 has more than one such folder, the replayer stops and names the
 uv run python sim/replay.py SIM01 --run-id team-try1 --to local --target replay:discard --data-dir ~/your-team-repo/sim/data --source orders
 ```
 
-To send your lines into your own system, run the same command with your lease's credentials active (as for the AWS
+To send your lines into your own system, run the same command in the sandbox terminal (as for the AWS
 commands above), with `--to kinesis --target <your stream>` or `--to s3 --target <your bucket>` in place of
 `--to local --target replay:discard`. The `s3` target writes under `raw/trip-events/`, whatever your source folder
 is called.
@@ -371,7 +372,7 @@ what the checked system bills on its own: a provisioned shard left up for a mont
 
 Remove everything:
 
-From the terminal with your lease's credentials, in the recipe folder, with the same `PREFIX` the run used:
+From the sandbox terminal, in the recipe folder, with the same `PREFIX` the run used:
 
 ```bash
 export PREFIX=recipe-yourname

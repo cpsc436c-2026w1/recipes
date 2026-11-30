@@ -118,8 +118,9 @@ offline. A team keeps 2 to 5 of these per story, with its own numbers.
 ## Run it
 
 > ⚠️ Commands run in two places. Offline commands run in a terminal on your laptop, in the copied recipe folder, and
-> need no AWS account. Live commands run in a terminal with your lease's credentials active (a laptop terminal, or
-> CloudShell with `uv` installed), in the same folder, in `ca-central-1`.
+> need no AWS account. Live commands run in a **sandbox terminal**, in the same folder, in `ca-central-1`.
+> A sandbox terminal is a terminal signed in to your team sandbox: AWS CloudShell, or your laptop after sign-in.
+> CloudShell does not have `uv`: install it there first.
 
 From your laptop, in a terminal in the recipe folder (offline):
 
@@ -133,12 +134,13 @@ Fix any failure before you deploy.
 
 ### Run it live
 
-From a terminal with your lease's credentials, in the recipe folder. First choose a short lowercase prefix that no
-other resource in your lease uses, set the region, and check the account and `uv`:
+From a sandbox terminal (CloudShell, or your laptop after sign-in), in the recipe folder. First sign in, choose a
+short lowercase prefix that no other resource in your lease uses, set the region, and check the account and `uv`:
 
 ```bash
 export PREFIX=cost-yourname
 export AWS_DEFAULT_REGION=ca-central-1 AWS_REGION=ca-central-1
+aws sso login                        # or the sign-in your team uses; not needed in CloudShell
 aws sts get-caller-identity          # the Account must be your lease's; stop if it is not
 uv --version                         # install uv first if this fails (CloudShell does not have it)
 ```
@@ -300,7 +302,7 @@ at your size and give your stated rates (`RUNS_PER_DAY`, `DEMO_HOURS`, `BUSY_MON
 
 Remove everything:
 
-From the terminal with your lease's credentials, in the recipe folder, with the same `PREFIX` the run used:
+From the sandbox terminal, in the recipe folder, with the same `PREFIX` the run used:
 
 ```bash
 export PREFIX=cost-yourname

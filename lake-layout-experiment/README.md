@@ -147,8 +147,10 @@ Table format, every layout: `pickup_time` (timestamp, from `pickup_datetime`), `
 ## Run it
 
 > ⚠️ Commands run in two places. Offline commands run in a terminal on your laptop, in the copied recipe folder, and
-> need no AWS account. Live commands run in a laptop terminal in the same folder, with your lease's credentials
-> active, in `ca-central-1`.
+> need no AWS account. Live commands run in a **sandbox terminal**, in the same folder, in `ca-central-1`.
+> A sandbox terminal is a terminal signed in to your team sandbox: AWS CloudShell, or your laptop after sign-in.
+> For this recipe's live run use your laptop: the run takes most of an hour, and CloudShell ends a session after 20 to
+> 30 minutes without keyboard input.
 
 Offline, no account: DuckDB writes the four layouts as local folders (the Iceberg pair is a labelled stand-in: data
 files and a metadata file with the partition spec and one snapshot per write; real Iceberg is checked live) and runs
@@ -166,7 +168,7 @@ uv run python experiment.py clean --offline --yes
 
 ## Run it live
 
-From a laptop terminal with your lease's credentials, in the recipe folder. Set the prefix, the region and the
+From a sandbox terminal on your laptop (after sign-in), in the recipe folder. Sign in, then set the prefix, the region and the
 spend limit before the build (the build chooses its plan with `MAX_USD`; a different limit needs a new build), and
 check the account:
 
@@ -174,6 +176,7 @@ check the account:
 export PREFIX=layout-yourname
 export AWS_DEFAULT_REGION=ca-central-1
 export MAX_USD=2.00
+aws sso login                        # or the sign-in your team uses; not needed in CloudShell
 aws sts get-caller-identity          # the Account must be your lease's; stop if it is not
 ```
 

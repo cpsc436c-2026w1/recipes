@@ -259,8 +259,10 @@ Each recipe was written and tested on its own, so every join between two of them
 
 - **Clone.** On your laptop or in CloudShell, run `git clone https://github.com/cpsc436c-2026w1/recipes` and `cd`
   into the recipe folder you need (short link to the repository: ilm.wiki/436c/recipes).
-- **Account and region.** Run AWS steps in your course sandbox, in `ca-central-1`. AWS CloudShell, opened in your
-  sandbox, has the AWS CLI and Python.
+- **Account and region.** Run AWS steps from a **sandbox terminal**, in `ca-central-1`. A sandbox terminal is a
+  terminal signed in to your team sandbox: AWS CloudShell, or your laptop after sign-in. CloudShell, opened in your
+  sandbox, is signed in already and has the AWS CLI and Python. On your laptop, sign in first (`aws sso login`, or
+  the sign-in your team uses). Either way, check the account before a live command: `aws sts get-caller-identity`.
 - **uv.** Install [uv](https://docs.astral.sh/uv/). It installs Python and each recipe's packages.
 - **Try first, read after.** `uv run pytest -q` and `DRY=1` show what a recipe does before it touches your account.
 
