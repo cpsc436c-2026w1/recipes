@@ -14,8 +14,7 @@ median Data scanned beside the billed MB, overlapping ranges marked, and the cos
 
 Your system answers queries from a table in S3 through Athena (or DuckDB in a Lambda function) and your experiment
 compares two layouts of that table: you want to pick the layout before the table grows and to know whether the
-layout changes the bill. It is worth having the build and one size by Checkpoint 2 (Tue Dec 1) and the full run for
-the final hand-in (Tue Dec 15). The experiment write-up in the course template is `experiments/lake-layout.md`.
+layout changes the bill. Start with the build and one size; the full run is for the final hand-in (Tue Dec 15). The experiment write-up in the course template is `experiments/lake-layout.md`.
 
 ## Main scenario
 

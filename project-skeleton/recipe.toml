@@ -12,7 +12,7 @@ secondary = ["static HTML page (skeleton/page.py)", "DuckDB as the offline stand
              "moto as the offline stand-in for AWS"]
 region = "ca-central-1"
 cost_one_run = "under 0.05 USD for all three representatives (sum of AWS bulk price list rates, ca-central-1, read 2026-11-13; not measured); the Kinesis shard bills 0.0165 USD per hour until clean_up.py runs"
-summary = "The first slice, due at Checkpoint 2 (live updates, stored, in the lake, one number on a page), in three project shapes: lakehouse first, operational first, generative AI first"
+summary = "A first slice (live updates, stored, in the lake, one number on a page), in three project shapes: lakehouse first, operational first, generative AI first"
 
 # What the recipe teaches
 [[practices]]

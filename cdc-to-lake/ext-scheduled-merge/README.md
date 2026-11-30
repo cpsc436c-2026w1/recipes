@@ -1,8 +1,7 @@
 # Extension: an hourly merge into one trips table, with counts that late events correct
 
 **Use this if your system** lands events or updates in S3 and keeps a table of each item's latest state, with
-summaries by day, week or month that late, repeated or corrected events must correct. Needed at Checkpoint 2
-(Tue Dec 1).
+summaries by day, week or month that late, repeated or corrected events must correct.
 
 **What it adds.** Every hour an EventBridge Scheduler schedule calls a Lambda function. The function takes the raw JSON
 Lines objects under `raw/trip-events/dt=<arrival day>/` that no earlier run merged, sets aside an object with a broken

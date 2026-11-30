@@ -1,8 +1,8 @@
 # Extension: compaction by a rule, snapshot expiry, on a schedule
 
 **Use this if your system** writes small files into a lake table (a stream consumer, a Firehose delivery or an hourly
-`MERGE`) and a query reads many days of them. Needed by Checkpoint 2 (Tue Dec 1) for the rule and the nightly run,
-and at the final hand-in (Tue Dec 15) with the before-and-after measurement.
+`MERGE`) and a query reads many days of them. Start with the rule and the nightly run; the before-and-after
+measurement belongs to the final hand-in (Tue Dec 15).
 
 **What it adds.** Athena's `OPTIMIZE ... REWRITE DATA USING BIN_PACK` rewrites the many small files a streaming writer
 commits into fewer, larger ones. `VACUUM` expires snapshots older than the table's 7-day limit in
@@ -212,7 +212,7 @@ line when the function raised: a refused `OPTIMIZE` or a table it could not coun
 `marked` and its `moved_days`, or `"run_state": "failed"` with the days whose copy failed in `failed_days`. In
 either failure, read the run's `error_text` in the run log `$PREFIX-runs` (job `compact-days`) before you leave the
 schedule on. Leave the schedule installed until you have recorded a nightly
-run for Checkpoint 2, and clean up afterwards (Cost and clean-up).
+run, and clean up afterwards (Cost and clean-up).
 
 The `@live` examples (`uv run behave --tags=@live`, about 25 minutes the first time) use `$PREFIX-live` and their
 own bucket; `uv run python features/live.py down` lists what they left and `down --yes` deletes it.

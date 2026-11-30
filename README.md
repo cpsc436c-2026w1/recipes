@@ -10,9 +10,9 @@ change the names and the data to your own.
 
 Recipes are recommended (every recipe passes its tests offline, most have a captured run on AWS, and they sometimes capture non-obvious points your team might need), but they are *not required*: a team may copy a whole recipe, take one part of it, or build that part its own way. We are pretty sure every team will find at least a couple useful.
 
-## Checkpoint 2 starting routes
+## Project skeleton: a small system in each project shape
 
-Pick the route for your project shape. From the root of your clone, run `cd project-skeleton && uv sync` once.
+These are examples to read and run. Pick the row for your project shape. From the root of your clone, run `cd project-skeleton && uv sync` once.
 Run your row's command from that folder, then open the HTML file it names. The example uses generated updates.
 For team-specific inputs and copy steps, see [Adapt it](project-skeleton/README.md#adapt-it).
 
@@ -224,8 +224,7 @@ run once.
 
 A recipe is laid out for its own run. Its files find each other through the recipe's folders (`main/`,
 `ext-<name>/`, `output/`), so a recipe runs unchanged only in its own folder. Your team repository has its own
-structure, the one on the Checkpoint 2 page: `docs/`, `src/`, `scripts/`, `sim/`, `features/`, `evidence/`. Using a
-recipe therefore has two steps.
+structure: `docs/`, `src/`, `scripts/`, `sim/`, `features/`, `evidence/`. Using a recipe therefore has two steps.
 
 1. **Try the recipe where it is.** In your clone of this repository, in the recipe's folder, unchanged: run
    `uv run pytest -q`, then the README's "Run it". Trying a recipe needs no copy in your repository.

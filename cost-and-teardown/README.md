@@ -10,12 +10,12 @@ system (a stream, a function, a table) shows all of it.
 
 ## Use it when
 
-Use this if your scripts create anything in AWS: every system does. If you deploy for Checkpoint 2 (Tue Dec 1), the
-Checkpoint 2 page asks for scripts that tag what they create and a teardown that deletes it; the tags and the ledger
-(R10) and the inventory (R20) of this recipe are one way to have them before the first deploy. Its cost (R30 to R60)
+Use this if your scripts create anything in AWS: every system does. If you deploy anything, your scripts
+should tag what they create and a teardown should delete it; the tags and the ledger (R10) and the inventory (R20)
+of this recipe are one way to have them before the first deploy. Its cost (R30 to R60)
 and teardown (R70 to R74) serve the final hand-in (Tue Dec 15), where `docs/resources.md` shows everything deleted.
 If you adopt it, try it first in its folder of your clone. Then put its files into your repository's existing
-structure: its folders have the names the Checkpoint 2 page uses (`scripts/`, `sim/`, `src/`, `features/`, `tests/`),
+structure: its folders have the names your repository uses (`scripts/`, `sim/`, `src/`, `features/`, `tests/`),
 so each file goes to your folder of the same name, `function/` to `src/`, `clean_up.py` to `scripts/`, `prices.toml`
 to the root and its packages into your `pyproject.toml`. Where a file has the name of one of yours (for example `scripts/teardown.sh` or
 `sim/generate.py`), merge the two by hand, and rerun the recipe's tests in your repository before the first deploy

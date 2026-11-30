@@ -3,8 +3,8 @@
 Use this if your system needs past data in its lake, or in a DynamoDB table, before or beside its live data: a
 history copied once from your own raw files (CSV, JSON Lines or Parquet) or, in the rides example, from the course
 catalog; each row marked as backfill and counted against the source per day; the same rows loaded into DynamoDB by
-an import from S3 (a new table) or by batch writes (a table that exists). Most systems need it by Checkpoint 2
-(Tue Dec 1), and at the final hand-in (Tue Dec 15) as one command with its count check.
+an import from S3 (a new table) or by batch writes (a table that exists). Most systems need it; at the final
+hand-in (Tue Dec 15) it is one command with its count check.
 
 It extends [`rep-lakehouse-first`](../rep-lakehouse-first/README.md): the same bucket `<PREFIX>-lake-<account>` and
 Glue database `<prefix>_lake`. You do not need to run `rep-lakehouse-first` first: `backfill.py` creates the bucket,

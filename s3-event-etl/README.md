@@ -12,9 +12,8 @@ load them into the table.
 ## Use it when
 
 Use this if your system lands files in S3 and must check each file as it arrives, set its bad rows aside with the
-reason, and load the good rows into a lake table with a Glue job or an Athena statement. The trigger, the check and
-the quarantine are needed at Checkpoint 2 (Tue Dec 1); the retry, the limits and the clean-up, tested, at the final
-hand-in (Tue Dec 15). For a table of one row per trip merged from these events, add `scheduled-merge` over
+reason, and load the good rows into a lake table with a Glue job or an Athena statement. Start with the trigger, the check
+and the quarantine; the retry, the limits and the clean-up, tested, belong to the final hand-in (Tue Dec 15). For a table of one row per trip merged from these events, add `scheduled-merge` over
 `stage/trip-events/`. A team that needs the table within minutes keeps a stream path for the live view.
 
 ## Main scenario
