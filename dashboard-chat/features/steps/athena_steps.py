@@ -1,8 +1,8 @@
 """Steps for ext-athena-engine (features/athena_engine.feature).
 
-Offline: the query function runs in-process against the stand-in for Athena (ext-athena-engine/standin.py) and
+Offline: the query function runs in-process against the stand-in for Athena (sim/standin.py) and
 moto's DynamoDB, on a virtual clock (the 18 s scenarios take no wall-clock time). @live: the function in AWS, the
-real clock; ext-athena-engine/deploy.py must have run with the data the scenario names.
+real clock; scripts/deploy.py must have run with the data the scenario names.
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ def _live_engine(context, partitions: int):
     n = _names()
     found = boto3.client("glue", region_name="ca-central-1").get_partitions(DatabaseName=n.database,
                                                                              TableName="trips")["Partitions"]
-    assert len(found) == partitions, (f"trips has {len(found)} partitions; run ext-athena-engine/deploy.py "
+    assert len(found) == partitions, (f"trips has {len(found)} partitions; run scripts/deploy.py "
                                       f"--data {'ds01' if partitions == 32 else 'sim01'} first")
     context.clock = RealClock()
     context.engine_a = AthenaEngine(LambdaInvoker(n.function))
@@ -129,7 +129,7 @@ def model_takes(context, s):
 @when('the analyst asks the Athena chat "{question}"')
 def analyst_asks(context, question):
     from chat_athena import ask
-    from main.traces import LocalTraces
+    from traces import LocalTraces
     from standin import ScriptedModel
 
     context.model_a = ScriptedModel(context.sqls, context.clock, takes_s=context.model_takes)
@@ -244,7 +244,7 @@ def policy_written(context, role, bucket):
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("athena_deploy", Path(__file__).resolve().parents[2]
-                                                  / "ext-athena-engine" / "deploy.py")
+                                                  / "scripts" / "deploy.py")
     deploy = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(deploy)
     assert _fill(role) == _names().role
@@ -398,8 +398,8 @@ def eval_scripted(context):
 
 @when('the model that the system uses answers each case of the eval "trip-counts" 3 times')
 def eval_gateway(context):
-    from main.config import Settings
-    from main.model import GatewayModel
+    from config import Settings
+    from model import GatewayModel
 
     from settings import MODEL_MAX_TOKENS
 
@@ -422,7 +422,7 @@ def cases_pass(context, n):
 @when("a query is asked for with today's billed Data scanned at each of these:")
 def daily_cap(context):
     from athena_engine import Deadline
-    from main.chat import ToolRefused
+    from chat import ToolRefused
 
     context.cap = []
     live = context.off is None
@@ -484,12 +484,12 @@ def resources_exist(context, wg):
     context.sess = sess
 
 
-@when("ext-athena-engine/clean_up.py --yes runs")
+@when("scripts/clean_up_athena_engine.py --yes runs")
 def run_clean_up(context):
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("athena_clean_up", Path(__file__).resolve().parents[2]
-                                                  / "ext-athena-engine" / "clean_up.py")
+                                                  / "scripts" / "clean_up_athena_engine.py")
     clean = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(clean)
     context.steps = clean.clean_up(_names(), yes=True, sess=context.sess)

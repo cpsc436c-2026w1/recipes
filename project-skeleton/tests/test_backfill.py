@@ -12,8 +12,8 @@ import pytest
 import dynamo_load
 import statements as sql
 
-EXT = Path(__file__).resolve().parent.parent / "ext-backfill"
-SIM04 = EXT / "sim" / "SIM04" / "history.csv"
+EXT = Path(__file__).resolve().parent.parent / "scripts"
+SIM04 = EXT.parent / "sim" / "SIM04" / "history.csv"
 
 
 def load_module(name: str):
@@ -192,7 +192,7 @@ def test_a_workgroup_with_other_settings_stops_the_run_with_a_reason(aws, monkey
 def test_clean_up_deletes_only_what_the_extension_owns(aws, here):
     import tags
 
-    clean = load_module("clean_up")
+    clean = load_module("clean_up_backfill")
     s3, glue, ddb = aws.client("s3"), aws.client("glue"), aws.client("dynamodb")
     bucket = "recipe-lake-123456789012"
     s3.create_bucket(Bucket=bucket, CreateBucketConfiguration={"LocationConstraint": "ca-central-1"})
@@ -222,7 +222,7 @@ def test_clean_up_deletes_only_what_the_extension_owns(aws, here):
 
 def test_the_tables_athena_makes_are_in_the_ledger(aws, here):
     """A Glue table made by a CTAS or a CREATE VIEW takes no tags; the live teardown found trips_history by its name
-    only, so the engine records it, and clean_up.py records its delete."""
+    only, so the engine records it, and scripts/clean_up_backfill.py records its delete."""
     import tags
     from datetime import datetime as dt
     from engines import AthenaEngine

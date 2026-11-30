@@ -9,7 +9,7 @@ lectures = ["L2", "L3", "L11", "L12", "L13", "L16"]
 core = ["Lambda", "Lambda function URLs", "IAM", "DynamoDB", "CloudWatch Logs"]
 secondary = ["EventBridge Scheduler", "Athena", "DuckDB"]       # ext-dashboard-page, ext-read-path
 region = "ca-central-1"
-cost_one_run = "well under 0.01 USD (Lambda 0.20 USD per million requests and 0.0000133334 USD per GB-second, arm64, AWS price list ca-central-1; units measured in output/main.txt)"
+cost_one_run = "well under 0.01 USD (Lambda 0.20 USD per million requests and 0.0000133334 USD per GB-second, arm64, AWS price list ca-central-1; units measured in evidence/main.txt)"
 summary = "AWS CLI scripts that deploy a Python Lambda handler over the dynamodb recipe's tables, with a least-privilege role and a public function URL, call it with curl and read its REPORT lines"
 depends_on = ["dynamodb: main and ext-riders-and-drivers, run with KEEP=1 and the same PREFIX"]
 
@@ -42,31 +42,31 @@ name = "percentiles only from enough calls, one call at a time, cold calls read 
 source = "L2, L13; Lambda developer guide, execution environment lifecycle"
 
 [instruments]
-files = ["main/handler.py", "main/run.sh", "lib.sh", "clean_up.sh", "clean_up.py", "ext-redeploy/run.sh", "ext-metrics/run.sh",
-         "ext-dashboard-page/page.py", "ext-dashboard-page/page.html", "ext-dashboard-page/refresh.py",
-         "ext-dashboard-page/deploy.py", "ext-dashboard-page/run.sh", "ext-dashboard-page/load_counts.py",
-         "ext-dashboard-page/serve_local.py", "ext-dashboard-page/bench.py", "ext-dashboard-page/slots.py",
-         "ext-read-path/read_path.py", "ext-read-path/report_lines.py", "ext-read-path/writer.py",
-         "ext-read-path/summary.sql", "ext-read-path/variants.toml", "ext-read-path/run.sh", "experiments/read-path.md"]
+files = ["src/handler.py", "scripts/run.sh", "scripts/lib.sh", "scripts/clean_up.sh", "scripts/clean_up.py", "scripts/run_redeploy.sh", "scripts/run_metrics.sh",
+         "src/page.py", "src/page.html", "src/refresh.py",
+         "scripts/deploy.py", "scripts/run_dashboard_page.sh", "sim/load_counts.py",
+         "sim/serve_local.py", "scripts/bench.py", "src/slots.py",
+         "scripts/read_path.py", "scripts/report_lines.py", "sim/writer.py",
+         "scripts/summary.sql", "scripts/variants.toml", "scripts/run_read_path.sh", "experiments/read-path.md"]
 
 [validates]
 command = "uv run pytest -q"
 shows = "the handler against moto (one of two claims wins, an accept on a busy driver changes nothing, unknown actions get 400) and, under DRY=1, a policy with three DynamoDB actions on three named tables and no wildcard, both URL permissions, and a clean-up that removes the URL first; ext-dashboard-page: the page's JSON (12 periods, null where nothing was counted, each zone's freshness), one Query per zone, the lake job's conditional writes and lock, url-on making the URL's deletion first, bench.py's cold read judged on its own, the page in headless Chromium; ext-read-path: the seeded plan, REPORT lines joined and classed, the busy rider written and deleted, the paced writer, the summary's percentiles and costs"
 
 [scenarios]
-main = "main/run.sh"
-ext-redeploy = "ext-redeploy/run.sh"
-ext-metrics = "ext-metrics/run.sh"
-ext-dashboard-page = "ext-dashboard-page/run.sh"
-ext-read-path = "ext-read-path/run.sh"
+main = "scripts/run.sh"
+ext-redeploy = "scripts/run_redeploy.sh"
+ext-metrics = "scripts/run_metrics.sh"
+ext-dashboard-page = "scripts/run_dashboard_page.sh"
+ext-read-path = "scripts/run_read_path.sh"
 
 [commands]
 setup = "uv sync"
 test = "uv run pytest -q"          # offline, no AWS account
 scenarios = "uv run behave"        # offline: the scenarios of the README's Requirements
-run = "bash main/run.sh"           # in the team sandbox; KEEP=1 keeps the API up
-dry_run = "DRY=1 bash main/run.sh"
-clean = "bash clean_up.sh"         # the API; after an extension: uv run python clean_up.py --yes
+run = "bash scripts/run.sh"        # in the team sandbox; KEEP=1 keeps the API up
+dry_run = "DRY=1 bash scripts/run.sh"
+clean = "bash scripts/clean_up.sh"         # the API; after an extension: uv run python scripts/clean_up.py --yes
 
 [env]
 PREFIX = "first part of every name; the same as for the dynamodb recipe; default recipe"
@@ -76,7 +76,7 @@ DRY = "1 prints the commands and runs none"
 SLOTS_TABLE = "ext-dashboard-page: the slot table of streaming-ingestion/ext-source-poller; unset, no slot list"
 PERIOD = "ext-dashboard-page: 5m (default) or 1d for the lake variant"
 STALE_MINUTES = "ext-dashboard-page: a zone older than this is stale, default 10"
-RESULTS = "ext-read-path: the DuckDB file, default ext-read-path/results.duckdb"
+RESULTS = "ext-read-path: the DuckDB file, default evidence/results.duckdb"
 LEDGER = "the creation ledger, default state/ledger.jsonl"
 ROLE_ARN = "optional: an existing role for the function; the scripts then neither create nor delete $PREFIX-api-role"
 

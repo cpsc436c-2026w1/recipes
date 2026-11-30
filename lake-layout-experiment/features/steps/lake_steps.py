@@ -1,5 +1,5 @@
 """Steps of features/lake_layout.feature. The numbers in the tables are the scenarios' inputs: the growth rule, the
-statements, the run plan and summary.sql are run on them as they are, with no AWS call (moto for the clean-up)."""
+statements, the run plan and scripts/summary.sql are run on them as they are, with no AWS call (moto for the clean-up)."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def sim01(context):
     context.rows = context.backend.extract_ds01(write_sim01(context.tmp / "sim01.parquet"))
 
 
-@when("experiment.py build writes the size of 1 copy from SIM01")
+@when("scripts/experiment.py build writes the size of 1 copy from SIM01")
 def build_one(context):
     for layout in LAYOUTS:
         context.backend.build_table(layout, 1)
@@ -68,7 +68,7 @@ def build_one(context):
 def same_rows(context, n, c):
     cols = {lay: context.backend.columns(lay, 1) for lay in LAYOUTS}
     counts = {lay: context.backend.count(lay, 1) for lay in LAYOUTS}
-    assert all(c == n for c in counts.values()), counts  # after experiment.py late each has one row more
+    assert all(c == n for c in counts.values()), counts  # after scripts/experiment.py late each has one row more
     assert len({tuple(v) for v in cols.values()}) == 1 and len(cols["hive-flat"]) == c, cols
 
 
@@ -101,7 +101,7 @@ def live_catalog(context):
     context.backend.check_source_columns()
 
 
-@when("experiment.py build runs")
+@when("scripts/experiment.py build runs")
 def live_build(context):
     context.rows = context.backend.extract_ds01()
     for layout in LAYOUTS:
@@ -116,7 +116,7 @@ def ds01_rows(context, n):
 @then("each of the four tables of 1 copy has {n:d} rows")
 def four_tables(context, n):
     counts = {lay: context.backend.count(lay, 1) for lay in LAYOUTS}
-    assert all(c == n for c in counts.values()), counts  # after experiment.py late each has one row more
+    assert all(c == n for c in counts.values()), counts  # after scripts/experiment.py late each has one row more
 
 
 # ---- R20, R30 ----
@@ -203,7 +203,7 @@ def plan_inputs(context):
     context.sizes = [1, 4, 16]
 
 
-@when("experiment.py run plans its Athena runs with seed 436")
+@when("scripts/experiment.py run plans its Athena runs with seed 436")
 def plans(context):
     context.plan = [r for r in run_plan(context.sizes, 436) if r.engine == "athena"]
 
@@ -445,7 +445,7 @@ def count_161(context, n):
     assert set(got.values()) == {n}, got
 
 
-@when('experiment.py late inserts the simulated data set SIM02 "late-row"')
+@when('scripts/experiment.py late inserts the simulated data set SIM02 "late-row"')
 def late_row(context):
     from experiment import SIM02
 
@@ -501,7 +501,7 @@ def _setup(context):
 
 
 @given("the bucket <PREFIX>-lake-<account>, the data source course, <PREFIX>-ctas-wg and <PREFIX>-wg existed "
-       "before experiment.py build")
+       "before scripts/experiment.py build")
 def existed_before(context):
     _setup(context)
     s, n = context.sess, context.names
@@ -512,7 +512,7 @@ def existed_before(context):
         athena.create_work_group(Name=wg, Configuration={})
 
 
-@given("experiment.py build and experiment.py run have finished")
+@given("scripts/experiment.py build and scripts/experiment.py run have finished")
 def built_and_ran(context):
     from backends import AthenaBackend
 
@@ -523,7 +523,7 @@ def built_and_ran(context):
     _build_made(context)
 
 
-@given("experiment.py build ran scripts/lake.py up for the bucket <PREFIX>-lake-<account>, registered the data "
+@given("scripts/experiment.py build ran scripts/lake.py up for the bucket <PREFIX>-lake-<account>, registered the data "
        "source course and created <PREFIX>-ctas-wg and <PREFIX>-wg")
 def build_made_all(context):
     import lake
@@ -547,7 +547,7 @@ def ledger_says(context):
     assert recorded("athena-data-source", "course") == "borrowed"
 
 
-@when("experiment.py clean --yes runs")
+@when("scripts/experiment.py clean --yes runs")
 def clean_runs(context):
     from clean_up import clean_up
 
@@ -605,7 +605,7 @@ def wgs_gone(context):
 assert BY_DAY and QUERIES and date and _fill
 
 
-@when("experiment.py clean runs without --yes")
+@when("scripts/experiment.py clean runs without --yes")
 def clean_bare(context):
     from clean_up import clean_up
 

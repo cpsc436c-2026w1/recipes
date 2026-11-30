@@ -18,7 +18,7 @@ TIMEOUT_S = 120        # a script that waits for ever fails its scenario instead
 # ---- the handler inside moto
 
 def load_handler(context, prefix: str = "recipe"):
-    """main/handler.py loaded inside moto, with the three tables of the dynamodb recipe (same names, same keys).
+    """src/handler.py loaded inside moto, with the three tables of the dynamodb recipe (same names, same keys).
     Every DynamoDB call the handler makes is written to context.ddb_calls as (operation, parameters)."""
     import boto3
     from moto import mock_aws
@@ -34,7 +34,7 @@ def load_handler(context, prefix: str = "recipe"):
         ddb.create_table(TableName=name, BillingMode="PAY_PER_REQUEST",
                          KeySchema=[{"AttributeName": k, "KeyType": t} for k, t in keys],
                          AttributeDefinitions=[{"AttributeName": k, "AttributeType": "S"} for k, _ in keys])
-    spec = importlib.util.spec_from_file_location("handler", RECIPE / "main" / "handler.py")
+    spec = importlib.util.spec_from_file_location("handler", RECIPE / "src" / "handler.py")
     context.handler = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(context.handler)
     context.ddb_calls = []
@@ -95,7 +95,7 @@ def dry(context, script: str, **extra) -> Run:
     """DRY=1; a call to aws or curl exits 99 and writes a line the steps look for."""
     bin_dir = put_tools(context.tmp / "bin", aws=FAILING, curl=FAILING)
     env = script_env(context.tmp) | {"DRY": "1", "PATH": f"{bin_dir}:{os.environ['PATH']}"} | context.env | extra
-    p = subprocess.run(["bash", str(RECIPE / script), *(["--yes"] if script.endswith("clean_up.sh") else [])], env=env, capture_output=True, text=True, timeout=TIMEOUT_S)
+    p = subprocess.run(["bash", str(RECIPE / script), *(["--yes"] if script.endswith("scripts/clean_up.sh") else [])], env=env, capture_output=True, text=True, timeout=TIMEOUT_S)
     context.run = Run(script, p.returncode, p.stdout, p.stderr)
     return context.run
 
@@ -114,7 +114,7 @@ def fake(context, script: str, unset: tuple = (), **extra) -> Run:
     env |= context.env | extra
     for name in unset:
         env.pop(name, None)
-    p = subprocess.run(["bash", str(RECIPE / script), *(["--yes"] if script.endswith("clean_up.sh") else [])], env=env, capture_output=True, text=True, timeout=TIMEOUT_S)
+    p = subprocess.run(["bash", str(RECIPE / script), *(["--yes"] if script.endswith("scripts/clean_up.sh") else [])], env=env, capture_output=True, text=True, timeout=TIMEOUT_S)
     context.run = Run(script, p.returncode, p.stdout, p.stderr, _lines(log), _lines(Path(str(log) + ".region")),
                       _lines(context.tmp / "tool.log.curl"), _lines(context.tmp / "tool.log.sleep"),
                       _lines(context.tmp / "tool.log.python3"))

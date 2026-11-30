@@ -1,4 +1,4 @@
-"""clean_up.sh when AWS refuses a delete, and the scripts over tables that exist or are still being deleted.
+"""scripts/clean_up.sh when AWS refuses a delete, and the scripts over tables that exist or are still being deleted.
 
 moto does not refuse a call and has no DELETING state, so these tests put a stand-in `aws` on the PATH: it writes
 each call to a log and answers what the test tells it to. Nothing reaches AWS.
@@ -20,7 +20,7 @@ def fake(tmp_path):
     def _run(script, bare=False, **extra):
         log.write_text("")
         env = _base_env(tmp_path) | {"PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_AWS_LOG": str(log)} | extra
-        args = ["--yes"] if script == "clean_up.sh" and not bare else []     # a clean-up deletes only with --yes
+        args = ["--yes"] if script == "scripts/clean_up.sh" and not bare else []     # a clean-up deletes only with --yes
         p = subprocess.run(["bash", str(RECIPE / script), *args], env=env, capture_output=True, text=True, timeout=60)
         return p, log.read_text().splitlines()
 
@@ -28,7 +28,7 @@ def fake(tmp_path):
 
 
 def test_a_refused_delete_is_reported_and_the_other_steps_still_run(fake):
-    p, calls = fake("clean_up.sh", FAKE_AWS_TABLE_STATUS="ACTIVE", FAKE_AWS_REFUSE="delete-table --table-name recipe-trips",
+    p, calls = fake("scripts/clean_up.sh", FAKE_AWS_TABLE_STATUS="ACTIVE", FAKE_AWS_REFUSE="delete-table --table-name recipe-trips",
                     BUCKET="my-bucket")
     assert p.returncode == 1
     assert "FAILED: table recipe-trips was not deleted" in p.stderr and "NOT complete" in p.stderr
@@ -41,20 +41,20 @@ def test_a_refused_delete_is_reported_and_the_other_steps_still_run(fake):
 
 
 def test_a_refused_s3_delete_is_reported_and_the_athena_results_are_still_tried(fake):
-    p, calls = fake("clean_up.sh", FAKE_AWS_REFUSE="recipe/exports/", FAKE_AWS_CODE="AccessDenied", BUCKET="my-bucket")
+    p, calls = fake("scripts/clean_up.sh", FAKE_AWS_REFUSE="recipe/exports/", FAKE_AWS_CODE="AccessDenied", BUCKET="my-bucket")
     assert p.returncode == 1 and "FAILED: the export in s3://my-bucket/recipe/exports/" in p.stderr
     assert any("recipe/athena-results/" in c for c in calls)
 
 
 def test_what_is_already_gone_is_not_a_failure(fake):
-    p, calls = fake("clean_up.sh", FAKE_AWS_REFUSE="delete-", FAKE_AWS_CODE="ResourceNotFoundException")
+    p, calls = fake("scripts/clean_up.sh", FAKE_AWS_REFUSE="delete-", FAKE_AWS_CODE="ResourceNotFoundException")
     assert p.returncode == 0, p.stderr
     assert p.stdout.count("not found: already gone") == 5    # three tables, the Athena table, its database
     assert "FAILED" not in p.stderr
 
 
 def test_each_deleted_table_is_waited_out(fake):
-    p, calls = fake("clean_up.sh", FAKE_AWS_TABLE_STATUS="ACTIVE")
+    p, calls = fake("scripts/clean_up.sh", FAKE_AWS_TABLE_STATUS="ACTIVE")
     assert p.returncode == 0, p.stderr
     for t in ("recipe-trips", "recipe-rider-trips", "recipe-drivers"):
         deleted = next(i for i, c in enumerate(calls) if f"delete-table --table-name {t} " in c)
@@ -62,7 +62,7 @@ def test_each_deleted_table_is_waited_out(fake):
 
 
 def test_a_table_that_is_already_being_deleted_is_not_deleted_again(fake):
-    p, calls = fake("clean_up.sh", FAKE_AWS_TABLE_STATUS="DELETING")
+    p, calls = fake("scripts/clean_up.sh", FAKE_AWS_TABLE_STATUS="DELETING")
     assert p.returncode == 0, p.stderr
     assert not any("dynamodb delete-table" in c for c in calls)
     assert sum("wait table-not-exists" in c for c in calls) == 3
@@ -70,14 +70,14 @@ def test_a_table_that_is_already_being_deleted_is_not_deleted_again(fake):
 
 
 def test_without_a_bucket_the_clean_up_says_what_stays_in_s3(fake):
-    p, calls = fake("clean_up.sh")
+    p, calls = fake("scripts/clean_up.sh")
     assert p.returncode == 0 and "BUCKET is not set" in p.stdout
     assert not any(c.startswith("s3 ") for c in calls)
     assert any("glue delete-database --name recipe_lake" in c for c in calls)   # the database needs no bucket
 
 
 def test_a_second_run_keeps_the_table_that_is_there(fake):
-    p, calls = fake("main/run.sh", KEEP="1", FAKE_AWS_TABLE_STATUS="ACTIVE")
+    p, calls = fake("scripts/run.sh", KEEP="1", FAKE_AWS_TABLE_STATUS="ACTIVE")
     assert p.returncode == 0, p.stdout + p.stderr
     assert not any("create-table" in c for c in calls)
     assert "already there: kept as it is" in p.stdout
@@ -85,7 +85,7 @@ def test_a_second_run_keeps_the_table_that_is_there(fake):
 
 
 def test_a_run_right_after_a_clean_up_waits_for_the_deleting_table_then_creates_it(fake):
-    p, calls = fake("main/run.sh", KEEP="1", FAKE_AWS_TABLE_STATUS="DELETING")
+    p, calls = fake("scripts/run.sh", KEEP="1", FAKE_AWS_TABLE_STATUS="DELETING")
     assert p.returncode == 0, p.stdout + p.stderr
     waited = next(i for i, c in enumerate(calls) if "wait table-not-exists --table-name recipe-trips" in c)
     created = next(i for i, c in enumerate(calls) if "create-table --table-name recipe-trips" in c)
@@ -93,20 +93,20 @@ def test_a_run_right_after_a_clean_up_waits_for_the_deleting_table_then_creates_
 
 
 def test_a_first_run_creates_the_table(fake):
-    p, calls = fake("main/run.sh", KEEP="1")
+    p, calls = fake("scripts/run.sh", KEEP="1")
     assert p.returncode == 0, p.stdout + p.stderr
     assert sum("create-table --table-name recipe-trips" in c for c in calls) == 1
 
 
 def test_a_delete_that_fails_without_a_message_is_a_failure(fake):
-    p, calls = fake("clean_up.sh", FAKE_AWS_SILENT_FAIL="1", BUCKET="my-bucket")
+    p, calls = fake("scripts/clean_up.sh", FAKE_AWS_SILENT_FAIL="1", BUCKET="my-bucket")
     assert p.returncode == 1
     assert "FAILED: the export in s3://my-bucket/recipe/exports/ was not deleted" in p.stderr
     assert "already gone" not in p.stdout.split("== 2.")[1]
 
 
 def test_the_final_checks_name_the_exact_tables_and_database(fake):
-    p, calls = fake("clean_up.sh")
+    p, calls = fake("scripts/clean_up.sh")
     assert p.returncode == 0, p.stderr
     tables = next(c for c in calls if "dynamodb list-tables" in c)
     assert "@=='recipe-trips' || @=='recipe-rider-trips' || @=='recipe-drivers'" in tables
@@ -115,20 +115,20 @@ def test_the_final_checks_name_the_exact_tables_and_database(fake):
 
 
 def test_a_table_still_there_after_the_clean_up_is_a_failure(fake):
-    p, calls = fake("clean_up.sh", FAKE_AWS_LEFT_IN="list-tables", FAKE_AWS_LEFT="recipe-drivers")
+    p, calls = fake("scripts/clean_up.sh", FAKE_AWS_LEFT_IN="list-tables", FAKE_AWS_LEFT="recipe-drivers")
     assert p.returncode == 1
     assert "FAILED: still there: table recipe-drivers" in p.stderr and "NOT complete" in p.stderr
 
 
 def test_a_bare_clean_up_deletes_nothing_and_says_so(fake):
     """The clean-up contract: without --yes the script lists the commands and calls aws for none of them."""
-    p, calls = fake("clean_up.sh", bare=True)
+    p, calls = fake("scripts/clean_up.sh", bare=True)
     assert p.returncode == 0, p.stdout + p.stderr
     assert not [c for c in calls if " delete-" in f" {c}"], calls
     assert p.stdout.rstrip().endswith("Nothing deleted. Run again with --yes to delete these.")
 
 
 def test_clean_up_with_yes_deletes(fake):
-    p, calls = fake("clean_up.sh")
+    p, calls = fake("scripts/clean_up.sh")
     assert [c for c in calls if " delete-" in f" {c}"], calls
     assert "Nothing deleted. Run again with --yes to delete these." not in p.stdout

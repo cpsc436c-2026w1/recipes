@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-# These forms need an AWS account or the course gateway. They are never run here: clean_up.py deletes for real.
-NOT_OFFLINE = ("--target aws", "--llm gateway", "clean_up.py")
+# These forms need an AWS account or the course gateway. They are never run here: scripts/clean_up.py deletes for real.
+NOT_OFFLINE = ("--target aws", "--llm gateway", "clean_up")
 # The offline forms run with made-up credentials and no instance metadata, so none of them can reach an account.
 NO_ACCOUNT = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",
               "AWS_EC2_METADATA_DISABLED": "true", "AWS_DEFAULT_REGION": "ca-central-1"}
@@ -63,10 +63,10 @@ def test_each_offline_run_it_command_runs(command):
 
 
 @pytest.mark.parametrize("command", [c for c in COMMANDS if any(w in c for w in NOT_OFFLINE)
-                                     and "clean_up.py" not in c and "--" in c])
+                                     and "clean_up" not in c and "--" in c])
 def test_each_aws_run_it_command_takes_its_options(command):
     """Not run (no account here): the script must at least know the options the README gives it. Only --help is
-    asked of it, and only of a script that is given options (so it reads them); clean_up.py is not started."""
+    asked of it, and only of a script that is given options (so it reads them); scripts/clean_up.py is not started."""
     words = shlex.split(command)
     script = words[:2] if words[0] == "-m" else words[:1]
     help_text = run(shlex.join(script + ["--help"]))

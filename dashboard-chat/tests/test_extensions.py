@@ -5,8 +5,8 @@ import json
 import duckdb
 import pytest
 
-from main.chat import answer
-from main.model import StubModel
+from chat import answer
+from model import StubModel
 
 
 # ---- answer cache ----
@@ -187,7 +187,7 @@ def test_red_team_stub_run_prints_the_same_last_line_as_before(monkeypatch, tmp_
 def test_failed_model_call_after_a_rejected_query_is_an_error_not_a_refusal(engine):
     from guards import guarded_answer
 
-    from main.model import ModelReply, ToolCall
+    from model import ModelReply, ToolCall
 
     class RejectedThenRefused:
         model = "qwen3.6-35b-a3b"
@@ -211,7 +211,7 @@ def test_an_error_after_a_query_that_passed_shows_the_query(engine, monkeypatch,
     import redteam
     from guards import guarded_answer
 
-    from main.model import ModelReply, ToolCall
+    from model import ModelReply, ToolCall
 
     sql = "SELECT SUM(amount_cad) FROM orders WHERE customer_id = 'c-0007'"
 

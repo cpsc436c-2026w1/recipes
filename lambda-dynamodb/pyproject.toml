@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "CPSC 436C recipe: a small HTTPS API (Lambda function URL) in front of DynamoDB, with a least-privilege role"
 requires-python = ">=3.12"
 dependencies = [
-    "boto3>=1.40",                # main/handler.py; the Lambda Python runtime already has it, so it is not zipped
+    "boto3>=1.40",                # src/handler.py; the Lambda Python runtime already has it, so it is not zipped
     "pydantic>=2.9",              # src/rides/events.py: the event models the simulated data sets are checked against
     "duckdb>=1.1",                # ext-read-path: results.duckdb and summary.sql; ext-dashboard-page: bench.py
     "tzdata>=2025.2",
@@ -28,4 +28,4 @@ packages = ["src/rides"]          # the shared event models (simulated-runs), in
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests", "sim", "scripts", "."]
+pythonpath = ["tests", "src", "scripts", "sim", "."]

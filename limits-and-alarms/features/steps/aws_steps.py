@@ -1,4 +1,4 @@
-"""Steps for main/run.py, main/fire.py, clean_up.py and the function, against moto."""
+"""Steps for scripts/run.py, scripts/fire.py, scripts/clean_up.py and the function, against moto."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def csv(text: str) -> list[str]:
 @given('a run with "--target aws" has set up everything for PREFIX "{prefix}"')
 def set_up_everything(context, prefix):
     assert Settings().prefix == prefix
-    run_main(context, "main/run.py", ["--target", "aws"])
+    run_main(context, "scripts/run.py", ["--target", "aws"])
     assert context.exit_code == 0, context.printed_err
     context.printed = context.printed_err = ""
     context.calls.log.clear()
@@ -152,16 +152,16 @@ def script_runs(context, script, args):
     run_main(context, script, args.split())
 
 
-@when('clean_up.py runs')
+@when('scripts/clean_up.py runs')
 def clean_up_runs(context):
     # the clean-up contract: a bare run only lists; a run that deletes passes --yes
-    run_main(context, "clean_up.py", ["--yes"])
+    run_main(context, "scripts/clean_up.py", ["--yes"])
 
 
-@when('clean_up.py runs again')
+@when('scripts/clean_up.py runs again')
 def clean_up_again(context):
     context.printed = context.printed_err = ""
-    run_main(context, "clean_up.py", ["--yes"])
+    run_main(context, "scripts/clean_up.py", ["--yes"])
 
 
 @when('the function is invoked with {payload}')

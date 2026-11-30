@@ -1,7 +1,7 @@
 """Stand-ins for the scenarios. Nothing here opens a network connection.
 
 Calls sits where boto3 hands a call to the network (botocore's BaseClient._make_api_call), writes down every call and
-answers the ones a scenario names. GlueStub answers StartJobRun by running pipeline/local_load.py's load at once
+answers the ones a scenario names. GlueStub answers StartJobRun by running sim/local_load.py's load at once
 (DuckDB, no PySpark), and GetJobRun with how it ended; it answers Athena's StartQueryExecution of a MERGE the same way
 (without the manifests, which the sweep writes), and GetQueryExecution with SUCCEEDED.
 """

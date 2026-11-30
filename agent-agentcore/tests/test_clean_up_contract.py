@@ -16,8 +16,8 @@ MSG = "Nothing deleted. Run again with --yes to delete these."
 # (script, the function main hands the work to, how it is told: "yes" or "dry", arguments before the flag, others
 # replaced: a value to return, or "flag" for one that is told the same thing)
 ENTRIES = [
-    ('clean_up.py', 'clean_up', 'dry', [], {}),
-    ('ext-sdk-lambda/clean_up.py', 'clean', 'yes', [], {'load_settings': None}),
+    ('scripts/clean_up.py', 'clean_up', 'dry', [], {}),
+    ('scripts/clean_up_sdk_lambda.py', 'clean', 'yes', [], {'load_settings': None}),
     ('scripts/lake.py', 'down', 'yes', ['down'], {}),
 ]
 

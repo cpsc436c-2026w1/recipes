@@ -7,7 +7,7 @@
 
 Recipes are recommended (every recipe passes its tests offline, most have a captured run on AWS, and they sometimes capture non-obvious points a team might need), but they are *not required*: a team may copy a whole recipe, take one part of it, or build that part its own way. Before writing code for a part of a
 team's system, look for a recipe that shows it. When a project takes parts from several recipes, read "Using more than one
-recipe" in the [README](https://raw.githubusercontent.com/cpsc436c-2026w1/recipes/main/README.md). A recipe runs unchanged only in its own
+recipe" in the [README](https://raw.githubusercontent.com/cpsc436c-2026w1/recipes/main/README.md). Try a recipe first in its own
 folder of a clone. The parts a team takes go into the team's existing repository structure (code in `src/`, deploy and
 teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy
 of the recipe's folders: "Where recipe parts go in your repository" in the same README says what to change after the move.

@@ -14,7 +14,7 @@ Feature: Last month's trips in the lake beside the live ones
     Example: A CSV history with a header line
       Given the simulated data set SIM04 "team-files" is under raw/history/
       And history.toml says format csv, time column request_datetime
-      When ext-backfill/backfill.py runs with "--source files --files raw/history/ --from 2024-03-14 --to 2024-03-15"
+      When scripts/backfill.py runs with "--source files --files raw/history/ --from 2024-03-14 --to 2024-03-15"
       Then Athena was sent one CREATE EXTERNAL TABLE IF NOT EXISTS recipe_lake.history_raw with skip.header.line.count 1
       And every column of history_raw is a string, cast to its history.toml type in the CTAS
       And history_raw has 6 rows
@@ -25,14 +25,14 @@ Feature: Last month's trips in the lake beside the live ones
 
     Example: A month of history
       Given the simulated data set SIM01 "march-sample" is the source
-      When ext-backfill/backfill.py runs with "--source course --from 2024-03-01 --to 2024-03-30"
+      When scripts/backfill.py runs with "--source course --from 2024-03-01 --to 2024-03-30"
       Then trips_history has 30 partitions, requested_day=2024-03-01 to requested_day=2024-03-30
       And Athena ran 1 CTAS and no INSERT INTO
       And the CTAS went to workgroup recipe-ctas-wg and the counts to workgroup recipe-wg
 
     Example: Six months
       Given a source with trips on each day from 2024-01-01 to 2024-06-30
-      When ext-backfill/backfill.py runs with "--source course --from 2024-01-01 --to 2024-06-30"
+      When scripts/backfill.py runs with "--source course --from 2024-01-01 --to 2024-06-30"
       Then Athena ran 1 CTAS for January and 5 INSERT INTO, one for each month from February to June
       And trips_history has 182 partitions
 
@@ -41,7 +41,7 @@ Feature: Last month's trips in the lake beside the live ones
 
     Example: Two identical rows stay two trips
       Given the simulated data set SIM04 "team-files" is under raw/history/
-      When ext-backfill/backfill.py runs with "--source files --files raw/history/ --from 2024-03-14 --to 2024-03-15 --run-id bf-001"
+      When scripts/backfill.py runs with "--source files --files raw/history/ --from 2024-03-14 --to 2024-03-15 --run-id bf-001"
       Then trips_history has 6 distinct trip_id values
       And the two identical rows have trip_ids that differ only in their ends, "-1" and "-2"
       And every row has origin "backfill" and run_id "bf-001"
@@ -55,8 +55,8 @@ Feature: Last month's trips in the lake beside the live ones
   Rule: A rerun leaves complete days as they are and copies only the others
 
     Example: The second half of a month added
-      Given ext-backfill/backfill.py has run with "--source course --from 2024-03-01 --to 2024-03-15"
-      When ext-backfill/backfill.py runs with "--source course --from 2024-03-01 --to 2024-03-30"
+      Given scripts/backfill.py has run with "--source course --from 2024-03-01 --to 2024-03-15"
+      When scripts/backfill.py runs with "--source course --from 2024-03-01 --to 2024-03-30"
       Then Athena ran 1 INSERT INTO, for the 15 days 2024-03-16 to 2024-03-30
       And the files of requested_day=2024-03-01 to requested_day=2024-03-15 are the ones the first run wrote
 
@@ -65,7 +65,7 @@ Feature: Last month's trips in the lake beside the live ones
 
     Example: The short day repaired
       Given the simulated data set SIM02 "short-day" is in trips_history
-      When ext-backfill/backfill.py runs with "--source course --from 2024-03-01 --to 2024-03-30"
+      When scripts/backfill.py runs with "--source course --from 2024-03-01 --to 2024-03-30"
       Then the files under history/trips/requested_day=2024-03-14/ were deleted before the day was copied again
       And the count of 2024-03-14 in trips_history is 34
 
@@ -74,8 +74,8 @@ Feature: Last month's trips in the lake beside the live ones
 
     Example: The team's files after the course catalog
       Given the simulated data set SIM04 "team-files" is under raw/history/
-      And ext-backfill/backfill.py has run with "--source course --from 2024-03-14 --to 2024-03-15"
-      When ext-backfill/backfill.py runs with "--source files --files raw/history/ --from 2024-03-14 --to 2024-03-15"
+      And scripts/backfill.py has run with "--source course --from 2024-03-14 --to 2024-03-15"
+      When scripts/backfill.py runs with "--source files --files raw/history/ --from 2024-03-14 --to 2024-03-15"
       Then the exit code is 1
       And the output holds "trips_history was copied from course, not files"
       And the count of 2024-03-14 in trips_history is 34
@@ -91,7 +91,7 @@ Feature: Last month's trips in the lake beside the live ones
       And trips holds these rows:
         | trip_id | pickup_zone_id | requested_time       | fare  |
         | t-0001  | 230            | 2026-11-23T14:00:00Z | 14.10 |
-      When ext-backfill/backfill.py runs with "--view-only --live-from 2026-11-23T14:00:00Z"
+      When scripts/backfill.py runs with "--view-only --live-from 2026-11-23T14:00:00Z"
       Then trips_all has 2 rows: h-08aa-1 with origin "backfill" and t-0001 with origin "live"
       And the output holds "1 history row at or after the cutover left out"
 
@@ -106,14 +106,14 @@ Feature: Last month's trips in the lake beside the live ones
 
     Example: Counts that match, offline
       Given the simulated data set SIM01 "march-sample" is the source
-      When ext-backfill/backfill.py runs with "--source course --from 2024-03-01 --to 2024-03-30"
+      When scripts/backfill.py runs with "--source course --from 2024-03-01 --to 2024-03-30"
       Then the output holds "30 days, 0 differ"
       And the exit code is 0
 
     @live
     Example: Counts that match, from the course catalog
       Given the course catalog is registered as the data source course
-      When ext-backfill/backfill.py runs with "--target aws --source course --from 2024-03-01 --to 2024-03-30"
+      When scripts/backfill.py runs with "--target aws --source course --from 2024-03-01 --to 2024-03-30"
       Then trips_history counts 142310, 188010 and 194309 trips for zones 48, 161 and 230
       And the exit code is 0
 

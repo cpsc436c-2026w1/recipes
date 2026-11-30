@@ -3,16 +3,30 @@
 Use this extension of the [lambda-dynamodb recipe](../README.md) to find the function's logs, what each call was billed,
 and how many calls the function had in the last hour and how long they took.
 
-## What it changes in main/
+## Files of this extension
 
-Nothing. It reads what the calls of `main/run.sh` step 8 left: run `KEEP=1 bash main/run.sh` first.
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `scripts/run_metrics.sh` | the run, from your terminal: prints the log group, the `REPORT` lines and the two metrics |
+| `features/extensions.feature`, `features/steps/script_steps.py` | the scenarios of R90 to R93 and their steps (the feature also holds those of redeploy, the step file those of the main scenario) |
+| `tests/test_dry_run.py` | the offline test of the dry run's commands (the file also holds the main scenario's tests) |
+
+Its script also reads `scripts/lib.sh` of the main scenario.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
+## What it changes in the main scenario
+
+Nothing. It reads what the calls of `scripts/run.sh` step 8 left: run `KEEP=1 bash scripts/run.sh` first.
 
 ## Steps
 
 1. The script prints the function's log group, `/aws/lambda/$PREFIX-api`, and how many bytes it stores (CloudWatch Logs).
 2. The script prints the `REPORT` line Lambda writes after every call: duration, billed duration, memory size and memory used. The
    handler's own JSON line per request is in the same log group; to read those, change the filter pattern in
-   `run.sh` to `'{ $.outcome = "refused" }'`.
+   `scripts/run_metrics.sh` to `'{ $.outcome = "refused" }'`.
 3. The script prints calls in the last hour (`Invocations`, sum) and their average and longest `Duration`
    (CloudWatch metrics, namespace `AWS/Lambda`).
 
@@ -39,13 +53,13 @@ The scenarios are in `features/extensions.feature`.
 
 ## Copy and test in your project
 
-Start with [lambda-dynamodb](../README.md). This extension builds on `main/` and `lib.sh` and `ext-metrics/`. Its clean-up is the recipe's `clean_up.py` and `clean_up.sh`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The file to adapt is `run.sh`.
+Start with [lambda-dynamodb](../README.md). This extension builds on the main scenario (`scripts/run.sh`), on `scripts/lib.sh` and on its own files: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.py` and `scripts/clean_up.sh`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The file to adapt is `scripts/run_metrics.sh`.
 
 Use the function and its existing log group and CloudWatch metrics after running the base API. Set the metric time range and exercise a known request. Check its billed duration in the log.
 
 ## Run it
 
-Run by us on 2026-11-14 in a course sandbox (`../output/ext-metrics.txt`), about two minutes after a main run and
+Run by us on 2026-11-14 in a course sandbox (`../evidence/ext-metrics.txt`), about two minutes after a main run and
 one `ext-redeploy` run. The log group contained 7 `REPORT` lines, and `Invocations` was 7. The average duration was 144.6 ms, and the longest duration was 316.02 ms.
 Sign in and check that the account is the one you expect. The recipe README explains what a sandbox terminal is.
 
@@ -56,14 +70,14 @@ aws sso login                                 # or the sign-in your team uses; n
 aws sts get-caller-identity                   # the account whose function you want to read
 ```
 
-In the sandbox terminal, in `lambda-dynamodb`, with the `PREFIX` of your `KEEP=1 bash main/run.sh`:
+In the sandbox terminal, in `lambda-dynamodb`, with the `PREFIX` of your `KEEP=1 bash scripts/run.sh`:
 
 ```bash
 export PREFIX=recipe-ana AWS_REGION=ca-central-1
-bash ext-metrics/run.sh
+bash scripts/run_metrics.sh
 ```
 
-This extension has nothing to remove. The log group goes with `bash clean_up.sh` (it lists what it would delete), then `bash clean_up.sh --yes`. See the cost below.
+This extension has nothing to remove. The log group goes with `bash scripts/clean_up.sh` (it lists what it would delete), then `bash scripts/clean_up.sh --yes`. See the cost below.
 
 ## What you should see
 
@@ -77,4 +91,4 @@ missing.
 ## Cost
 
 Reading logs and metrics this way is well under one cent. Log storage bills 0.033 USD per GB-month in ca-central-1
-while the log group exists (AWS bulk price list); `bash clean_up.sh` (it lists what it would delete), then `bash clean_up.sh --yes` deletes it.
+while the log group exists (AWS bulk price list); `bash scripts/clean_up.sh` (it lists what it would delete), then `bash scripts/clean_up.sh --yes` deletes it.

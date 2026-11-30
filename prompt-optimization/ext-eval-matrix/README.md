@@ -12,18 +12,43 @@ Use the groups and the paired comparison (from [Groups and the paired comparison
 (models, prompts, or a version without the model) per group of questions and on the same cases. You need it for the
 final hand-in (Tue Dec 15), where the experiment is re-run with its code and tests.
 
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `scripts/matrix.py` | the run, from your terminal: every cell (a model with a prompt) on the test questions; writes the report, `cases.jsonl` and `spend.json` to a run folder |
+| `scripts/groups.py` | outcomes per group, the paired test of two cells, the cost and time of a cell; started from your terminal it compares two cells of a saved run again |
+| `scripts/score.py` | the metric of the rides case: `correct`, `correct refusal` or `wrong` for one run |
+| `scripts/run_live.sh` | the rides matrix through the course LLM gateway, in one script |
+| `src/rides.py` | the rides case: the table `trips`, the SQL step's prompt, how a reply is run, and the offline stub of the step |
+| `src/templates.py` | the cell without a model: fixed SQL templates filled from the question |
+| `sim/trips_hour.csv`, `sim/make_trips_hour.py`, `sim/make_trips_day.sql` | the trips table of one hour, the script that wrote it, and the query that builds the whole day |
+| `sim/stub_rides.yml` | the fixed replies of the offline stub of the rides SQL step |
+| `evals/test_eval_matrix.yml` | the rides test cases, each with its group |
+| `evals/after-example.txt` | a prompt for the rides SQL step, written by hand, to compare with the seed |
+| `features/eval_by_group.feature`, `features/extensions.feature`, `features/steps/eval_steps.py`, `features/steps/run_steps.py` | the scenarios of R70 to R73 and of R80 to R88, and their steps |
+| `tests/test_eval_by_group.py`, `tests/test_groups.py`, `tests/test_extensions.py` | the offline tests |
+
+Its scripts also import `src/data.py`, `src/models.py`, `src/program.py`, `scripts/metric.py` and
+`scripts/report.py` of the main scenario and the stub `sim/stub.py`; the cafe case reads the orders of
+`sim/orders.csv` and the test questions of `evals/test.yml`, and `scripts/clean_up.py` removes the run folders.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
 ## What changes in the main scenario
 
-An eval (evaluation) scores a model step on fixed test questions, by code. In `main/`, GEPA (a prompt optimizer of
+An eval (evaluation) scores a model step on fixed test questions, by code. In the main scenario, GEPA (a prompt optimizer of
 DSPy) starts from the **seed prompt**, the step's first prompt, and searches for a better one, the **after** prompt.
 
-| Step in `main/` | Here | Why |
+| Step in the main scenario | Here | Why |
 |---|---|---|
 | 3 and 4. GEPA searches for a prompt | Left out: no prompt changes. The prompts come from files (`--prompt NAME=FILE`). The seed prompt is always a row | A matrix only measures. Because nothing is tuned on them, the test questions can be used for every cell |
 | 5. One task model | Every model in `--models` (default: both chat models on the course LLM gateway) | The cheaper model with a tuned prompt may pass as often as the larger model, at a lower price per answer |
 | 6. Before and after rows | One row per cell: median pass rate, every run, failure types, CAD spent, CAD per 1,000 answers; then the outcomes per group, the cost and time per answer, and the comparisons | Compare the pass rate and spend for each model and prompt when making the choice, and see which kind of question a cell fails |
 
-Unchanged: the program (`main/program.py`), the metric, the spend cap (`--max-calls`, `--max-cad`). A call that a
+Unchanged: the program (`src/program.py`), the metric, the spend cap (`--max-calls`, `--max-cad`). A call that a
 cap refuses, or that the gateway refuses or fails, stops the matrix: the report has a row for every cell that
 finished and a line that says where it stopped, and the exit code is 1. The report does not have a row for the cell that was cut, because a
 row from part of its runs would not compare with the others (Generative AI Lens
@@ -39,8 +64,8 @@ have been used to choose: write new test questions for the number you report.
 Two cells that pass about as often on all the test questions can fail on different kinds of question. The matrix
 therefore reports every cell group by group, counts each case once, and compares two cells on the same cases.
 
-- **Groups.** Every test case carries a `group`, a kind of question you name in the test file (`data/test.yml` for
-  the cafe, `ext-eval-matrix/data/test.yml` for the rides case). A case without a group stops the matrix before any
+- **Groups.** Every test case carries a `group`, a kind of question you name in the test file (`evals/test.yml` for
+  the cafe, `evals/test_eval_matrix.yml` for the rides case). A case without a group stops the matrix before any
   model call, with exit code 2.
 - **Three outcomes.** A run is `correct` (its value equals the reference), `correct refusal` (the case has no
   reference, `answerable: false`, and the step returned `CANNOT_ANSWER`) or `wrong` (anything else). A refusal of a
@@ -72,7 +97,7 @@ therefore reports every cell group by group, counts each case once, and compares
 Every run's result is written to `cases.jsonl` in the run's folder (cell, case, group, run, outcome, refused,
 seconds, CAD, the reply): the folder `--out` names, or `runs/matrix-` and the start time without it. `groups.py`
 compares two cells of a saved run again without a model call, as in Run it:
-`uv run python ext-eval-matrix/groups.py runs/matrix-rides/cases.jsonl --compare A,B`.
+`uv run python scripts/groups.py runs/matrix-rides/cases.jsonl --compare A,B`.
 
 ### The rides case
 
@@ -81,23 +106,23 @@ zones goes in, one DuckDB query (or `CANNOT_ANSWER`) comes out. The table is `tr
 `pickup_zone_id`, `requested_time`, `driver_id`, `fare`, `trip_miles`), with DS01 rows: the TLC High Volume For-Hire
 Vehicle trips of Uber picked up in Manhattan in March 2024.
 
-- Offline the table is `data/trips_hour.csv` (written by `data/make_trips_hour.py`): the 837 trips requested in zones 48, 161 and 230 on 2024-03-14 between
+- Offline the table is `sim/trips_hour.csv` (written by `sim/make_trips_hour.py`): the 837 trips requested in zones 48, 161 and 230 on 2024-03-14 between
   08:00 and 09:00, the DS01 rows of the course's Checkpoint 1 example
   ([cp1-example](https://github.com/cpsc436c-2026w1/cp1-example), `sim/seed/ds01_sample.csv`), in the columns above.
   It is one morning hour of the day the questions are about, not the whole day.
-- The commands on this page use that hour. For the whole day, `data/make_trips_day.sql` builds SIM01 from DS01
+- The commands on this page use that hour. For the whole day, `sim/make_trips_day.sql` builds SIM01 from DS01
   (19,074 trips: 4,345, 7,661 and 7,068 in the three zones)
-  as `data/trips.parquet`, reading the month's DS01 file (about 500 MB) over HTTPS. From `prompt-optimization/`:
-  `uvx --from duckdb-cli duckdb < ext-eval-matrix/data/make_trips_day.sql`. Check its rows with
-  `uvx --from duckdb-cli duckdb -c "SELECT count(*) FROM 'ext-eval-matrix/data/trips.parquet'"` (19,074), then add `--trips ext-eval-matrix/data/trips.parquet` to the matrix (`run_live.sh` adds it when the file is
+  as `sim/trips.parquet`, reading the month's DS01 file (about 500 MB) over HTTPS. From `prompt-optimization/`:
+  `uvx --from duckdb-cli duckdb < sim/make_trips_day.sql`. Check its rows with
+  `uvx --from duckdb-cli duckdb -c "SELECT count(*) FROM 'sim/trips.parquet'"` (19,074), then add `--trips sim/trips.parquet` to the matrix (`run_live.sh` adds it when the file is
   there). The reference values are queries, so they are computed on the table that is loaded.
 - 20 test cases, 5 in each group: `one-zone` (trips of one zone), `time-window` (trips in a time window),
   `zone-compare` (two zones compared), `fare-sum` (fares and miles summed or averaged). In each group 4 cases have a
   reference query and 1 asks for something the table does not have (shared rides, another day, pickup waits, tips).
-- Offline the SQL step is a stub (`rides.py`, `data/stub_rides.yml`) with three habits a rule in the system prompt
+- Offline the SQL step is a stub (`rides.py`, `sim/stub_rides.yml`) with three habits a rule in the system prompt
   stops: `BETWEEN` for a time window, one zone where two were asked, a query where the table has no column. The
-  larger stub model has only the first. `data/after-example.txt` is a prompt with the three rules, **written by
-  hand** for the stub; for your own `after` prompt, run `main/` on your questions.
+  larger stub model has only the first. `evals/after-example.txt` is a prompt with the three rules, **written by
+  hand** for the stub; for your own `after` prompt, run the main scenario on your questions.
 
 ## Decisions
 
@@ -109,7 +134,7 @@ Vehicle trips of Uber picked up in Manhattan in March 2024.
 | `too few cases` under 6 discordant cases (R83) | Mark the row; still print its difference and p | 6 is the smallest count at which a two-sided p under 0.05 can happen (0.03125 at 6 of 6) | ours |
 | The bootstrap stratified by group, on each case's share of runs (R82) | Resample within each group, the same draw for both cells | The group sizes stay those of the test file in every resample, and the share keeps the difference between 3 of 3 and 2 of 3 that the vote throws away | ours |
 | The comparison reads saved results (R84) | `cases.jsonl` and `groups.py`, never a second matrix run | The comparison then does not add to the bill, and the same runs with the same seed give the same table | ours |
-| Whole numbers exactly, other values within 0.01 (R86) | The rides metric in `score.py`; the cafe keeps `main/metric.py` | A count is right or wrong (19,075 against 19,074 is wrong); two correct fare queries differ only below the cent. `main/metric.py` keeps its relative tolerance (1e-6) for the cafe's exact data | ours |
+| Whole numbers exactly, other values within 0.01 (R86) | The rides metric in `score.py`; the cafe keeps `scripts/metric.py` | A count is right or wrong (19,075 against 19,074 is wrong); two correct fare queries differ only below the cent. `scripts/metric.py` keeps its relative tolerance (1e-6) for the cafe's exact data | ours |
 | A cell without a model (R87) | `no-model/templates`, scored on the same cases with the same metric | The stub replays fixed model replies; the templates are a version of the step that could ship without a model, so the matrix shows what the model adds over it | ours |
 | CAD per answer and time per cell (R88) | CAD per answer, median and p95 time beside the pass rate | A cell that passes as often at a tenth of the cost, or without a model, is the cheaper choice | AGENTCOST02-BP01 |
 | Groups written by the team (R80) | A `group` field in the test file | A group the analyst named is one the team can act on; a cluster found by code may not be | ours |
@@ -163,7 +188,7 @@ scenarios of the first four are in `features/extensions.feature`, those of the g
 
 ## Copy and test in your project
 
-Start with [prompt-optimization](../README.md). This extension builds on `main/` and `ext-eval-matrix/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `matrix.py`, `rides.py`, `score.py`, `templates.py`, `groups.py` and `data/`.
+Start with [prompt-optimization](../README.md). This extension builds on files in `src/`, `scripts/`, `sim/` and `evals/`: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.py`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are `matrix.py`, `rides.py`, `score.py`, `templates.py`, `groups.py` and the rides files in `sim/` and `evals/`.
 
 The eval uses the course gateway and fixture data. It creates local results. Adapt the groups, prompts and scorer. Compare two cells on the exact same held-out questions.
 
@@ -174,18 +199,18 @@ in AWS (the recipe README, [Where each part runs](../README.md#where-each-part-r
 folder, so the next command can find it. The cafe case, with the after prompt the main scenario writes:
 
 ```bash
-uv run python -m main.run --out runs/tune     # writes runs/tune/instructions_after.txt
-uv run python ext-eval-matrix/matrix.py --prompt after=runs/tune/instructions_after.txt --out runs/matrix-cafe
+uv run python scripts/run.py --out runs/tune     # writes runs/tune/instructions_after.txt
+uv run python scripts/matrix.py --prompt after=runs/tune/instructions_after.txt --out runs/matrix-cafe
 ```
 
 The rides case, with the hand-written example prompt and two comparisons (each model cell is also compared with
 `no-model/templates`), then the same comparison again from the saved runs, with no model call:
 
 ```bash
-uv run python ext-eval-matrix/matrix.py --case rides --prompt after=ext-eval-matrix/data/after-example.txt \
+uv run python scripts/matrix.py --case rides --prompt after=evals/after-example.txt \
   --compare qwen3.6-35b-a3b/seed,qwen3.6-35b-a3b/after --compare qwen3.6-35b-a3b/after,qwen3.8-27b/after \
   --out runs/matrix-rides
-uv run python ext-eval-matrix/groups.py runs/matrix-rides/cases.jsonl --compare qwen3.6-35b-a3b/seed,qwen3.6-35b-a3b/after
+uv run python scripts/groups.py runs/matrix-rides/cases.jsonl --compare qwen3.6-35b-a3b/seed,qwen3.6-35b-a3b/after
 ```
 
 Each matrix run prints its report (What you should see) and the folder it wrote; `groups.py` prints the comparison
@@ -205,19 +230,19 @@ clean-up). Set the gateway's address and your token as in the recipe README,
 [Laptop, with the course LLM gateway](../README.md#2-laptop-with-the-course-llm-gateway), then:
 
 ```bash
-bash ext-eval-matrix/run_live.sh             # the rides matrix with the bundled after-example.txt; about 0.014 CAD
+bash scripts/run_live.sh             # the rides matrix with the bundled after-example.txt; about 0.014 CAD
 ```
 
 `run_live.sh` runs the matrix with `--max-cad 0.03`, two comparisons, prints the report, and copies the report,
-`cases.jsonl` and `spend.json` to `output/ext-eval-matrix-rides-gateway/`, in place of the recipe's capture there
-(`git restore output/ext-eval-matrix-rides-gateway` brings it back). Its one argument, a prompt file, replaces
+`cases.jsonl` and `spend.json` to `evidence/ext-eval-matrix-rides-gateway/`, in place of the recipe's capture there
+(`git restore evidence/ext-eval-matrix-rides-gateway` brings it back). Its one argument, a prompt file, replaces
 `after-example.txt`: pass only a prompt written for the rides SQL step, never the cafe run's
 `runs/tune/instructions_after.txt`, which is written for the cafe questions.
 
 The cafe case on the gateway, the same matrix as offline with `--target gateway`:
 
 ```bash
-uv run python ext-eval-matrix/matrix.py --target gateway --prompt after=runs/tune/instructions_after.txt --out runs/matrix-cafe-gateway
+uv run python scripts/matrix.py --target gateway --prompt after=runs/tune/instructions_after.txt --out runs/matrix-cafe-gateway
 ```
 
 Optional: the `@live` scenario runs one model on the gateway, 60 more calls, paced (about 0.0011 CAD), and checks the
@@ -231,16 +256,16 @@ unset KB_MCP_TOKEN
 The matrix sends its calls one after another, about one a second, and does not retry a refused call (R73). A key
 may send 120 requests a minute, all models together (price sheet, "Models: the course LLM gateway"), and teammates
 who share a key share that rate. A run that meets a lower limit stops with HTTP 429. For a limit of L requests a
-minute, space the calls by more than 60/L seconds: `MATRIX_PACE_S=2.1 bash ext-eval-matrix/run_live.sh` for 30 a
+minute, space the calls by more than 60/L seconds: `MATRIX_PACE_S=2.1 bash scripts/run_live.sh` for 30 a
 minute (or `--pace 2.1`; the wait is not counted in an answer's time). After a 429, wait a minute for the window to
 clear before you run again. A paced run of 240 calls takes about 12 minutes.
 
 ## What you should see
 
-The cafe stub run is in `output/ext-eval-matrix/report.md`. With the stub, the larger model passes more questions with the
+The cafe stub run is in `evidence/ext-eval-matrix/report.md`. With the stub, the larger model passes more questions with the
 seed prompt, both models pass the same questions with the tuned prompt, and the larger model spends twice as much
 per answer (the gateway's price table, not a measurement). A run on the course LLM gateway (2026-11-12, `--prompt
-after=` the main scenario's gateway run, `--max-cad 0.20`) is in `output/ext-eval-matrix-gateway/report.md`:
+after=` the main scenario's gateway run, `--max-cad 0.20`) is in `evidence/ext-eval-matrix-gateway/report.md`:
 `qwen3.6-35b-a3b` went from a median of 83% with the seed prompt to 100% with the tuned one, `qwen3.8-27b` was at
 100% with both, and the larger model spent 3.4 to 6.5 times as much per answer (0.1375 against 0.0408 CAD per
 1,000 answers with the tuned prompt, 0.1441 against 0.0221 with the seed)
@@ -248,7 +273,7 @@ after=` the main scenario's gateway run, `--max-cad 0.20`) is in `output/ext-eva
 more than the answers when DSPy calls again after a reply it could not parse (0.000419 CAD for 18 answers is 0.0233
 per 1,000 answers, not 0.0221). The new "CAD per answer" column divides by the answers.
 
-**The rides case, offline: the stub's numbers, not a model's** (`output/ext-eval-matrix-rides/report.md`):
+**The rides case, offline: the stub's numbers, not a model's** (`evidence/ext-eval-matrix-rides/report.md`):
 
 ```
 | no-model | templates | 55% | 55% / 55% / 55% | 33/60 | answered an unanswerable case 3, refused an answerable case 24 | ...
@@ -257,7 +282,7 @@ per 1,000 answers, not 0.0221). The new "CAD per answer" column divides by the a
 | qwen3.8-27b (stub) | seed | 80% | 80% / 80% / 80% | 48/60 | wrong value 12 | ...
 ```
 
-**The rides case on the course LLM gateway, 2026-11-23** (`output/ext-eval-matrix-rides-gateway/report.md`,
+**The rides case on the course LLM gateway, 2026-11-23** (`evidence/ext-eval-matrix-rides-gateway/report.md`,
 `run_live.sh` with the hand-written `after-example.txt`, every call asking for 16,384 output tokens, no pace):
 
 ```
@@ -307,7 +332,7 @@ gateway": 0.05 and 0.10 CAD per million tokens in and out for `qwen3.6-35b-a3b`,
 counts and the CAD are *measured*: the live run of the rides case, 2026-11-23, every call asking for 16,384 output
 tokens, as the gateway recorded it for the key (requests, tokens, CAD per model; the key's usage before and after
 the run), with
-the recipe's own count per cell from `output/ext-eval-matrix-rides-gateway/spend.json`. The 30-day and year columns
+the recipe's own count per cell from `evidence/ext-eval-matrix-rides-gateway/spend.json`. The 30-day and year columns
 are *computed* from one run. USD at 1.45 CAD, the course's planning rate.
 
 | Part | One matrix run (2 models × 2 prompts × 20 cases × 3 runs = 240 model answers, and 60 template answers) | 30 days at one run a day | A year at one run a day |
@@ -325,11 +350,11 @@ a year about 71%: run the matrix daily only while you choose, and drop the other
 chosen. `run_live.sh` sets `--max-cad 0.03`, about twice a run. The `@live` scenario (60 calls on
 `qwen3.6-35b-a3b`, paced) spent 0.0011 CAD on 2026-11-23 and passed.
 
-Clean-up, on your laptop in `prompt-optimization/`: the matrix and `main.run` write under `runs/`, and `run_live.sh`
-also copies its report into `output/ext-eval-matrix-rides-gateway/`. Save any report you need from both, then run
-`uv run python clean_up.py`: it lists what it would delete (the folder `runs/`) and deletes nothing. Read the list,
-then `uv run python clean_up.py --yes`. It keeps `output/`; restore the recipe's capture there with `git restore
-output/ext-eval-matrix-rides-gateway` if you do not keep yours.
+Clean-up, on your laptop in `prompt-optimization/`: the matrix and `scripts/run.py` write under `runs/`, and `run_live.sh`
+also copies its report into `evidence/ext-eval-matrix-rides-gateway/`. Save any report you need from both, then run
+`uv run python scripts/clean_up.py`: it lists what it would delete (the folder `runs/`) and deletes nothing. Read the list,
+then `uv run python scripts/clean_up.py --yes`. It keeps `evidence/`; restore the recipe's capture there with `git restore
+evidence/ext-eval-matrix-rides-gateway` if you do not keep yours.
 
 ## Adapt it
 
@@ -353,5 +378,5 @@ requests).
 
 ## Known limits
 
-- The rides `after` prompt is written by hand for the stub; a run of `main/` on rides questions would replace it.
+- The rides `after` prompt is written by hand for the stub; a run of the main scenario on rides questions would replace it.
 - The bundled table is one hour (08:00 to 09:00), not the whole day the questions name; the references hold on both.

@@ -1,7 +1,7 @@
 """The folder as a student gets it: recipe.toml, the commands the README names, and what a run leaves behind.
 
 Offline: every command here runs on the stub or a local stand-in, in a copy of this folder under a temporary
-directory, so the captured runs in output/ are not touched. The checks do not read anything outside this folder
+directory, so the captured runs in evidence/ are not touched. The checks do not read anything outside this folder
 (a student copies one folder).
 """
 
@@ -76,7 +76,7 @@ def test_recipe_toml_has_the_fields_of_the_template():
     assert r["validates"]["command"] == "uv run pytest -q" and r["validates"]["shows"].strip()
     assert r["commands"]["setup"] == "uv sync" and r["commands"]["test"] == "uv run pytest -q"
     assert r["commands"]["run"].startswith("uv run python")
-    assert r["commands"].get("clean", "") == ("uv run python clean_up.py --yes" if (ROOT / "clean_up.py").exists() else "")
+    assert r["commands"].get("clean", "") == ("uv run python scripts/clean_up.py --yes" if (ROOT / "scripts/clean_up.py").exists() else "")
     assert r["constraints"]["no_keys_in_code"] is True
     for name, command in {**r["commands"], **r.get("extension_commands", {})}.items():
         for target in re.findall(r"uv run python (?:-m )?(\S+)", command):
@@ -106,8 +106,8 @@ def test_every_command_in_the_readmes_names_a_file_in_the_folder():
 
 # --- this recipe ---
 RUN_PRODUCTS = ("data", "refunds.duckdb", "refunds.duckdb.wal")   # what a run writes ([resources].local_files)
-README_GIVES = [["-m", "main.server"], ["-m", "main.client"], ["ext-confirmed-write/write_server.py"],
-                ["ext-confirmed-write/walk.py", "--approver", "ana"], ["clean_up.py"], ["clean_up.py", "--yes"]]
+README_GIVES = [["src/server.py"], ["scripts/client.py"], ["src/write_server.py"],
+                ["scripts/walk.py", "--approver", "ana"], ["scripts/clean_up.py"], ["scripts/clean_up.py", "--yes"]]
 TOKEN = "token-for-this-test-only-0123456789"
 SECRET = "approval-secret-for-this-test-only-01"
 
@@ -143,39 +143,39 @@ def test_the_readme_commands_run_twice_and_clean_up_leaves_nothing(tmp_path):
     before = inventory(copy)
     for attempt in ("first run", "run right after the clean-up"):
         env = clean_env(MCP_SERVER_TOKEN=TOKEN, APPROVAL_SECRET=SECRET, MCP_PORT=_free_port())
-        server = _serve(copy, env, "-m", "main.server")
+        server = _serve(copy, env, "src/server.py")
         try:
             for _ in range(2):                                            # the client twice against one server
-                client = python(copy, "-m", "main.client", env=env)
+                client = python(copy, "scripts/client.py", env=env)
                 assert client.returncode == 0, client.stdout + client.stderr[-2000:]
-            wrong = python(copy, "-m", "main.client", env={**env, "MCP_SERVER_TOKEN": "not-the-server-token"})
+            wrong = python(copy, "scripts/client.py", env={**env, "MCP_SERVER_TOKEN": "not-the-server-token"})
             assert wrong.returncode != 0 and TOKEN not in wrong.stdout + wrong.stderr
         finally:
             _stop(server)
         env["MCP_PORT"] = _free_port()
-        writer = _serve(copy, env, "ext-confirmed-write/write_server.py")
+        writer = _serve(copy, env, "src/write_server.py")
         try:
             for _ in range(2):                                            # the second walk finds the refund applied
-                walk = python(copy, "ext-confirmed-write/walk.py", "--approver", "ana", env=env)
+                walk = python(copy, "scripts/walk.py", "--approver", "ana", env=env)
                 assert walk.returncode == 0, walk.stdout + walk.stderr[-2000:]
             assert '"status": "already_applied"' in walk.stdout and SECRET not in walk.stdout
         finally:
             _stop(writer)
         created = set(inventory(copy)) - set(before)
-        assert {"data/orders.parquet", "data/stores.parquet", "output/refunds.duckdb"} <= created, attempt
-        dry = python(copy, "clean_up.py")
+        assert {"data/orders.parquet", "data/stores.parquet", "evidence/refunds.duckdb"} <= created, attempt
+        dry = python(copy, "scripts/clean_up.py")
         assert set(re.findall(r"would delete (\S+)", dry.stdout)) == created
         assert set(inventory(copy)) - set(before) == created              # a dry run deletes nothing
-        clean = python(copy, "clean_up.py", "--yes")
+        clean = python(copy, "scripts/clean_up.py", "--yes")
         assert clean.returncode == 0 and set(re.findall(r"^deleted (\S+)", clean.stdout, flags=re.M)) == created
         assert inventory(copy) == before, attempt
-    assert python(copy, "clean_up.py", "--yes").returncode == 0                    # nothing left: still succeeds
+    assert python(copy, "scripts/clean_up.py", "--yes").returncode == 0                    # nothing left: still succeeds
 
 
 def test_servers_refuse_to_start_without_their_secrets(tmp_path):
     copy = fresh_copy(tmp_path)
-    no_token = python(copy, "-m", "main.server", env=clean_env(MCP_PORT=_free_port()))
+    no_token = python(copy, "src/server.py", env=clean_env(MCP_PORT=_free_port()))
     assert no_token.returncode != 0 and "MCP_SERVER_TOKEN" in no_token.stderr
-    no_secret = python(copy, "ext-confirmed-write/write_server.py",
+    no_secret = python(copy, "src/write_server.py",
                        env=clean_env(MCP_SERVER_TOKEN=TOKEN, MCP_PORT=_free_port()))
     assert no_secret.returncode != 0 and "APPROVAL_SECRET" in no_secret.stderr

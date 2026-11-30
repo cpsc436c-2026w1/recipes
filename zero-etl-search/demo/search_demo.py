@@ -11,13 +11,13 @@ def _():
 
     import marimo as mo
 
-    sys.path.insert(0, str(mo.notebook_dir().parent))   # the recipe folder: main/ is importable
+    sys.path[:0] = [str(mo.notebook_dir().parent / f) for f in ("src", "scripts", "sim")]   # the recipe's code folders
 
-    from main.config import Settings
-    from main.envs import AwsEnv, LocalEnv
-    from main.infra import _decimals as to_decimals
-    from main.mappings import keyword_query
-    from main.run import shows
+    from config import Settings
+    from envs import AwsEnv, LocalEnv
+    from infra import _decimals as to_decimals
+    from mappings import keyword_query
+    from run import shows
 
     return AwsEnv, LocalEnv, Settings, keyword_query, mo, shows, time, to_decimals
 
@@ -27,7 +27,7 @@ def _(AwsEnv, LocalEnv, Settings, mo):
     target = mo.cli_args().get("target", "local")
     s = Settings()
     if target == "aws":
-        env = AwsEnv(s)        # what `uv run python -m main.run --target aws` created; clean_up.py removes it
+        env = AwsEnv(s)        # what `uv run python scripts/run.py --target aws` created; scripts/clean_up.py removes it
     else:
         env = LocalEnv(s)      # moto table and stream, stand-in mapping and index: no account needed
         env.deliver()          # the starting items

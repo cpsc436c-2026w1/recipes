@@ -2,9 +2,9 @@
 
 import re
 
-from main.config import Settings, sql
-from main.handler import ITEM_FIELDS, KEY
-from main.lake import iceberg_schema
+from config import Settings, sql
+from handler import ITEM_FIELDS, KEY
+from local_lake import iceberg_schema
 
 
 def ddl_columns(text: str) -> list[tuple[str, str]]:

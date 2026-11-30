@@ -4,7 +4,7 @@ Every scenario runs offline, inside moto (a local stand-in for AWS), with made-u
 folder. A run with `--target aws` is called inside moto too, so its boto3 calls never leave the process. What moto
 does not play (Athena's answers, a Firehose stream that rejects records, a refused call, a resource that is still
 being deleted) is put in at the one place where boto3 hands a call to the network (features/support.py, Calls).
-The lake of the offline runs is the recipe's own: a real Iceberg table on disk and DuckDB (main/lake.py).
+The lake of the offline runs is the recipe's own: a real Iceberg table on disk and DuckDB (sim/local_lake.py).
 
 The examples tagged @live are left out (behave.ini: default_tags = not @live). `uv run behave --tags=@live` runs
 them against AWS with the shell's credentials and `$PREFIX-live`, without moto (features/live.py).
@@ -20,8 +20,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "features", ROOT / "tests", ROOT / "ext-lag-alarm", ROOT / "ext-rollback-or-schema",
-               ROOT / "ext-maintenance", ROOT / "ext-scheduled-merge", ROOT / "scripts", ROOT / "sim", ROOT):
+for folder in (ROOT / "features", ROOT / "tests", ROOT / "src", ROOT / "scripts", ROOT / "sim", ROOT):
     sys.path.insert(0, str(folder))
 
 OFFLINE = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",
@@ -42,7 +41,7 @@ def before_all(context):
     # When a table with an event source mapping gets a write, moto starts the Lambda function in a Docker
     # container (and its use_docker setting does not cover that path). The scenarios must not start containers:
     # here moto answers the invocation itself with an empty reply, so on the `--target aws` path NO function runs:
-    # the changes of such a run do not go through main/handler.py, and what the run prints comes from the Athena
+    # the changes of such a run do not go through src/handler.py, and what the run prints comes from the Athena
     # answers a scenario states. The function is exercised directly, in features/function.feature.
     from moto.awslambda import models as moto_lambda
 

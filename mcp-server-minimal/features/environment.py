@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "features", ROOT / "features" / "steps", ROOT / "ext-confirmed-write", ROOT):
+for folder in (ROOT / "features", ROOT / "features" / "steps", ROOT / "scripts", ROOT / "src", ROOT):
     sys.path.insert(0, str(folder))
 
 OFFLINE = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",
@@ -26,7 +26,7 @@ NOT_SET = ("AWS_PROFILE", "GATEWAY_URL", "COURSE_MCP_TOKEN", "COURSE_GATEWAY_URL
 
 
 def before_all(context):
-    from main.data import ensure_data
+    from data import ensure_data
 
     context.data_dir = Path(tempfile.mkdtemp(prefix="mcp-server-minimal-data-"))
     context.tables = ensure_data(context.data_dir)       # the same 6 stores and 200 orders on every machine

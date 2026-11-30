@@ -13,11 +13,11 @@ from botocore.exceptions import ClientError
 from support import (GATEWAY_URL, TOKEN, FailsSomeQuestions, Recording, in_moto, over_stand_in, patch,
                      refuses_first_call, run_captured, set_env)
 
-from main.chat import answer
-from main.config import Settings
-from main.data import data_version
-from main.infra import ensure_table
-from main.model import StubModel
+from chat import answer
+from config import Settings
+from data import data_version
+from infra import ensure_table
+from model import StubModel
 
 
 # ---- answer cache ----
@@ -96,7 +96,7 @@ def model_changes(context, name):
 
 @when('the rule "{rule}" is added to the system prompt')
 def rule_added(context, rule):
-    import main.prompts as prompts
+    import prompts as prompts
 
     patch(context, prompts, "SYSTEM_TEMPLATE", prompts.SYSTEM_TEMPLATE + f"\n- {rule}")
 
@@ -105,7 +105,7 @@ def rule_added(context, rule):
 def cache_run_runs(context):
     import cache_run
 
-    import main.run as run
+    import run as run
 
     # The run reads the scenario's Parquet files and writes its traces to the scenario's temporary folder.
     patch(context, run, "ensure_data", lambda: context.paths)
@@ -123,7 +123,7 @@ def cache_run_runs(context):
 
 @then("every look-up of the run carried the stub model's name and the version of the system prompt")
 def lookups_carried_version(context):
-    from main.prompts import prompt_version
+    from prompts import prompt_version
 
     expected = f"qwen3.6-35b-a3b:{prompt_version()}"
     assert len(context.lookups) == 18, len(context.lookups)

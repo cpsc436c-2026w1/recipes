@@ -1,11 +1,11 @@
-"""clean_up.py against a fake OpenSearch Serverless that holds what a run leaves (moto has no collection groups
+"""scripts/clean_up.py against a fake OpenSearch Serverless that holds what a run leaves (moto has no collection groups
 or access policies): nothing is left, a second run is quiet, and a refused call does not stop the other steps."""
 
 import pytest
 from botocore.exceptions import ClientError
 
 import clean_up as cu
-from main.config import Settings
+from config import Settings
 
 NAME = "test-products"
 
@@ -131,12 +131,12 @@ def test_a_collection_that_does_not_go_is_a_failure_and_the_policies_are_still_t
 def test_the_command_exits_non_zero_when_a_step_failed(monkeypatch, capsys):
     aoss = FakeAoss(refuse={"batch_get_collection"})
     monkeypatch.setattr(cu.boto3, "client", lambda *a, **kw: aoss)
-    monkeypatch.setattr("sys.argv", ["clean_up.py", "--yes"])
+    monkeypatch.setattr("sys.argv", ["scripts/clean_up.py", "--yes"])
     with pytest.raises(SystemExit) as done:
         cu.main()
     out = capsys.readouterr().out
     assert done.value.code == 1 and "FAILED   collection test-products: AccessDeniedException" in out
-    assert "3 resources removed, 2 failed" in out and "run clean_up.py again" in out
+    assert "3 resources removed, 2 failed" in out and "run scripts/clean_up.py again" in out
 
 
 def test_a_collection_already_being_deleted_is_absent_and_waited_out(monkeypatch):

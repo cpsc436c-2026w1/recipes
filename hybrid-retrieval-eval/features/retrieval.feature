@@ -1,5 +1,5 @@
 Feature: Two searches over the same text, fused on ranks
-  README, "Requirements": R10 to R14. The searches are the recipe's LocalSearch, the class main/run.py builds.
+  README, "Requirements": R10 to R14. The searches are the recipe's LocalSearch, the class scripts/run.py builds.
 
   @R10
   Scenario: Both indexes see a product's name, description, category and brand

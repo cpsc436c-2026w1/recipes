@@ -11,7 +11,7 @@ from support import patch, run_captured
 
 from run_steps import ROOT, _report, _run, matrix
 
-import groups      # ext-eval-matrix/, on the path once matrix.py is loaded
+import groups      # scripts/ and src/, on the path once matrix.py is loaded
 import rides
 import score
 import templates
@@ -110,7 +110,7 @@ def citation_case(context, refs, required):
 
 @given("every stub call of the rides SQL step costs {cad:g} CAD")
 def stub_call_costs(context, cad):
-    from main.models import PRICES_CAD
+    from models import PRICES_CAD
     patch(context, matrix, "stub_usage", lambda system, user, reply, model: (0, round(cad * 1e6 / PRICES_CAD[model][1])))
 
 
@@ -146,7 +146,7 @@ def live_gateway(context):
 @when('the rides matrix runs with "{args}"')
 def rides_matrix_runs(context, args):
     extra = ["--cases", str(context.case_file)] if getattr(context, "case_file", None) else []
-    argv = [a.replace("ext-eval-matrix/", str(ROOT / "ext-eval-matrix") + "/") for a in shlex.split(args)]
+    argv = [a.replace("evals/", str(ROOT / "evals") + "/") for a in shlex.split(args)]
     _run(context, matrix.main, [*RIDES, *extra, *argv])
 
 

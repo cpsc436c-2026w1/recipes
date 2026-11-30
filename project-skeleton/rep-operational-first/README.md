@@ -4,16 +4,27 @@ Updates arrive at an API: a Lambda function behind a function URL. The function 
 adds it to a counter for its minute and updates the key's current state only if the update is newer. `GET /number` adds up the last 60
 counters. A full export copies the table to S3, and Athena counts the same hour over the export.
 
-| File | What it holds |
+## Files of this representative
+
+This folder holds only this README. The files of the representative are in the recipe's folders:
+
+| File | What it is |
 |---|---|
-| `handler.py` | the function: `POST /updates`, `GET /number`, `GET /current`; deployed on its own |
-| `operational.py` | the table, the role, the function and its URL, signed calls, the export, the Athena table; `run_local` for the offline path |
-| `run.py` | the steps in order: `--target local` (default) or `--target aws`; `--skip-export` stops after the API answers |
+| `src/handler.py` | the function: `POST /updates`, `GET /number`, `GET /current`; deployed on its own |
+| `scripts/operational.py` | the table, the role, the function and its URL, signed calls, the export, the Athena table; `run_local` for the offline path |
+| `scripts/run_operational_first.py` | the steps in order: `--target local` (default) or `--target aws`; `--skip-export` stops after the API answers |
+| `features/operational.feature`, `features/steps/steps.py` | the scenarios of R50 to R62 and their steps (the file of steps also holds those of the other representatives) |
+| `tests/test_operational.py` | the offline tests |
+
+Its scripts also import `aws.py`, `cli.py`, `config.py`, `events.py`, `lake_local.py`, `number.py`, `offline.py` and
+`page.py` of the package `src/skeleton/`, and the shared helper `scripts/tags.py`.
 
 ```bash
-uv run python rep-operational-first/run.py                                     # offline
-PREFIX=recipe-yourname uv run python rep-operational-first/run.py --target aws    # your sandbox
+uv run python scripts/run_operational_first.py                                     # offline
+PREFIX=recipe-yourname uv run python scripts/run_operational_first.py --target aws    # your sandbox
 ```
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
 
 ## Requirements
 
@@ -44,15 +55,15 @@ The scenarios are in `features/operational.feature`.
 - **R58** (unwanted) If DynamoDB leaves counters unread in 5 reads in a row of a `GET /number` to `handler.py`, then
   the recipe shall answer 503 and no number.
 
-**In the sandbox** (`run.py --target aws`)
+**In the sandbox** (`scripts/run_operational_first.py --target aws`)
 
-- **R60** (event) When `rep-operational-first/run.py --target aws` runs, the recipe shall create the
+- **R60** (event) When `scripts/run_operational_first.py --target aws` runs, the recipe shall create the
   table on demand with point-in-time recovery and time to live, the function from `handler.py` alone, its log
   group with 7 days of retention, and a function URL that takes signed requests only.
 - **R61** (optional) Where operational first is used, the recipe shall let the function get, put, update,
   batch-get and condition-check items of its table and write its own log group, and nothing else, unless
   `API_ROLE_ARN` names a role to use.
-- **R62** (event) When `rep-operational-first/run.py --target aws` goes on to the lake, the recipe shall export the
+- **R62** (event) When `scripts/run_operational_first.py --target aws` goes on to the lake, the recipe shall export the
   whole table to `exports/` in the bucket, point the Athena table `updates_export` at that export, and count its
   items of kind `event` in the window.
 

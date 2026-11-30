@@ -1,7 +1,7 @@
 Feature: Every good row of a file in the lake, every bad row kept, and a load that cannot run away
   The analyst's story (each file checked as it lands, its good rows loaded, its bad rows kept with the reason) and
   the team member's (repeats, a failed run, limits on the runs). Offline, moto stands in for S3, DynamoDB and SNS, a
-  stub for Glue (StartJobRun, GetJobRun) and for Athena's MERGE runs pipeline/local_load.py's load with DuckDB, and a
+  stub for Glue (StartJobRun, GetJobRun) and for Athena's MERGE runs sim/local_load.py's load with DuckDB, and a
   scenario calls the check function with the S3 event an object would send; the example tagged @live runs in AWS.
   The data sets are described in README, Data. ENGINE is glue, ETL_MIN_GAP_MIN 360 and MAX_RUNS_PER_DAY 4 unless an
   example says otherwise.
@@ -114,7 +114,7 @@ Feature: Every good row of a file in the lake, every bad row kept, and a load th
 
     Example: A bucket with another recipe's trigger
       Given the bucket's notification configuration has the entries quality-gate and recipe-s3-event-etl
-      When clean_up.py --yes runs
+      When scripts/clean_up.py --yes runs
       Then the bucket's notification configuration has only the entry quality-gate
       And functions recipe-etl-check and recipe-etl-sweep, job recipe-etl and the prefix stage/trip-events/ are gone
       And the bucket and raw/trip-events/ are still there

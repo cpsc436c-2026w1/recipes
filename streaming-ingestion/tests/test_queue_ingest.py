@@ -1,5 +1,5 @@
-"""ext-queue-ingest: the consumer's standard-library check agrees with the event models, the settings run.py refuses,
-the S3 key, and latency.py's arithmetic. Offline; no AWS account."""
+"""ext-queue-ingest: the consumer's standard-library check agrees with the event models, the settings run_queue_ingest.py refuses,
+the S3 key, and latency_queue_ingest.py's arithmetic. Offline; no AWS account."""
 import importlib.util
 import json
 import math
@@ -15,15 +15,15 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def _load(name: str, rel: str):
-    """By path: both new extensions have a run.py and a latency.py."""
+    """A module by its path, under a name of the caller's choice."""
     spec = importlib.util.spec_from_file_location(name, ROOT / rel)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-run = _load("queue_ingest_run", "ext-queue-ingest/run.py")
-latency = _load("queue_ingest_latency", "ext-queue-ingest/latency.py")
+run = _load("queue_ingest_run", "scripts/run_queue_ingest.py")
+latency = _load("queue_ingest_latency", "scripts/latency_queue_ingest.py")
 
 GOOD = {"event_type": "trip_completed", "event_id": "e-1", "trip_id": "t-1", "driver_id": "d-1",
         "dropoff_zone_id": 48, "trip_miles": 1.5, "trip_time_s": 400, "fare": 12.5, "driver_pay": 9.0,

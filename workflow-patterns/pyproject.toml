@@ -18,5 +18,5 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-pythonpath = ["main"]
+pythonpath = ["src"]
 testpaths = ["tests"]

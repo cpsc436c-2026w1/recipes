@@ -1,5 +1,5 @@
 Feature: Extension: an exact answer cache, looked up before retrieval
-  answer_with_cache in ext-answer-cache/answer_cache.py, the function a team copies, and cache_run.py.
+  answer_with_cache in src/answer_cache.py, the function a team copies, and cache_run.py.
   ext-answer-cache/README.md, "Requirements": R50 to R59. Against moto, with a clock the scenario moves and a
   retriever and a model that count their calls.
 

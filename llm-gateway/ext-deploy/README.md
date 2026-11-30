@@ -1,16 +1,38 @@
 # Model gateway: its source, tests and deploy
 
-Extension of the [llm-gateway recipe](../README.md). The main scenario calls the course LLM gateway; this folder is a
+Extension of the [llm-gateway recipe](../README.md). The main scenario calls the course LLM gateway; this extension is a
 model gateway of the same kind: its source, its tests and its deploy into an AWS account. The course LLM gateway is
-deployed from the course's own version, which can differ from this folder. Use it to read how the budget and the rate
-limit behind the refusals in `main/` work, or to run a gateway of your own in front of a provider key. Nothing in
-`main/` changes: a client points `COURSE_GATEWAY_URL` at your deploy's `GatewayBaseUrl` and uses a key from `gw-admin issue`.
-Commands below run in this folder (`cd ext-deploy`) unless their instructions name another location.
+deployed from the course's own version, which can differ from this one. Use it to read how the budget and the rate
+limit behind the refusals in the main scenario work, or to run a gateway of your own in front of a provider key. Nothing in
+the main scenario changes: a client points `COURSE_GATEWAY_URL` at your deploy's `GatewayBaseUrl` and uses a key from `gw-admin issue`.
+The gateway is a uv project of its own, in `src/model-gateway/` of the recipe. Commands below run in that folder
+(`cd src/model-gateway` from `llm-gateway`) unless their instructions name another location.
 
 A model gateway sits between the people who call a model and the one provider key that pays for the calls. Each
 caller gets a key of their own with a budget. The gateway checks the key and the budget, forwards the request to
 any OpenAI-compatible endpoint, records the tokens and the money spent per key, and publishes a notice when a key
 passes 50, 80 and 100 % of its budget.
+
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/model-gateway/` | the gateway as one uv project of its own (`pyproject.toml`, `uv.lock`): AWS SAM packages this folder, and its own tests run in it |
+| `src/model-gateway/src/gateway/` | the gateway's code, the package `gateway`: `app.py` and the modules it imports, and the admin tool `admin.py` (`gw-admin`) |
+| `src/model-gateway/run.sh`, `src/model-gateway/Makefile` | the function's entry point, and the build that `sam build` runs |
+| `src/model-gateway/infra/` | the SAM template `template.yaml`, the IAM policy files in `iam/`, `parameters.example.json` and the sketch `apigw-stream-openapi.yaml` |
+| `src/model-gateway/tests/` | the gateway's own tests, with their harness `conftest.py` and the fake upstream `fake_upstream.py` |
+| `scripts/local_run.py` | the local run: the gateway, a fake upstream and moto in one process |
+| `features/gateway.feature`, `features/admin.feature`, `features/steps/gateway_steps.py` | the scenarios of R50 to R121 and their steps (the file of steps also holds those of the main scenario) |
+
+`scripts/local_run.py` also imports `conftest.py` and `fake_upstream.py` of `src/model-gateway/tests/`, and the
+package `gateway`, which `uv sync` in the recipe folder installs from `src/model-gateway/`.
+
+Its scenarios also need `features/environment.py` (it sets the import path): take it, and keep only the steps your scenarios use.
+
+Its scenarios also need `features/environment.py` (it sets the import path): take it, and keep only the steps your scenarios use.
 
 ## What you need
 
@@ -22,7 +44,7 @@ passes 50, 80 and 100 % of its budget.
 
 ## Copy and test in your project
 
-Start with [llm-gateway](../README.md). This extension builds on `main/` (client example) and `ext-deploy/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are the whole extension project including its `src/`, `infra/`, `Makefile` and `pyproject.toml`.
+Start with [llm-gateway](../README.md). This extension builds on the client of the main scenario (`scripts/call_gateway.py`) and on its own files: [Files of this extension](#files-of-this-extension) names them. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are the whole project in `src/model-gateway/`, including its `src/`, `infra/`, `Makefile` and `pyproject.toml`.
 
 A separate gateway deploy uses a provider secret and CloudFormation provisions its Lambda URL, DynamoDB tables and SNS topic. Point the existing client to the new GatewayBaseUrl and use its issued key. Verify the budget and rate refusals with the local tests first.
 
@@ -30,23 +52,23 @@ A separate gateway deploy uses a provider secret and CloudFormation provisions i
 
 ### Where each part runs
 
-"Laptop" is your own machine. "Offline" does not need a key or an AWS account. This folder is the one part of the recipe
+"Laptop" is your own machine. "Offline" does not need a key or an AWS account. This extension is the one part of the recipe
 that can run in AWS, and only if you deploy it.
 
 | Part | Files | Laptop, offline | Laptop, against your team sandbox | In AWS, after a deploy |
 |---|---|---|---|---|
-| Gateway | `src/gateway/app.py`, `auth.py`, `budget.py`, `upstream.py`, `notify.py`, `textlog.py`, `run.sh` | yes: under uvicorn on `127.0.0.1`, in the tests, the scenarios and `tests/local_run.py` | no: the laptop only deploys it and calls it | yes: the Lambda function `llm-gateway`. `run.sh` starts uvicorn with `src/gateway/app.py`; the Lambda Web Adapter layer hands it each request from the function URL |
+| Gateway | `src/model-gateway/src/gateway/app.py`, `auth.py`, `budget.py`, `upstream.py`, `notify.py`, `textlog.py`, `src/model-gateway/run.sh` | yes: under uvicorn on `127.0.0.1`, in the tests, the scenarios and `scripts/local_run.py` | no: the laptop only deploys it and calls it | yes: the Lambda function `llm-gateway`. `run.sh` starts uvicorn with `src/model-gateway/src/gateway/app.py`; the Lambda Web Adapter layer hands it each request from the function URL |
 | Keys and usage | the tables `llm-gateway-keys`, `llm-gateway-usage`; with the text log, `llm-gateway-texts` | moto, which stands in for DynamoDB, SNS and Secrets Manager, inside the process | the admin tool reads and writes them | DynamoDB, on demand |
 | Provider key | the secret `llm-gateway/upstream-key` | moto; a made-up key | you store it, once (step 5 of the deploy) | Secrets Manager; the function reads it |
-| Notices | `src/gateway/notify.py`, the topic `llm-gateway-alerts` | moto | you subscribe your email | SNS |
-| Upstream | `tests/fake_upstream.py` | yes: a second server on `127.0.0.1` | not used | your provider's endpoint, outside AWS |
-| Admin tool | `src/gateway/admin.py` (`gw-admin`) | in the tests and scenarios | yes: `uv run gw-admin ...` with your sandbox credentials | never: it is not part of the function |
-| Build and deploy | `infra/template.yaml`, `Makefile`, `infra/iam/*.json` | `sam build` does not need an account | `sam deploy`, from the laptop | CloudFormation creates the function, its URL, the tables and the topic |
-| Tests and scenarios | `tests/`, `../features/` | yes, and in CI | never against AWS | no |
+| Notices | `src/model-gateway/src/gateway/notify.py`, the topic `llm-gateway-alerts` | moto | you subscribe your email | SNS |
+| Upstream | `src/model-gateway/tests/fake_upstream.py` | yes: a second server on `127.0.0.1` | not used | your provider's endpoint, outside AWS |
+| Admin tool | `src/model-gateway/src/gateway/admin.py` (`gw-admin`) | in the tests and scenarios | yes: `uv run gw-admin ...` with your sandbox credentials | never: it is not part of the function |
+| Build and deploy | `src/model-gateway/infra/template.yaml`, `src/model-gateway/Makefile`, `src/model-gateway/infra/iam/*.json` | `sam build` does not need an account | `sam deploy`, from the laptop | CloudFormation creates the function, its URL, the tables and the topic |
+| Tests and scenarios | `src/model-gateway/tests/`, `features/` | yes, and in CI | never against AWS | no |
 
 ### 1. Laptop, offline: the tests
 
-These do not need a key or an AWS account, so you do not sign in. In this folder (`cd ext-deploy` from `llm-gateway`):
+These do not need a key or an AWS account, so you do not sign in. In the gateway's folder (`cd src/model-gateway` from `llm-gateway`):
 
 ```
 uv sync
@@ -62,15 +84,15 @@ What you should see:
 ```
 
 In the tests, [moto](https://docs.getmoto.org/) stands in for DynamoDB, SNS and Secrets Manager. A fake upstream
-(`tests/fake_upstream.py`) and the gateway each run as a real server on a free localhost port, and the tests call
+(`src/model-gateway/tests/fake_upstream.py`) and the gateway each run as a real server on a free localhost port, and the tests call
 the gateway over HTTP. So a streamed reply in a test is a real stream. The scenarios of the
-[Requirements](#requirements) run the same way, from the recipe folder: `cd .. && uv run behave`.
+[Requirements](#requirements) run the same way, from the recipe folder: `cd ../.. && uv run behave`.
 
 Clean-up and cost: nothing was spent and nothing is left.
 
 ### 2. Laptop, offline: the gateway, a fake upstream and a key
 
-[Try it locally](#try-it-locally), below: `uv run python tests/local_run.py`. No sign-in, no cost, nothing left
+[Try it locally](#try-it-locally), below: `uv run python scripts/local_run.py`, from the recipe folder. No sign-in, no cost, nothing left
 behind.
 
 ### 3. In your team sandbox: the deploy
@@ -81,22 +103,22 @@ behind.
 ## How a request flows
 
 1. The request reaches the Lambda function URL. The Lambda Web Adapter hands it to uvicorn, which `run.sh` started,
-   and `src/gateway/app.py` routes it. In the tests and the local run, uvicorn serves the same app directly.
-2. `src/gateway/auth.py` takes the key from the `Authorization` header, hashes it with SHA-256 and reads the key's
+   and `src/model-gateway/src/gateway/app.py` routes it. In the tests and the local run, uvicorn serves the same app directly.
+2. `src/model-gateway/src/gateway/auth.py` takes the key from the `Authorization` header, hashes it with SHA-256 and reads the key's
    item from the keys table by that hash. A missing or unknown key gets 401. A revoked or expired key gets 403.
 3. `app.py` checks that the body is at most 262,144 bytes and is valid JSON. It checks that the model is in the
-   price table in `src/gateway/pricing.py` and that `n` equals 1. It sets `max_tokens` to 4,096 when the request has none and clips it
+   price table in `src/model-gateway/src/gateway/pricing.py` and that `n` equals 1. It sets `max_tokens` to 4,096 when the request has none and clips it
    to the key's cap (16,384 by default). For a stream it asks the upstream to send a usage chunk at the end.
-4. `src/gateway/budget.py` counts the request in the key's current minute. With the default of 30 requests per
+4. `src/model-gateway/src/gateway/budget.py` counts the request in the key's current minute. With the default of 30 requests per
    minute, request 31 gets 429 with `Retry-After: 60`.
 5. `budget.py` works out the highest price the request can reach: one input token per byte plus 16 per message,
    and output at `max_tokens`. It adds that amount to the key's `spent_micro` with one conditional update. The
    update goes through only when the key is active, the model is allowed for the key, and the amount still fits
    in the budget. This is the reserve.
 6. When the reserve does not fit, the caller gets 429 with the code `budget_exhausted`.
-   `src/gateway/notify.py` publishes the "budget used up" notice once per key.
-7. `src/gateway/upstream.py` builds the upstream request: `UPSTREAM_BASE_URL` plus the path, with the provider key
-   that `src/gateway/secrets.py` read from Secrets Manager. The caller's key does not go upstream and the provider
+   `src/model-gateway/src/gateway/notify.py` publishes the "budget used up" notice once per key.
+7. `src/model-gateway/src/gateway/upstream.py` builds the upstream request: `UPSTREAM_BASE_URL` plus the path, with the provider key
+   that `src/model-gateway/src/gateway/secrets.py` read from Secrets Manager. The caller's key does not go upstream and the provider
    key does not come back.
 8. The reply goes back to the caller. A streamed reply is passed on chunk by chunk, unchanged, while `SSEMeter` in
    `upstream.py` reads the usage chunk so the gateway can settle the reserve at the real price.
@@ -122,8 +144,8 @@ step 9); a refused request stops earlier and makes fewer.
 
 The form of these sentences and the six EARS forms are explained in the recipe README,
 [Requirements](../README.md#requirements). The numbers go on from the recipe's; the scenarios are in
-`../features/gateway.feature` and `../features/admin.feature`, and `uv run behave` in `llm-gateway` runs them
-against this folder's code. A requirement says "the key's budget" and "the key's rate limit": the numbers are
+`features/gateway.feature` and `features/admin.feature`, and `uv run behave` in `llm-gateway` runs them
+against this extension's code. A requirement says "the key's budget" and "the key's rate limit": the numbers are
 settings of each key, not of the gateway.
 
 **Keys**
@@ -239,18 +261,20 @@ to the rung before it.
 
 | Component | What it adds | Files | Tests for this component |
 |---|---|---|---|
-| Pass-through | One URL in front of the upstream. The provider key stays in Secrets Manager, and replies stream back unchanged. | `src/gateway/app.py`, `upstream.py`, `secrets.py`, `run.sh`, `infra/template.yaml` | `uv run pytest -q tests/test_streaming.py tests/test_secrets.py` |
-| Keys | A key per caller, stored as a hash. Issue, revoke, expiry, allowed models. | `src/gateway/auth.py`, `admin.py` (`gw-admin issue`, `import`, `revoke`, `list`), the keys table | `uv run pytest -q tests/test_auth.py tests/test_admin.py` |
-| Budget | A price table, a reserve before the call, a settle after it, a rate limit, usage rows per day and model, a spend report. | `src/gateway/pricing.py`, `budget.py`, `admin.py` (`gw-admin spend`, `budget set`, `rate set`), the usage table | `uv run pytest -q tests/test_budget.py tests/test_usage.py` |
-| Alerts | SNS notices at 50, 80 and 100 % and on the first refusal, an email subscription per owner, a switch that closes the URL. | `src/gateway/notify.py`, `admin.py` (`gw-admin notify`, `kill`, `open`), the topic | `uv run pytest -q tests/test_budget.py -k "threshold or notice"` |
+| Pass-through | One URL in front of the upstream. The provider key stays in Secrets Manager, and replies stream back unchanged. | `src/model-gateway/src/gateway/app.py`, `upstream.py`, `secrets.py`, `run.sh`, `src/model-gateway/infra/template.yaml` | `uv run pytest -q tests/test_streaming.py tests/test_secrets.py` |
+| Keys | A key per caller, stored as a hash. Issue, revoke, expiry, allowed models. | `src/model-gateway/src/gateway/auth.py`, `admin.py` (`gw-admin issue`, `import`, `revoke`, `list`), the keys table | `uv run pytest -q tests/test_auth.py tests/test_admin.py` |
+| Budget | A price table, a reserve before the call, a settle after it, a rate limit, usage rows per day and model, a spend report. | `src/model-gateway/src/gateway/pricing.py`, `budget.py`, `admin.py` (`gw-admin spend`, `budget set`, `rate set`), the usage table | `uv run pytest -q tests/test_budget.py tests/test_usage.py` |
+| Alerts | SNS notices at 50, 80 and 100 % and on the first refusal, an email subscription per owner, a switch that closes the URL. | `src/model-gateway/src/gateway/notify.py`, `admin.py` (`gw-admin notify`, `kill`, `open`), the topic | `uv run pytest -q tests/test_budget.py -k "threshold or notice"` |
 
-`tests/test_edge_cases.py` holds input checks that do not belong to a single component, and two checks that read the template
+`src/model-gateway/tests/test_edge_cases.py` holds input checks that do not belong to a single component, and two checks that read the template
 and the IAM policies as text.
 
 ## Try it locally
 
+From the recipe folder (`cd ../..` from `src/model-gateway`):
+
 ```
-uv run python tests/local_run.py
+uv run python scripts/local_run.py
 ```
 
 The script starts the gateway, the fake upstream and moto in one process. It issues a key with a budget of
@@ -293,7 +317,7 @@ Your port, key id and day will differ. Three things to read in this output:
 To call the gateway yourself, keep it running:
 
 ```
-uv run python tests/local_run.py --serve
+uv run python scripts/local_run.py --serve
 ```
 
 It prints a base URL, a test key and a `curl` command. Open a second terminal on your laptop and paste the
@@ -306,16 +330,16 @@ working when the process ends.
 1. Set the upstream endpoint in the environment variable `UPSTREAM_BASE_URL`. The gateway reads it as the base URL
    with its version path, for example `https://api.example.com/v1`. The gateway adds `/chat/completions` and
    `/embeddings` to it. It does not have a default, and without it every request gets 502. In a deploy you set it with the
-   template parameter `UpstreamBaseUrl`. `infra/parameters.example.json` lists the four template parameters with
+   template parameter `UpstreamBaseUrl`. `src/model-gateway/infra/parameters.example.json` lists the four template parameters with
    example values.
-2. In `src/gateway/pricing.py`, edit `PRICES`, `CHAT_MODELS` and `EMBEDDING_MODELS`. The ids
+2. In `src/model-gateway/src/gateway/pricing.py`, edit `PRICES`, `CHAT_MODELS` and `EMBEDDING_MODELS`. The ids
    are the names callers send in `model` and the names the gateway passes upstream. A price is in micro-units per
    million tokens, so `100_000` is 0.10 per million tokens. The three rows in the file are examples. The tests
-   use them, so when you replace the rows, change the ids and the expected amounts in `tests/` as well.
+   use them, so when you replace the rows, change the ids and the expected amounts in `src/model-gateway/tests/` as well.
 3. **Currency.** Money is counted in whole micro-units: 1,000,000 micro-units are one unit of your currency. The
-   label printed next to every amount is `CURRENCY` in `src/gateway/settings.py` (`USD` as shipped). Put your prices
+   label printed next to every amount is `CURRENCY` in `src/model-gateway/src/gateway/settings.py` (`USD` as shipped). Put your prices
    in that currency and change the label. The arithmetic stays the same. The tests expect `USD`.
-4. **Defaults for a new key.** `src/gateway/settings.py` holds them: the budget per kind of key (`person` 3,
+4. **Defaults for a new key.** `src/model-gateway/src/gateway/settings.py` holds them: the budget per kind of key (`person` 3,
    `team` 20, `admin` no budget), the days until a new key expires (180), 30 requests per minute, the `max_tokens`
    cap of 16,384, the body limit, and `KEY_PREFIX`, the first part of every key id. Rename the kinds there and in
    `admin.py`. The refusal text "Ask the person who issued your key for more." is in `budget.py`.
@@ -351,7 +375,7 @@ The gateway reads these environment variables. The template sets the first eight
 
 Only the provider's message string is passed on (`error.message`, or `error`, or `message`), never the body. A body
 without one gets "the model service rejected the request (HTTP 400)". A 400 `upstream_rejected` is not worth
-resending: change the request. Tests: `tests/test_upstream_errors.py`.
+resending: change the request. Tests: `src/model-gateway/tests/test_upstream_errors.py`.
 
 **A request that times out after it was sent is charged its whole reserve.** This is intended (`budget.py`): once
 the provider has the request it may generate and bill up to `max_tokens`, and the gateway cannot tell how much it
@@ -359,9 +383,9 @@ did. Keep `max_tokens` close to what the reply needs, and give a thinking model 
 
 ## Deploy into your own AWS sandbox
 
-**Not run by us from this folder yet (2026-11-13).** The course's live gateway was deployed with these steps from a
-separate copy of this code, outside this repository. A change in this folder does not change it. The course LLM
-gateway sets its own limits on each key (the key's budget and the key's rate limit); the defaults in this folder
+**Not run by us from this copy of the code yet (2026-11-13).** The course's live gateway was deployed with these steps from a
+separate copy of this code, outside this repository. A change in `src/model-gateway/` does not change it. The course LLM
+gateway sets its own limits on each key (the key's budget and the key's rate limit); the defaults in `src/model-gateway/`
 are not those. The copy here is checked by its offline tests and scenarios, and by tests that read the template
 and the policies as text.
 
@@ -385,8 +409,8 @@ The function URL gets two permissions in the template, `lambda:InvokeFunctionUrl
 With only the first one the URL answers 403
 ([Control access to Lambda function URLs](https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html)).
 
-**AWS permissions.** The deploy and `gw-admin` need the permissions in `infra/iam/deploy-admin-policy.json`, and
-the buffered transport also needs `infra/iam/deploy-buffered-addon-policy.json` (step 4 below says who adds them).
+**AWS permissions.** The deploy and `gw-admin` need the permissions in `src/model-gateway/infra/iam/deploy-admin-policy.json`, and
+the buffered transport also needs `src/model-gateway/infra/iam/deploy-buffered-addon-policy.json` (step 4 below says who adds them).
 The steps outside the stack also need these IAM actions:
 
 | Step | IAM actions |
@@ -418,7 +442,7 @@ The steps outside the stack also need these IAM actions:
 . So
    `UnreservedConcurrentExecutions` in the answer must be 300 or more: it is what is left of
    `ConcurrentExecutions` after the reservations other functions in the account already hold. When it is lower,
-   lower `ReservedConcurrentExecutions` in `infra/template.yaml`.
+   lower `ReservedConcurrentExecutions` in `src/model-gateway/infra/template.yaml`.
 
 3. Create the function's role. Its policy lets the function read and update items in the tables, read the one
    secret, publish to the one topic and write its own log.
@@ -431,7 +455,7 @@ The steps outside the stack also need these IAM actions:
    ```
 
 4. When the role you work with is not an administrator, ask an administrator of the account to add
-   `infra/iam/deploy-admin-policy.json` to that role as an inline policy (a role without IAM permissions cannot add
+   `src/model-gateway/infra/iam/deploy-admin-policy.json` to that role as an inline policy (a role without IAM permissions cannot add
    it to itself). It holds the permissions for the deploy and for `gw-admin`, limited to this stack's resources. It
    also denies creating roles and policies, so do this after step 3. The administrator runs, with your role's name
    in place of the angle brackets:
@@ -551,7 +575,7 @@ uv run gw-admin import hashes.json --revoke-missing
 ```
 
 - A key must be 32 to 64 URL-safe characters (`secrets.token_urlsafe(24)` to `(48)`). To accept another shape,
-  change `IMPORTED_KEY_RE` in `src/gateway/auth.py`.
+  change `IMPORTED_KEY_RE` in `src/model-gateway/src/gateway/auth.py`.
 - The id of an imported key is `im-` and 8 characters taken from its hash, so one key has one id in every import.
   `list`, `spend`, `budget set`, `rate set` and `revoke` take that id.
 - With `--team-sep /`, an owner written `t07/ana` gets the team `t07`, and `gw-admin spend --by team` adds it up.
@@ -565,7 +589,7 @@ One key now opens two services, and here it also spends money. A caller who leak
 per key small.
 
 To put a REST API in front of the function in place of the function URL, add
-`infra/iam/deploy-buffered-addon-policy.json` to your role before you deploy with the parameter
+`src/model-gateway/infra/iam/deploy-buffered-addon-policy.json` to your role before you deploy with the parameter
 `Transport=ApiGatewayBuffered`. That path does
 not stream, and API Gateway ends a request after 29 seconds by default. The limit can be raised, which may lower
 the account's throttle quota in that Region
@@ -599,7 +623,7 @@ The text log is the callers' own words. Tell your callers that you keep them, fo
 before you turn it on.
 
 1. Check that the function's role allows `dynamodb:UpdateItem` on the table `llm-gateway-texts`.
-   `infra/iam/function-role-policy.json` lists the table. A role made from an older copy of that file needs
+   `src/model-gateway/infra/iam/function-role-policy.json` lists the table. A role made from an older copy of that file needs
    `put-role-policy` again (step 3 of the deploy).
 2. Deploy again with one more parameter, `ParameterKey=TextLog,ParameterValue=On`. The stack creates the table
    `llm-gateway-texts` and sets `TABLE_TEXTS` on the function. `TextLogDays` sets how many days a text is kept
@@ -648,7 +672,7 @@ DynamoDB bills a write by the size of the item, one write request unit for each 
 so a request with a long conversation in it uses more units than a short one. `gw-admin dump` does not include
 this table. The table has point-in-time recovery on.
 
-The text log is covered by `tests/test_textlog.py`. It has not been run in a deployed stack yet.
+The text log is covered by `src/model-gateway/tests/test_textlog.py`. It has not been run in a deployed stack yet.
 
 ### What it costs
 
@@ -737,7 +761,7 @@ wait a minute and run it again. A second `delete-secret` on a secret that is alr
   `gw-admin kill` closes the URL.
 - **The tests run the app under uvicorn, without Lambda and without the Lambda Web Adapter.** They do not show
   what the adapter does when a caller disconnects in the middle of a stream.
-- **`infra/apigw-stream-openapi.yaml` is not used by the template.** It is a sketch of a streaming API Gateway
+- **`src/model-gateway/infra/apigw-stream-openapi.yaml` is not used by the template.** It is a sketch of a streaming API Gateway
   path.
 
 ## Ideas to extend

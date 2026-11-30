@@ -217,7 +217,7 @@ class FakeLambda:
 
 
 class HandlerLambda:
-    """Invoke runs main/app.py's handler, as Lambda would; `model` is put into every event."""
+    """Invoke runs src/app.py's handler, as Lambda would; `model` is put into every event."""
 
     def __init__(self, model=None):
         self.model = model

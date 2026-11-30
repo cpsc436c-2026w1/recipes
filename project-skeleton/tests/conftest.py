@@ -1,16 +1,9 @@
 """Offline tests: moto plays AWS, DuckDB plays Athena, a stub plays the model. No account, no token, no cost."""
-import sys
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))     # clean_up.py lives in the recipe folder
-
-from skeleton.cli import add_rep_paths
 from skeleton.offline import fake_aws
-
-add_rep_paths()
 
 AS_OF = datetime(2026, 11, 12, 16, 0, 30, tzinfo=timezone.utc)   # a fixed "now", so every count is reproducible
 

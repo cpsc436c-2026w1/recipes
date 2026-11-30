@@ -1,8 +1,8 @@
 """behave set-up for the scenarios in this folder. Run them from the recipe folder: `uv run behave`.
 
-Every scenario runs offline: the two models are the recipe's own stub (main/stub.py), or, for a gateway run, a
+Every scenario runs offline: the two models are the recipe's own stub (sim/stub.py), or, for a gateway run, a
 server on 127.0.0.1 that answers as the stub does (features/support.py). No course token, no AWS account. Every run
-writes to a temporary folder, never to runs/ or output/ of the recipe.
+writes to a temporary folder, never to runs/ or evidence/ of the recipe.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "features", ROOT / "features" / "steps", ROOT):
+for folder in (ROOT / "features", ROOT / "features" / "steps", ROOT / "sim", ROOT / "scripts", ROOT / "src", ROOT):
     sys.path.insert(0, str(folder))
 
 OFFLINE = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",

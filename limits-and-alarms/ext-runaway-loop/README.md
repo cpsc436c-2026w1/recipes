@@ -1,6 +1,22 @@
 # Runaway loop: limits in the loop, and the budget outside it
 
-Read the recipe README first. This recipe serves the extension "Agent under controlled autonomy" and builds on `main/`.
+Read the recipe README first. This recipe serves the extension "Agent under controlled autonomy" and builds on the main scenario.
+
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/agent_loop.py` | the loop a team copies: `run_agent`, its limits (`Limits`) and `deadline_for` for a Lambda handler |
+| `sim/fake_gateway.py` | the stand-in for the course LLM gateway's per-key budget and rate, with a stub model behind it |
+| `scripts/loop_run.py` | the run, from your terminal: five tasks through the loop, offline |
+| `features/runaway.feature`, `features/steps/loop_steps.py` | the scenarios of R60 to R70 and their steps (the steps file also holds those of the local run) |
+| `tests/test_runaway.py` | the offline tests of the loop's limits and of the gateway budget; `tests/test_runs.py` holds the test of the run |
+
+Its run also imports `src/config.py` and `src/emf.py` of the main scenario.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
 
 ## What it changes in the main scenario
 
@@ -54,7 +70,7 @@ table of EARS forms). Their scenarios are in [`features/runaway.feature`](../fea
 
 ## Copy and test in your project
 
-Start with [limits-and-alarms](../README.md). This extension builds on `main/` and `ext-runaway-loop/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `agent_loop.py`, `fake_gateway.py` and `loop_run.py`.
+Start with the [main scenario of limits-and-alarms](../README.md). This extension builds on its price table and its metric line and on its own files: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.py`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are `agent_loop.py`, `fake_gateway.py` and `loop_run.py`.
 
 Use the base gateway and alarm configuration. The offline loop uses a fake gateway. Put the step and deadline checks before model calls, and test that a rate or budget refusal ends the loop.
 
@@ -64,15 +80,15 @@ Run the following commands offline on your laptop in `limits-and-alarms`. This e
 LLM gateway, so you do not need to sign in. Where each part runs: the [recipe README](../README.md#where-each-part-runs).
 
 ```bash
-uv run python ext-runaway-loop/loop_run.py                       # EMF lines in output/loop-emf.jsonl (--emf FILE: elsewhere)
+uv run python scripts/loop_run.py                       # EMF lines in evidence/loop-emf.jsonl (--emf FILE: elsewhere)
 uv run behave features/runaway.feature
 ```
 
-Clean-up and cost: nothing was spent; `output/loop-emf.jsonl` is the only file written.
+Clean-up and cost: nothing was spent; `evidence/loop-emf.jsonl` is the only file written.
 
 ## What you should see
 
-`output/loop-local.txt`:
+`evidence/loop-local.txt`:
 
 ```
 task                               stopped by         steps  spent CAD  seconds

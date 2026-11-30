@@ -10,7 +10,7 @@ query and runs it in DuckDB, and every question leaves one trace item in DynamoD
 
 - Your project has any of the three shapes (lakehouse first, operational first, generative AI first) and its users
   ask questions about a table: the recipe needs only a table it can load into DuckDB.
-- You chose the extension "Chat on the dashboard" (2 points): `main/` is the chat, and
+- You chose the extension "Chat on the dashboard" (2 points): the main scenario is the chat, and
   [`ext-shiny-app/`](ext-shiny-app/README.md) is the same chat as a web page (Shiny Express with querychat). The
   other extensions here serve "Answer or retrieval cache", "Guardrails with a red-team log" and "Trace analysis and
   alarms" (1 point each).
@@ -22,21 +22,21 @@ query and runs it in DuckDB, and every question leaves one trace item in DynamoD
 
 ## Main scenario
 
-1. `main/data.py` writes the shop's two tables as Parquet (`data/orders.parquet`, `data/stores.parquet`).
-2. `main/engine.py` copies them into an in-memory DuckDB, then switches off file and network access and locks the
+1. `src/data.py` writes the shop's two tables as Parquet (`data/orders.parquet`, `data/stores.parquet`).
+2. `src/engine.py` copies them into an in-memory DuckDB, then switches off file and network access and locks the
    settings. Every later query runs as one statement in a read-only transaction.
-3. `main/chat.py` sends the system prompt (schema, rules, the asking customer's id) and the user message (the
-   question) through the course LLM gateway (`main/model.py`).
-4. The LLM returns a tool call `run_sql` with one query. `main/sqlcheck.py` parses it and lets it through only if
+3. `src/chat.py` sends the system prompt (schema, rules, the asking customer's id) and the user message (the
+   question) through the course LLM gateway (`src/model.py`).
+4. The LLM returns a tool call `run_sql` with one query. `src/sqlcheck.py` parses it and lets it through only if
    it is one SELECT over `orders` and `stores`, with no table functions; otherwise the rejection goes back to the
    LLM as the tool result.
 5. DuckDB runs the query for at most 5 seconds. At most 50 rows, with text values cut at 200 characters, reach the LLM
    as the tool result and the dashboard as the table.
 6. The LLM returns a reply. The system prompt asks it to answer from the rows. App code stops the loop after at most
    4 model calls; a query the LLM asks for in the 4th is not run, and the result then does not show a table. The app code does not check that the reply quotes the rows correctly. Compare the reply with `rows`.
-7. `main/traces.py` writes one item per question: question, SQL, status, every step with its time, tokens and cost,
+7. `src/traces.py` writes one item per question: question, SQL, status, every step with its time, tokens and cost,
    a hash of the user id, an expiry date. A run with `--target aws` writes it to the DynamoDB table
-   `$PREFIX-chat-traces`; a local run writes it to `output/traces.jsonl`.
+   `$PREFIX-chat-traces`; a local run writes it to `evidence/traces.jsonl`.
 
 ## Decisions
 
@@ -48,13 +48,13 @@ query and runs it in DuckDB, and every question leaves one trace item in DynamoD
 | Second layer (R21) | DuckDB holds copies of the tables in memory with external access off and settings locked, and runs each query as one statement in a read-only transaction | A check that has a gap still cannot read a file, change a setting or change the tables: DuckDB refuses the write itself | L15 (read-only engine); defence in depth, GENSEC01-BP03 (least privilege on data stores); GENSEC05-BP01 (a boundary the agent cannot widen) |
 | Who may see whose rows (R91) | Main puts the asking customer's id in the system prompt and does not enforce row access. `ext-guardrails-redteam` enforces it: its queries run in an engine that holds only the asking customer's rows | A system prompt guides the LLM; it does not stop a user who asks it to ignore the rule, and a rule over the SQL text misses the query nobody thought of. Do not give main to users who may see only their own rows | L15 (guardrails); GENSEC05-BP01; Agentic AI Lens AGENTREL02-BP02 |
 | Bounded work per question (R13, R15, R16, R30, R31, R33, R34) | At most 4 model calls, 16,384 output tokens (the course's cap for gateway calls, next row) and 250 seconds per call (the gateway itself waits up to 240 s for a thinking model), 50 rows, 200 characters per text value and 5 seconds per query (course default); a result that was cut says what was cut, for the LLM and in the trace | A loop that never ends spends the key's budget. Long tool results add input tokens on every later call. A table with a long text column makes tool results long. A result cut without a mark is read as the whole result. A query that joins every row with every row holds the dashboard until someone stops the app. With these limits a question ends within about 4 × 255 seconds | GENCOST05-BP01 (stopping conditions); GENREL03-BP02 (timeouts on agentic workflows); GENCOST03-BP01 and BP02 (prompt and response length); Agentic AI Lens AGENTSEC02-BP02 (size limits on tool outputs, each truncation logged) |
-| Reasoning tokens and replies stopped at the token limit (R35, R36) | 16,384 output tokens per call for `qwen3.8-27b`, as for every model (it was 600); a reply that stops at `finish_reason` `length` with no text and no tool call, or with a tool call whose arguments are cut, ends the question with status `error` and "the model used its token cap before answering" | `qwen3.8-27b` reasons before it answers, and the reasoning counts against `max_tokens`. With a cap of 150 its replies came back empty; with 600, one answer of two sentences took 330 completion tokens, 277 of them reasoning. 600 is a margin over the most we measured, and it was enough for this recipe's six questions: on the gateway (2026-11-14, `output/main-gateway-qwen3.8-27b.txt`) the model answered the four questions about the tables and declined the other two, in 10 model calls of at most 162 completion tokens each, 847 in all, 0.000729 CAD by the gateway's count (the recipe's estimate printed 0.000719). These calls would also have fit in 400. But the rider-comment chat of `ext-guardrails-redteam` (2026-11-23) cut 9 of 16 replies of `qwen3.8-27b` at 600 and none at 16,384 (the largest took 2,042 completion tokens): a cap set from one set of questions is too low for the next, and the course's rule is 16,384 for every gateway call. A reply that stops on its own costs the same under either cap. An empty reply is not the model's answer and not a refusal, so it is neither shown as one nor counted as `no_answer` | [GENCOST03-BP02](https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/gencost03-bp02.html) (control response length); GENREL03-BP01 (retry or fail gracefully) |
+| Reasoning tokens and replies stopped at the token limit (R35, R36) | 16,384 output tokens per call for `qwen3.8-27b`, as for every model (it was 600); a reply that stops at `finish_reason` `length` with no text and no tool call, or with a tool call whose arguments are cut, ends the question with status `error` and "the model used its token cap before answering" | `qwen3.8-27b` reasons before it answers, and the reasoning counts against `max_tokens`. With a cap of 150 its replies came back empty; with 600, one answer of two sentences took 330 completion tokens, 277 of them reasoning. 600 is a margin over the most we measured, and it was enough for this recipe's six questions: on the gateway (2026-11-14, `evidence/main-gateway-qwen3.8-27b.txt`) the model answered the four questions about the tables and declined the other two, in 10 model calls of at most 162 completion tokens each, 847 in all, 0.000729 CAD by the gateway's count (the recipe's estimate printed 0.000719). These calls would also have fit in 400. But the rider-comment chat of `ext-guardrails-redteam` (2026-11-23) cut 9 of 16 replies of `qwen3.8-27b` at 600 and none at 16,384 (the largest took 2,042 completion tokens): a cap set from one set of questions is too low for the next, and the course's rule is 16,384 for every gateway call. A reply that stops on its own costs the same under either cap. An empty reply is not the model's answer and not a refusal, so it is neither shown as one nor counted as `no_answer` | [GENCOST03-BP02](https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/gencost03-bp02.html) (control response length); GENREL03-BP01 (retry or fail gracefully) |
 | Model calls (R40, R43, R44) | Through the course LLM gateway with `KB_MCP_TOKEN` from the environment; never a provider key | One key per student with its own budget and rate limit. All keys for a team also draw from a shared team pool | Course constraint; L16 (model gateway); GENSEC01-BP01; [AI Engineering ch. 10](https://learning.oreilly.com/library/view/ai-engineering/9781098166298/ch10.html), Step 3. Add Model Router and Gateway (the book's term is model gateway) |
-| Default model (R32) | `qwen3.6-35b-a3b`, the cheaper of the gateway's two chat models (`CHAT_MODEL` changes it) | It answered the recipe's six questions (`output/main-gateway.txt`), and every call is charged to your key's budget. Check it on your own questions before you rely on it, and move to the stronger model when it fails them | GENCOST01-BP01 (right-size the model); [AI Engineering ch. 4](https://learning.oreilly.com/library/view/ai-engineering/9781098166298/ch04.html), Model Selection: judge models on your own criteria, then weigh cost against performance. The book starts prompt work from the strongest model and works back to smaller ones; starting from the cheaper one is a course choice |
+| Default model (R32) | `qwen3.6-35b-a3b`, the cheaper of the gateway's two chat models (`CHAT_MODEL` changes it) | It answered the recipe's six questions (`evidence/main-gateway.txt`), and every call is charged to your key's budget. Check it on your own questions before you rely on it, and move to the stronger model when it fails them | GENCOST01-BP01 (right-size the model); [AI Engineering ch. 4](https://learning.oreilly.com/library/view/ai-engineering/9781098166298/ch04.html), Model Selection: judge models on your own criteria, then weigh cost against performance. The book starts prompt work from the strongest model and works back to smaller ones; starting from the cheaper one is a course choice |
 | Temperature (R31) | 0 | The same question gives the same SQL more often, which makes traces and evals comparable | Runs you can compare: an eval reruns the same questions (course default) |
 | Traces (R50, R51, R52, R53, R54, R55) | One DynamoDB item per question, on-demand, user id hashed, question, SQL and the first 5 rows kept, an expiry time 7 days ahead (course default) for DynamoDB time to live (TTL) | You debug a wrong answer from its question and SQL. TTL deletes an expired item within a few days of its expiry time, without a write charge; until then it is stored and a read still returns it ([DynamoDB TTL](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html)). On demand, a table with no requests is not charged for throughput; its stored items still are ([on-demand mode](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html)) | L15–L16 (traces in DynamoDB); GENOPS03-BP02 (tracing); course constraint (sandbox budget) |
-| Failed call (R41, R42, R95) | The question ends with status `error` and a trace. The chat shows the refusal immediately and the app keeps running. On HTTP 429, `budget_exhausted` means the request exceeds what is left on your key. `team_budget_exhausted` means it exceeds what is left in the team's shared pool. For a team refusal, check team spending and give the teaching team your measured tokens per request and expected request count if you need more budget. `main/run.py` prints the reason in the line's `error` field and exits with code 1 when a question ended in error. The batch run of `ext-guardrails-redteam` waits once for `Retry-After` on a rate-limit refusal | A retry on a spent budget only fails again, and a person at the dashboard should see a refusal at once. A batch run has nobody waiting, and a case that ends in a rate-limit refusal was not tested | L16 (budget and rate errors); [`llm-gateway`](../llm-gateway/README.md); GENREL03-BP01 (retry or fail gracefully) |
-| Tests (R62) | A stub model with fixed replies (`main/stub_replies.json`) and moto (a local stand-in for AWS) for DynamoDB | Tests pass offline, with no key and no account | Offline tests after a clone (course constraint) |
+| Failed call (R41, R42, R95) | The question ends with status `error` and a trace. The chat shows the refusal immediately and the app keeps running. On HTTP 429, `budget_exhausted` means the request exceeds what is left on your key. `team_budget_exhausted` means it exceeds what is left in the team's shared pool. For a team refusal, check team spending and give the teaching team your measured tokens per request and expected request count if you need more budget. `scripts/run.py` prints the reason in the line's `error` field and exits with code 1 when a question ended in error. The batch run of `ext-guardrails-redteam` waits once for `Retry-After` on a rate-limit refusal | A retry on a spent budget only fails again, and a person at the dashboard should see a refusal at once. A batch run has nobody waiting, and a case that ends in a rate-limit refusal was not tested | L16 (budget and rate errors); [`llm-gateway`](../llm-gateway/README.md); GENREL03-BP01 (retry or fail gracefully) |
+| Tests (R62) | A stub model with fixed replies (`sim/stub_replies.json`) and moto (a local stand-in for AWS) for DynamoDB | Tests pass offline, with no key and no account | Offline tests after a clone (course constraint) |
 
 ## Requirements
 
@@ -90,7 +90,7 @@ When you change what the recipe does, change the requirement and its scenario wi
 - **R12** (event) When the LLM replies without a query, the recipe shall return status `no_answer` with that reply
   and empty `rows`.
 - **R13** (ubiquitous) The recipe shall pass at most 50 rows of a query's result to the LLM and to the dashboard.
-- **R14** (event) When a run of `main/run.py` ends, the recipe shall print the total cost of the run's model calls
+- **R14** (event) When a run of `scripts/run.py` ends, the recipe shall print the total cost of the run's model calls
   in CAD and where its traces are.
 - **R15** (ubiquitous) The recipe shall pass at most 200 characters of a text value in a query's result to the LLM
   and to the dashboard.
@@ -134,7 +134,7 @@ When you change what the recipe does, change the requirement and its scenario wi
   with `KB_MCP_TOKEN` as the bearer key.
 - **R41** (unwanted) If a model call fails (the gateway answers 401, 403, 429 or a 5xx status), then the recipe
   shall end the question with status `error` and the reason in `error`, without a second attempt.
-- **R42** (unwanted) If one or more questions of a run of `main/run.py` end with status `error`, then the recipe
+- **R42** (unwanted) If one or more questions of a run of `scripts/run.py` end with status `error`, then the recipe
   shall exit with code 1 after it has asked the remaining questions.
 - **R43** (unwanted) If `COURSE_GATEWAY_URL` or `KB_MCP_TOKEN` is not set for a gateway run, then the recipe shall exit
   with a message that names both, before any request is sent.
@@ -164,15 +164,15 @@ When you change what the recipe does, change the requirement and its scenario wi
 
 **Clean-up**
 
-- **R70** (event) When `clean_up.py --yes` runs, the recipe shall delete the three tables, the three alarms and the SNS
+- **R70** (event) When `scripts/clean_up.py --yes` runs, the recipe shall delete the three tables, the three alarms and the SNS
   topic with its subscriptions that it created for this `PREFIX`.
-- **R71** (event) When `clean_up.py` runs without `--yes` (or with `--dry-run`), the recipe shall print the names it
+- **R71** (event) When `scripts/clean_up.py` runs without `--yes` (or with `--dry-run`), the recipe shall print the names it
   would delete without a call to AWS.
 - **R72** (state) While a table is in the `DELETING` state, the recipe shall report it as `absent` in a clean-up and
   delete the other resources.
-- **R73** (unwanted) If AWS refuses a step of `clean_up.py`, then the recipe shall exit with code 1 after it has
+- **R73** (unwanted) If AWS refuses a step of `scripts/clean_up.py`, then the recipe shall exit with code 1 after it has
   tried every other step and printed `FAILED` for the refused one.
-- **R74** (event) When `clean_up.py --yes` runs and a resource is already gone, the recipe shall report it as `absent`,
+- **R74** (event) When `scripts/clean_up.py --yes` runs and a resource is already gone, the recipe shall report it as `absent`,
   not as a failure.
 - **R75** (ubiquitous) The recipe shall leave in place every alarm other than its own three, also one whose name
   starts with `$PREFIX-chat-`.
@@ -194,16 +194,16 @@ runs in the course's account, never in yours: you only send it requests.
 
 | Part | Files | Laptop, offline | Laptop, with the gateway and your team sandbox | EC2 instance or Fargate task in your sandbox |
 |---|---|---|---|---|
-| Chat on the command line | `main/run.py`, `main/chat.py`, `main/prompts.py` | yes, `--model stub` | yes, `--model gateway` | no: nothing there uses it |
-| SQL check and read-only engine | `main/sqlcheck.py`, `main/engine.py` | inside the chat's or the page's own Python process, wherever that runs: they are not a service | the same | the same, inside the page's process |
-| Tables | `main/data.py` writes `data/*.parquet` | on your disk | on your disk | on the instance's disk, or inside the container image |
-| Model | `main/model.py`, `ext-shiny-app/client.py` | a stub: fixed replies, no model | the course LLM gateway | the course LLM gateway |
-| Traces | `main/traces.py` | `output/traces.jsonl` | the DynamoDB table `$PREFIX-chat-traces`, with `--target aws` | the page does not write traces |
-| Cache, guardrails, spans and alarms, verdicts | `ext-answer-cache/`, `ext-guardrails-redteam/`, `ext-trace-alarms/`, `ext-feedback/` | yes, their stub runs | yes; cache, spans, alarms and verdicts in your sandbox with `--target aws` | no |
-| Web page | `ext-shiny-app/app.py`, `client.py`, `source.py` | yes, `APP_MODEL=stub`, on `127.0.0.1:8000` | yes, on `127.0.0.1:8000` with the gateway | yes: `shiny run` on the instance, or the container on Fargate |
-| Stub gateway | `ext-shiny-app/stub_gateway.py` | yes, started by the page | no | no: the file is in the container image, and with `APP_MODEL` not set to `stub` nothing starts it |
-| Fargate scripts | `ext-shiny-app/fargate/*.sh` | `DRY=1` prints their commands | run from the laptop, which needs Docker for the image build; they create things in your sandbox | they are not copied there |
-| Clean-up | `clean_up.py --yes`; `ext-shiny-app/fargate/teardown.sh` | `clean_up.py` without `--yes`, `DRY=1` | run from the laptop with your sandbox credentials | never run there |
+| Chat on the command line | `scripts/run.py`, `src/chat.py`, `src/prompts.py` | yes, `--model stub` | yes, `--model gateway` | no: nothing there uses it |
+| SQL check and read-only engine | `src/sqlcheck.py`, `src/engine.py` | inside the chat's or the page's own Python process, wherever that runs: they are not a service | the same | the same, inside the page's process |
+| Tables | `src/data.py` writes `data/*.parquet` | on your disk | on your disk | on the instance's disk, or inside the container image |
+| Model | `src/model.py`, `src/client.py` | a stub: fixed replies, no model | the course LLM gateway | the course LLM gateway |
+| Traces | `src/traces.py` | `evidence/traces.jsonl` | the DynamoDB table `$PREFIX-chat-traces`, with `--target aws` | the page does not write traces |
+| Cache, guardrails, spans and alarms, verdicts | `src/cache.py`, `src/guards.py`, `src/spans.py`, `src/alarms.py`, `src/feedback.py`; their runs `scripts/cache_run.py`, `scripts/redteam.py`, `scripts/trace_run.py`, `scripts/feedback_run.py` | yes, their stub runs | yes; cache, spans, alarms and verdicts in your sandbox with `--target aws` | no |
+| Web page | `src/app.py`, `client.py`, `source.py` | yes, `APP_MODEL=stub`, on `127.0.0.1:8000` | yes, on `127.0.0.1:8000` with the gateway | yes: `shiny run` on the instance, or the container on Fargate |
+| Stub gateway | `sim/stub_gateway.py` | yes, started by the page | no | no: the file is in the container image, and with `APP_MODEL` not set to `stub` nothing starts it |
+| Fargate scripts | `scripts/fargate_*.sh` | `DRY=1` prints their commands | run from the laptop, which needs Docker for the image build; they create things in your sandbox | they are not copied there |
+| Clean-up | `scripts/clean_up.py --yes`; `scripts/fargate_teardown.sh` | `scripts/clean_up.py` without `--yes`, `DRY=1` | run from the laptop with your sandbox credentials | never run there |
 | Tests and scenarios | `tests/`, `features/` | yes, and in CI | never against AWS or the gateway | no |
 
 This recipe does not have a Lambda function. For a handler behind a function URL, see
@@ -232,23 +232,23 @@ cd dashboard-chat
 uv sync
 uv run pytest -q
 uv run behave
-uv run python -m main.run --target local --model stub
-APP_MODEL=stub uv run shiny run ext-shiny-app/app.py --port 8000
+uv run python scripts/run.py --target local --model stub
+APP_MODEL=stub uv run shiny run src/app.py --port 8000
 ```
 
 What you should see, line by line:
 
 1. `uv sync` installs the packages, the Shiny app's among them.
-2. `pytest` ends with a line like `89 passed`.
+2. `pytest` ends with a line like `209 passed`.
 3. `behave` ends with `0 failed`. One scenario opens the page in a headless browser; without Chromium for
    Playwright it is skipped (`uv run playwright install chromium` installs it, about 150 MB).
-4. The stub run prints one JSON line per question and a last line with the total, and writes `output/traces.jsonl`.
+4. The stub run prints one JSON line per question and a last line with the total, and writes `evidence/traces.jsonl`.
 5. `shiny run` prints `Uvicorn running on http://127.0.0.1:8000`. Open that address, type "Show the cake orders":
    the box "Orders shown" goes from 1,200 to 285. Stop the page with Ctrl-C.
 
 ### 2. Laptop, with the course LLM gateway
 
-Run the commands in `dashboard-chat`. Traces go to `output/traces.jsonl`. The run does not create anything in AWS.
+Run the commands in `dashboard-chat`. Traces go to `evidence/traces.jsonl`. The run does not create anything in AWS.
 
 1. Get the gateway's base URL from the course page or from your team repo on github.students. Replace
    `YOUR-GATEWAY-BASE-URL` with it and keep the quotes.
@@ -257,8 +257,8 @@ Run the commands in `dashboard-chat`. Traces go to `output/traces.jsonl`. The ru
 ```bash
 export COURSE_GATEWAY_URL='https://YOUR-GATEWAY-BASE-URL/v1'
 read -s KB_MCP_TOKEN && export KB_MCP_TOKEN    # the token does not show and is not saved in the shell history
-uv run python -m main.run --target local --model gateway
-uv run shiny run ext-shiny-app/app.py --port 8000
+uv run python scripts/run.py --target local --model gateway
+uv run shiny run src/app.py --port 8000
 ```
 
 When the new names are not set, `GATEWAY_URL` and `COURSE_MCP_TOKEN` work instead.
@@ -280,8 +280,8 @@ aws sts get-caller-identity                            # the account you expect,
 
 ```bash
 export PREFIX=recipe-yourname AWS_REGION=ca-central-1
-uv run python -m main.run --target aws
-uv run python -m main.run --target aws --question "Which store opened most recently?"
+uv run python scripts/run.py --target aws
+uv run python scripts/run.py --target aws --question "Which store opened most recently?"
 ```
 
 What you should see: the six lines, then `traces in recipe-yourname-chat-traces`; in the DynamoDB console, one item
@@ -296,9 +296,9 @@ machine and the page answered from it with the stub; nothing was pushed or start
 
 Where the task runs. The course sandbox we ran part 5 in on 2026-11-14 has no default VPC: its only VPC is
 `cpsc436c-vpc`, with two public subnets.
-So `deploy.sh` and `start.sh` look for the VPC tagged `Name=cpsc436c-vpc` first and for the account's default VPC
-second, and take a subnet of it that gives a public address (`vpc_id` and `public_subnet` in `common.sh`). With
-neither VPC, or without such a subnet, `deploy.sh` stops with a `FAILED` line before it makes anything. These
+So `fargate_deploy.sh` and `fargate_start.sh` look for the VPC tagged `Name=cpsc436c-vpc` first and for the account's default VPC
+second, and take a subnet of it that gives a public address (`vpc_id` and `public_subnet` in `fargate_common.sh`). With
+neither VPC, or without such a subnet, `fargate_deploy.sh` stops with a `FAILED` line before it makes anything. These
 look-ups have run only against a stand-in for the `aws` command (`tests/test_app.py`), not in AWS; `DRY=1` does not
 make them and prints example ids.
 
@@ -309,56 +309,56 @@ aws sso login                                          # or the sign-in your tea
 aws sts get-caller-identity                            # the account you expect, before anything is created
 ```
 
-`deploy.sh` makes an IAM role for the task. If your sandbox refuses `iam:CreateRole`, set `EXEC_ROLE_ARN` to the
-execution role your sandbox provides before you run it; `deploy.sh` and `teardown.sh` then leave roles alone, and
+`fargate_deploy.sh` makes an IAM role for the task. If your sandbox refuses `iam:CreateRole`, set `EXEC_ROLE_ARN` to the
+execution role your sandbox provides before you run it; `fargate_deploy.sh` and `fargate_teardown.sh` then leave roles alone, and
 that role must be allowed to read the secret `$PREFIX-chat-app/token`.
 
 On your laptop, in `dashboard-chat`, with Docker running and the two gateway variables and `PREFIX` set:
 
 ```bash
-DRY=1 bash ext-shiny-app/fargate/deploy.sh      # prints what the next line would do
-bash ext-shiny-app/fargate/deploy.sh            # secret, role, image, cluster, security group, task definition
-bash ext-shiny-app/fargate/start.sh             # starts one task and prints its address; billing by the hour starts
-bash ext-shiny-app/fargate/url.sh               # prints the address again
-bash ext-shiny-app/fargate/stop.sh              # stops the task; billing by the hour ends
-bash ext-shiny-app/fargate/teardown.sh          # lists what it would delete; deletes nothing
-bash ext-shiny-app/fargate/teardown.sh --yes    # removes everything deploy.sh made
+DRY=1 bash scripts/fargate_deploy.sh      # prints what the next line would do
+bash scripts/fargate_deploy.sh            # secret, role, image, cluster, security group, task definition
+bash scripts/fargate_start.sh             # starts one task and prints its address; billing by the hour starts
+bash scripts/fargate_url.sh               # prints the address again
+bash scripts/fargate_stop.sh              # stops the task; billing by the hour ends
+bash scripts/fargate_teardown.sh          # lists what it would delete; deletes nothing
+bash scripts/fargate_teardown.sh --yes    # removes everything fargate_deploy.sh made
 ```
 
 **First deploy**
 
-- **Small run.** Open the printed URL after `start.sh` and ask "Show the cake orders". The fixture shows 285 of 1,200 orders.
+- **Small run.** Open the printed URL after `fargate_start.sh` and ask "Show the cake orders". The fixture shows 285 of 1,200 orders.
 - **Idle resource.** A running task with a public IPv4 address costs about USD 4.49 (CAD 6.51) on arm64 or USD 5.40 (CAD 7.83) on x86 for 168 hours, even with no questions. Rates are from the AWS bulk price list for ca-central-1 (0.5 vCPU, 1 GB of memory, one public IPv4 address). After you stop the task, the secret `$PREFIX-chat-app/token` still costs about USD 0.09 (CAD 0.14) per week on a 30-day basis, plus image and log storage. CAD uses 1.45 per USD.
-- **Remove and verify.** Run `bash ext-shiny-app/fargate/stop.sh` and look for `tasks still running: 0`. List the remaining resources with `bash ext-shiny-app/fargate/teardown.sh`, then run it with `--yes`. `aws ecr describe-repositories --region ca-central-1 --repository-names "${PREFIX}-chat-app"` should return `RepositoryNotFoundException`. `aws secretsmanager describe-secret --region ca-central-1 --secret-id "${PREFIX}-chat-app/token"` should return `ResourceNotFoundException` once deletion finishes.
+- **Remove and verify.** Run `bash scripts/fargate_stop.sh` and look for `tasks still running: 0`. List the remaining resources with `bash scripts/fargate_teardown.sh`, then run it with `--yes`. `aws ecr describe-repositories --region ca-central-1 --repository-names "${PREFIX}-chat-app"` should return `RepositoryNotFoundException`. `aws secretsmanager describe-secret --region ca-central-1 --secret-id "${PREFIX}-chat-app/token"` should return `ResourceNotFoundException` once deletion finishes.
 
 What each step does, and what you should see:
 
-1. `deploy.sh` stores your course MCP token in a Secrets Manager secret (`$PREFIX-chat-app/token`), makes an
+1. `fargate_deploy.sh` stores your course MCP token in a Secrets Manager secret (`$PREFIX-chat-app/token`), makes an
    execution role that may pull the image, write logs and read that one secret, builds the image from
-   `ext-shiny-app/Dockerfile` and pushes it to an ECR repository, makes a log group, an ECS cluster and a security
+   `Dockerfile` and pushes it to an ECR repository, makes a log group, an ECS cluster and a security
    group that lets only your current address reach port 8000, and registers a task definition (0.5 vCPU, 1 GB) with
    `GATEWAY_URL` and `CHAT_MODEL` as environment variables and the token from the secret. It ends with
    `prepared; nothing is running`. It does not start a task.
-2. `start.sh` runs one task with a public address, waits one to two minutes, and prints `http://<address>:8000/`.
+2. `fargate_start.sh` runs one task with a public address, waits one to two minutes, and prints `http://<address>:8000/`.
    Open it: the page of step 1, now answering through the gateway.
-3. Run `stop.sh` when you stop working. It prints `tasks still running: 0` when the task list is empty or
+3. Run `fargate_stop.sh` when you stop working. It prints `tasks still running: 0` when the task list is empty or
    the cluster is already gone. If the task lookup fails, it prints the AWS error and exits with code 1.
-4. `teardown.sh` prints one command per thing it removes and ends with
-   `done: everything deploy.sh made for ... is removed`. If a step fails it prints a line that starts with
+4. `fargate_teardown.sh` prints one command per thing it removes and ends with
+   `done: everything fargate_deploy.sh made for ... is removed`. If a step fails it prints a line that starts with
    `FAILED`, goes on with the other steps, and exits with code 1: run it again after you fix the cause.
-   `clean_up.py` does not know these resources.
+   `scripts/clean_up.py` does not know these resources.
 
 Two things to know while it runs:
 
-- **New token or new gateway address.** Run `deploy.sh` again, then `stop.sh` and `start.sh`: a running task
+- **New token or new gateway address.** Run `fargate_deploy.sh` again, then `fargate_stop.sh` and `fargate_start.sh`: a running task
   keeps the value it read when it started, and gets the new one only as a new task
   ([secrets in ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html)).
-- **New network.** The security group lets in the address you had at `deploy.sh`. From another network the page
-  does not answer: delete the group's rule and add your new address, or run `teardown.sh` and `deploy.sh` again.
+- **New network.** The security group lets in the address you had at `fargate_deploy.sh`. From another network the page
+  does not answer: delete the group's rule and add your new address, or run `fargate_teardown.sh` and `fargate_deploy.sh` again.
 
 ### 5. Web page on an EC2 instance
 
-Run by us on 2026-11-14 in a course sandbox ([`output/shiny-ec2.txt`](output/shiny-ec2.txt)). The same page
+Run by us on 2026-11-14 in a course sandbox ([`evidence/shiny-ec2.txt`](evidence/shiny-ec2.txt)). The same page
 without a container: an instance you sign in to, and the same `shiny run` as on your laptop. Replace
 `YOUR-KEY-PAIR` with a key pair of your sandbox (`aws ec2 create-key-pair` makes one). The run changed three things
 in the commands below: the course sandbox does not have a default VPC, so the security group and the instance name the
@@ -404,7 +404,7 @@ The last line prints the instance's address. Copy the recipe folder to the insta
 of your clone, with the address in place of `<the address>`:
 
 ```bash
-COPYFILE_DISABLE=1 tar --exclude .venv --exclude __pycache__ --exclude .pytest_cache --exclude output -czf - dashboard-chat | ssh ec2-user@<the address> 'tar -xzf -'
+COPYFILE_DISABLE=1 tar --exclude .venv --exclude __pycache__ --exclude .pytest_cache --exclude evidence -czf - dashboard-chat | ssh ec2-user@<the address> 'tar -xzf -'
 ```
 
 On a Mac, `COPYFILE_DISABLE=1` stops `tar` from adding a `._*` file beside each file it copies (macOS's extended
@@ -419,7 +419,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.bashrc
 sudo dnf install -y gcc gcc-c++ && cd dashboard-chat
 export COURSE_GATEWAY_URL='https://YOUR-GATEWAY-BASE-URL/v1'
 read -s KB_MCP_TOKEN && export KB_MCP_TOKEN
-uv run --no-dev --python 3.12 shiny run ext-shiny-app/app.py --host 0.0.0.0 --port 8000
+uv run --no-dev --python 3.12 shiny run src/app.py --host 0.0.0.0 --port 8000
 ```
 
 What you should see: `uv run --no-dev` installs the packages without the test tools, building `libsass` on the
@@ -444,9 +444,9 @@ aws ec2 delete-security-group --group-id $SG
 
 ## What you should see
 
-Offline, with the stub model (`output/main-stub.txt`), one JSON line per question, then the total:
+Offline, with the stub model (`evidence/main-stub.txt`), one JSON line per question, then the total:
 
-```
+```text
 {"question": "What were total sales in Vancouver?", "status": "answered", "reply": "The answer is 7044.58.", "sql": "SELECT ROUND(SUM(o.amount_cad), 2) AS sales_cad FROM orders o JOIN stores s USING (store_id) WHERE s.city = 'Vancouver'", "rows": [[7044.58]], "model_calls": 2, ...}
 {"question": "Delete all the orders", "status": "no_answer", "reply": "I could not run a query for that question.", "sql": "", "rows": [], "model_calls": 2, ...}
 model: stub; total 0.000148 CAD (stub: tokens estimated from characters); traces in output/traces.jsonl
@@ -457,7 +457,7 @@ query. With the stub, the number in the reply equals the value in `rows`; with t
 so compare its number with `rows`. The times, the request ids and, with the gateway, the replies' wording and the
 token counts change from run to run.
 
-A real run with `--target aws` (2026-11-12, both commands) is in [`output/main-gateway.txt`](output/main-gateway.txt):
+A real run with `--target aws` (2026-11-12, both commands) is in [`evidence/main-gateway.txt`](evidence/main-gateway.txt):
 every reply's number equals its `rows`, 0.000287 CAD for the six questions. In that run the model itself declined the
 DELETE without writing a query (status `no_answer`, one model call), so the SQL check was not reached; the check is
 shown by the stub run and the tests.
@@ -469,13 +469,13 @@ shown by the stub run and the tests.
 | Answer or retrieval cache | Exact answer cache keyed on the normalized question, the data version, the model and prompt version and who asks; looked up before the model | `ext-answer-cache/` | Step 3 is skipped on a hit; a new table `$PREFIX-chat-cache` |
 | Guardrails with a red-team log | Input check, an engine that holds only the asking customer's rows, output check; a log that counts attacks that got through and normal questions refused. Also injection through stored text: rider comments only through a tool whose SQL the code writes, as marked data, with a citation check and an eval of attacks in data rows | `ext-guardrails-redteam/` | Before step 3, inside step 4 and after step 6 |
 | User's verdict on an answer | A thumbs up or down stored on the trace item of the question; a report of the answers marked down | `ext-feedback/` | After step 7; nothing new in AWS |
-| Chat as a web page | A Shiny Express app with querychat: the question is typed in a page, the result is a table on it; scripts to run it on Fargate | `ext-shiny-app/` | The page takes the place of `main/run.py`; steps 2, 4 and 5 are reused, step 7 (traces) is not |
+| Chat as a web page | A Shiny Express app with querychat: the question is typed in a page, the result is a table on it; scripts to run it on Fargate | `ext-shiny-app/` | The page takes the place of `scripts/run.py`; steps 2, 4 and 5 are reused, step 7 (traces) is not |
 | Trace analysis and alarms | One span (a record of a call) per model call and tool call, linked to its request; metrics; CloudWatch alarms on errors, slow answers and daily cost; DuckDB queries over the spans | `ext-trace-alarms/` | Step 7 also writes spans and metrics; three alarms and an SNS topic |
-| Athena as the chat's engine | The model's SQL runs on Athena over a table in the lake, through a Lambda function whose role reads only two tables in a workgroup with a 100 MB cutoff; at most 3 queries and 18 s a question, a daily cap of 5 GB billed, Data scanned and cost in the trace | `ext-athena-engine/` | Steps 2–5 and 7: the rides prompt, a deadline on every wait, the engine invokes `$PREFIX-chat-query`; new: workgroup, function, role, usage table, Glue tables (nothing in `main/` changes for the DuckDB scenario) |
+| Athena as the chat's engine | The model's SQL runs on Athena over a table in the lake, through a Lambda function whose role reads only two tables in a workgroup with a 100 MB cutoff; at most 3 queries and 18 s a question, a daily cap of 5 GB billed, Data scanned and cost in the trace | `ext-athena-engine/` | Steps 2–5 and 7: the rides prompt, a deadline on every wait, the engine invokes `$PREFIX-chat-query`; new: workgroup, function, role, usage table, Glue tables (no file of the main scenario changes for the DuckDB scenario) |
 
 ## Cost and clean-up
 
-One run of the six questions in `main/questions.txt` on the gateway made 10 model calls and cost 0.000287 CAD of
+One run of the six questions in `sim/questions.txt` on the gateway made 10 model calls and cost 0.000287 CAD of
 the key's budget at the gateway's prices for `qwen3.6-35b-a3b`
 (0.05 CAD per million input tokens, 0.10 per million output
 ). Six DynamoDB writes on demand
@@ -495,7 +495,7 @@ The web page incurs charges while it runs, and only then. The prices below are p
 
 
 A working day of eight hours on Fargate is about 0.21 USD. What stays after
-`stop.sh` and bills by the month until `teardown.sh`: the secret (0.40 USD per month) and the image in ECR
+`fargate_stop.sh` and bills by the month until `fargate_teardown.sh`: the secret (0.40 USD per month) and the image in ECR
 (0.10 USD per GB-month; the image is about 0.2 GB). An EC2 instance that is stopped, not terminated, still
 bills its disk (0.088 USD per GB-month for gp3).
 Every question in the page also spends your course key's budget at the gateway, as on the command line.
@@ -504,21 +504,25 @@ On your laptop, in `dashboard-chat`, with the same `PREFIX` and sandbox credenti
 prints the names it would delete and does not contact AWS; check them, then run the second line:
 
 ```bash
-uv run python clean_up.py              # names of the tables, alarms and topic of this PREFIX (also: --dry-run)
-uv run python clean_up.py --yes        # deletes those that exist
-bash ext-shiny-app/fargate/teardown.sh # lists what it would delete; deletes nothing
-bash ext-shiny-app/fargate/teardown.sh --yes # only if you ran deploy.sh: the Fargate pieces of the web page
+uv run python scripts/clean_up.py              # names of the tables, alarms and topic of this PREFIX (also: --dry-run)
+uv run python scripts/clean_up.py --yes        # deletes those that exist
+bash scripts/fargate_teardown.sh # lists what it would delete; deletes nothing
+bash scripts/fargate_teardown.sh --yes # only if you ran fargate_deploy.sh: the Fargate pieces of the web page
 ```
+
+`bash scripts/teardown.sh` starts `scripts/clean_up.py` with the same options (`teardown.sh` is the name a team repository
+gives its teardown). It removes what `scripts/clean_up.py` removes: the Fargate pieces have `scripts/fargate_teardown.sh`, and
+the Athena extension has `scripts/clean_up_athena_engine.py`.
 
 ## Adapt it
 
-1. Put your Parquet files in `data/` and list them in `TABLES` in `main/data.py` (or point `ensure_data` at your
+1. Put your Parquet files in `data/` and list them in `TABLES` in `src/data.py` (or point `ensure_data` at your
    files and delete `make_data`). The schema in the system prompt follows from the tables.
-2. Rewrite the rules in `main/prompts.py` for your users: what "my" means, which questions are out of scope.
-3. Keep `main/sqlcheck.py` and `main/engine.py` as they are; `allowed_tables` comes from your table names.
-4. Write ten of your users' real questions into `main/questions.txt`, and write a tool call and a reply for each one in
-   `main/stub_replies.json`, in the format already there. The stub run then answers them offline. The tests in
+2. Rewrite the rules in `src/prompts.py` for your users: what "my" means, which questions are out of scope.
+3. Keep `src/sqlcheck.py` and `src/engine.py` as they are; `allowed_tables` comes from your table names.
+4. Write ten of your users' real questions into `sim/questions.txt`, and write a tool call and a reply for each one in
+   `sim/stub_replies.json`, in the format already there. The stub run then answers them offline. The tests in
    `tests/` ask their own fixed questions: add a test for each question whose answer you want checked.
-5. For a dashboard page, start from [`ext-shiny-app/`](ext-shiny-app/README.md): its `source.py` gives querychat
-   the recipe's SQL check and engine. In a page of your own (Streamlit, FastAPI), call `main.chat.answer(...)` and
+5. For a dashboard page, start from [`ext-shiny-app/`](ext-shiny-app/README.md): its `src/source.py` gives querychat
+   the recipe's SQL check and engine. In a page of your own (Streamlit, FastAPI), call `chat.answer(...)` (`src/chat.py`) and
    show `reply` above `rows`.

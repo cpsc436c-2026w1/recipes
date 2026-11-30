@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import fake_endpoint  # noqa: E402
 
-spec = importlib.util.spec_from_file_location("probe", HERE.parent / "main" / "probe.py")
+spec = importlib.util.spec_from_file_location("probe", HERE.parent / "scripts" / "probe.py")
 probe = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(probe)
 
@@ -29,7 +29,7 @@ def table(good=True, **kw):
 def test_every_probe_says_yes_on_a_good_endpoint():
     by_name, rows = table()
     assert [r["probe"] for r in rows] == ["list models", "wrong key is refused", "unknown model is refused",
-                                          *CHAT_ROWS, "embeddings"]  # the same order as output/
+                                          *CHAT_ROWS, "embeddings"]  # the same order as evidence/
     assert {r["works"] for r in rows} == {"yes"}, [r for r in rows if r["works"] != "yes"]
     assert by_name[("tool call", "fake-chat")]["note"] == "run_sql('SELECT COUNT(*) FROM trips')"
 

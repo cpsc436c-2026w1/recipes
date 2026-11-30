@@ -2,8 +2,8 @@
 
 import copy
 
-from main.config import Settings
-from main.mappings import index_body, validate_index
+from config import Settings
+from mappings import index_body, validate_index
 
 
 def test_mappings_are_valid_and_carry_the_version():

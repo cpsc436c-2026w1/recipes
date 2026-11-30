@@ -1,6 +1,6 @@
 """Stand-ins and helpers the step files share. None of them opens a network connection.
 
-The gateway stand-in is the recipe's own client (main/model.py) with its HTTP transport replaced by one that
+The gateway stand-in is the recipe's own client (src/model.py) with its HTTP transport replaced by one that
 answers inside the process (httpx.MockTransport): the address, the headers, the body and the time limit are the
 ones the recipe built.
 """
@@ -13,8 +13,8 @@ import json
 
 import httpx
 
-from main.model import GatewayModel
-from main.router import ROUTER_SYSTEM
+from model import GatewayModel
+from router import ROUTER_SYSTEM
 
 GATEWAY_URL = "https://gw.example/v1"   # a made-up address: the stand-in's transport never leaves the process
 TOKEN = "tok-123-made-up"               # a made-up course token

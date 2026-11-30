@@ -16,24 +16,43 @@ the first environment after a change to the function's configuration. **p50, p95
 which 50, 95 and 99 of 100 calls fall. A **service-level objective (SLO)** is the response-time target the run is
 checked against.
 
-## What it changes in main/
+## Files of this extension
 
-Nothing in `main/`: it calls the function and URL of `KEEP=1 bash main/run.sh` as they are (the actions `get` and
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `scripts/run_read_path.sh` | the run, from your terminal; `DRY=1` prints what it would do |
+| `scripts/read_path.py` | the experiment: the plan, the calls with `curl`, the `REPORT` lines, the rounds and the summary |
+| `scripts/report_lines.py` | the `REPORT` line, parsed, and fetched from the log group by request id |
+| `scripts/variants.toml` | the variants of the read that the run compares |
+| `scripts/summary.sql` | the summary: one query over the stored calls |
+| `sim/writer.py` | the second process: the busy rider's trips and their updates, sent at a fixed rate |
+| `features/read_path.feature`, `features/steps/read_path_steps.py` | the scenarios of R220 to R320 and their steps |
+| `tests/test_read_path.py`, `tests/read_path_fakes.py` | the offline tests, and the stand-ins the tests and the steps share |
+
+`scripts/read_path.py` also imports `scripts/tags.py` (the ledger) and reads `prices.toml` at the recipe's top.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
+## What it changes in the main scenario
+
+Nothing in the main scenario: it calls the function and URL of `KEEP=1 bash scripts/run.sh` as they are (the actions `get` and
 `rider` already return the `read_units` DynamoDB reports). In AWS it changes only two things, both undone by the
 same run, also when a call fails: the 300 trips of rider `r-busy` in `$PREFIX-rider-trips` (`--busy-rider`) and the
 function's variable `READ_PATH_ROUND` (`--fresh`). If rider `r-busy` already has items, or the function already has
 `READ_PATH_ROUND`, and the ledger does not record them as left by a stopped run of this recipe, the run stops
 before its first call and changes nothing (R321): it never overwrites, and then deletes, something it did not make.
 What a stopped run left, it takes over and undoes. While its two changes exist they are on the ledger `state/ledger.jsonl`, so the
-recipe's clean-up undoes a run that was stopped (Cost and clean-up). On your machine it writes `results.duckdb`.
+recipe's clean-up undoes a run that was stopped (Cost and clean-up). On your machine it writes `evidence/results.duckdb`.
 
-The function URL of `main/` has auth type `NONE`: anyone who has the address can call it, and every call bills your
+The function URL of the main scenario has auth type `NONE`: anyone who has the address can call it, and every call bills your
 lease. Use the simulated data, keep the address to your team, and remove the URL with the clean-up when the
 experiment is done.
 
 ## Steps
 
-1. `run.sh` plans the calls of `variants.toml` (200 a variant, every key the same number of times, shuffled with
+1. `run_read_path.sh` plans the calls of `variants.toml` (200 a variant, every key the same number of times, shuffled with
    seed 436) and sends them with `curl` to the URL, each after the answer of the one before. It stores the reply's
    `read_units`, the caller's time (`time_total`: from sending to the last byte), the status and the request id (the
    `x-amzn-RequestId` header).
@@ -47,8 +66,8 @@ experiment is done.
    has arrived, at most 90 s), joins them by request id and classes each call `cold` or `warm`. A call whose line
    has not arrived by then is classed `unknown`, shown as `no REPORT line` in the summary: not warm. The run prints
    `N of M calls joined with their REPORT line`; with N under M, treat the classes as incomplete.
-5. `summary.sql`, one query over `results.duckdb`, gives the summary; `run.sh` prints it as Markdown.
-6. `run.sh --idle` sends one `get` when the last call to the URL is at least the next gap of its plan old (5, 15, 30
+5. `summary.sql`, one query over `results.duckdb`, gives the summary; `run_read_path.sh` prints it as Markdown.
+6. `run_read_path.sh --idle` sends one `get` when the last call to the URL is at least the next gap of its plan old (5, 15, 30
    and 60 minutes, five rounds: 20 calls), and otherwise prints when to start it again.
 
 ## Data
@@ -85,7 +104,7 @@ this extension's.
 | percentiles (R290) | p95 only from 20 calls, p99 only from 100, `quantile_cont` (interpolated) | these are reporting cutoffs, not accuracy guarantees: `quantile_cont` interpolates between ordered calls at any count, so a p95 need not be a time any call took, and from very few calls it says little; with 200 calls p99 lies between the 198th and 199th fastest | L13 |
 | read units (R220, R290) | from the reply | DynamoDB rounds a `GetItem` up to 4 KB and the total of a `Query`'s items up to the next 4 KB; the handler returns the measured value | [read units](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/read-write-operations.html) |
 | two clocks (R220, R290) | the caller's time beside the Lambda duration | the rider waits for the network and the URL as well; the duration is only the handler | ours |
-| a cold call's price (R300) | its billed duration | the billed duration includes the init phase: the captured cold call ran 316.02 ms, had an Init Duration of 493.18 ms and was billed 810 ms (`../output/ext-metrics.txt`) | [Lambda pricing](https://aws.amazon.com/lambda/pricing/) |
+| a cold call's price (R300) | its billed duration | the billed duration includes the init phase: the captured cold call ran 316.02 ms, had an Init Duration of 493.18 ms and was billed 810 ms (`../evidence/ext-metrics.txt`) | [Lambda pricing](https://aws.amazon.com/lambda/pricing/) |
 | failed calls (R310) | stored with their status, left out of the percentiles, counted per variant | a throttled call that is averaged in hides the throttle; a row with more than 2 failed calls in 200 needs a second look | ours |
 
 ## Requirements
@@ -94,20 +113,20 @@ The form in brackets and the scenarios are explained in the recipe README, [Requ
 The scenarios are in `features/read_path.feature`. A recipe has more lines than a team's story: a team keeps 2 to 5
 per story.
 
-- **R220** (event) When `ext-read-path/run.sh` runs, the recipe shall send 200 calls of each variant in
+- **R220** (event) When `scripts/run_read_path.sh` runs, the recipe shall send 200 calls of each variant in
   `variants.toml` to its URL one call at a time, with keys from a fixed list in a seeded order, and store for each
   call the read units in the reply, the caller's time from send to last byte, the HTTP status and the request id.
 - **R230** (event) When the calls are done, the recipe shall join each call with its `REPORT` line by request id and
   store its duration, billed duration, memory size and init duration in `results.duckdb`.
 - **R240** (ubiquitous) The recipe shall class a call `cold` when its `REPORT` line has an Init Duration and `warm`
   when it does not.
-- **R250** (event) When `ext-read-path/run.sh --idle` is started, the recipe shall send one `get` only if the last
+- **R250** (event) When `scripts/run_read_path.sh --idle` is started, the recipe shall send one `get` only if the last
   call to the URL is at least the next gap of the plan old (5, 15, 30 and 60 minutes, five rounds), store it as
   `after idle` with its gap and class, and otherwise print when the next call is due.
-- **R260** (complex) Where the fresh-copy round is used, when `run.sh --fresh <n>` runs, the recipe shall change the
+- **R260** (complex) Where the fresh-copy round is used, when `run_read_path.sh --fresh <n>` runs, the recipe shall change the
   function's environment variable `READ_PATH_ROUND` before each of n calls, wait until the update is done, and store
   each call as `fresh copy` with its class.
-- **R270** (complex) Where the busy rider is used, when `run.sh --busy-rider` runs, the recipe shall write 300 trips of
+- **R270** (complex) Where the busy rider is used, when `run_read_path.sh --busy-rider` runs, the recipe shall write 300 trips of
   rider `r-busy` before its 200 `rider` calls for `r-busy` and delete them after the calls, also when a call fails.
 - **R280** (complex) Where the writer is used, while the busy rider's calls run with `--writer <rate>`, the recipe
   shall update the busy rider's trips at no more than that rate a second from a second process, store each call as
@@ -135,7 +154,7 @@ row), from the call leaving the caller to the last byte of its answer. Load: SIM
 300 trips of SIM03; one call at a time from one laptop terminal in Canada; no other callers; 200 calls a variant.
 The `after idle` and `fresh copy` calls are listed one by one beside it, not inside it. Measure the p99 from your
 own laptop before you say whether your variant meets it. One run's result, for example (*measured* on 2026-11-23
-from an EC2 instance in ca-central-1, so it does not test the laptop target; `../output/ext-read-path.txt`): the
+from an EC2 instance in ca-central-1, so it does not test the laptop target; `../evidence/ext-read-path.txt`): the
 `all` rows' p99 were 82.7 ms (`get-eventual`), 83.3 ms (`get-strong`), 84.2 ms (`rider`), 332.5 ms (busy rider,
 writer off; its one cold call 898 ms) and 222.6 ms (busy rider, writer on). The 20 fresh copies took 624 to 1,042 ms
 at the caller, one of them over 1 s.
@@ -149,7 +168,7 @@ at the caller, one of them over 1 s.
 
 ## Copy and test in your project
 
-Start with [lambda-dynamodb](../README.md). This extension builds on `main/` and `lib.sh` and `ext-read-path/`. Its clean-up is the recipe's `clean_up.py` and `clean_up.sh`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `read_path.py`, `report_lines.py`, `variants.toml`, `summary.sql`, `writer.py` and `run.sh`.
+Start with [lambda-dynamodb](../README.md). This extension builds on the main scenario (`scripts/run.sh`, `src/handler.py`) and on its own files: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.py` and `scripts/clean_up.sh`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are `scripts/read_path.py`, `scripts/report_lines.py`, `scripts/variants.toml`, `scripts/summary.sql`, `sim/writer.py` and `scripts/run_read_path.sh`.
 
 Use the deployed function URLs in the experiment, plus the table writer if measuring concurrent activity. Results go into local DuckDB. Put your read variants and fixed requests in the run, then compare the warm values and the first call after a quiet period.
 
@@ -163,15 +182,15 @@ From your laptop, in a terminal in the `lambda-dynamodb` folder; nothing here ca
 uv sync
 uv run pytest -q tests/test_read_path.py
 uv run behave features/read_path.feature       # about two minutes: the writer's throttled updates are retried
-DRY=1 bash ext-read-path/run.sh --busy-rider     # what it would do; nothing is called
+DRY=1 bash scripts/run_read_path.sh --busy-rider     # what it would do; nothing is called
 ```
 
 `pytest` and `behave` report no failures. The `DRY=1` run prints the AWS calls it would make and calls nothing.
 
 ### Run it live
 
-The capture of one live run is `../output/ext-read-path.txt` (the set-up, `--busy-rider --writer 5 --fresh 20`,
-two of the idle calls, `--summary`) and its clean-ups with their proof `../output/clean-up-ext-read-path.txt`.
+The capture of one live run is `../evidence/ext-read-path.txt` (the set-up, `--busy-rider --writer 5 --fresh 20`,
+two of the idle calls, `--summary`) and its clean-ups with their proof `../evidence/clean-up-ext-read-path.txt`.
 
 Run it from your laptop, not CloudShell: the idle round takes hours, longer than a CloudShell session. Open a
 terminal in the folder that holds both `dynamodb/` and `lambda-dynamodb/` (your copy of the recipes; `ls` shows both)
@@ -182,8 +201,8 @@ the set-up, every run and the clean-up:
 aws sso login                                 # or the sign-in your lease uses
 aws sts get-caller-identity                   # "Account": your lease's account
 export PREFIX=recipe-yourname AWS_REGION=ca-central-1
-cd dynamodb && KEEP=1 bash main/run.sh && KEEP=1 bash ext-riders-and-drivers/run.sh && cd ..
-cd lambda-dynamodb && KEEP=1 bash main/run.sh   # the function and its URL; the rest runs in lambda-dynamodb
+cd dynamodb && KEEP=1 bash scripts/run.sh && KEEP=1 bash scripts/run_riders_and_drivers.sh && cd ..
+cd lambda-dynamodb && KEEP=1 bash scripts/run.sh   # the function and its URL; the rest runs in lambda-dynamodb
 ```
 
 Then, still in `lambda-dynamodb`, the planned calls and the busy rider, the idle round, and only then the fresh
@@ -191,10 +210,10 @@ copies. The fresh-copy round ends by removing `READ_PATH_ROUND`, itself a config
 right after it may meet a new environment for that reason and not because of the gap:
 
 ```bash
-bash ext-read-path/run.sh --busy-rider --writer 5   # 600 planned calls, then 400 busy-rider calls
-bash ext-read-path/run.sh --idle                    # again when it says; 20 starts in all, over hours
-bash ext-read-path/run.sh --no-plan --fresh 20      # 20 fresh copies, after the idle round
-bash ext-read-path/run.sh --summary > ext-read-path/summary.md
+bash scripts/run_read_path.sh --busy-rider --writer 5   # 600 planned calls, then 400 busy-rider calls
+bash scripts/run_read_path.sh --idle                    # again when it says; 20 starts in all, over hours
+bash scripts/run_read_path.sh --no-plan --fresh 20      # 20 fresh copies, after the idle round
+bash scripts/run_read_path.sh --summary > evidence/summary.md
 ```
 
 Each run ends with the summary table. `summary.md` holds it: one row per variant, read, writer and class, the
@@ -208,14 +227,14 @@ Conclusion from the summary. Keep each run's evidence (the command, the commit, 
 
 ## What you should see
 
-Offline, the scenarios. Live, one run's output, for example (*measured*, `../output/ext-read-path.txt`; your counts
+Offline, the scenarios. Live, one run's output, for example (*measured*, `../evidence/ext-read-path.txt`; your counts
 of throttled and retried writes, your cold and warm classes and your times differ): `run <id>: 600 planned calls`, the busy
 rider's lines `300 trips of r-busy written` and `deleted`, the writer line `300 updates, 0 throttled, 0 retried, at
 most 5 in one second`, `1020 of 1020 calls joined with their REPORT line`, then the summary table: one row per
 variant, read, writer and class, and an `all` row per variant that the SLO lines below the table read; below them
 each fresh-copy and after-idle call. The checks: every call joined with its `REPORT` line, each row's `failed`
 count, and a class for every call. In that run each fresh copy was `cold` (init 269 to 497 ms); the first planned
-call was warm, because `main/run.sh` had just called the function; one busy-rider call in the middle was cold. Its
+call was warm, because `scripts/run.sh` had just called the function; one busy-rider call in the middle was cold. Its
 first after-idle call (5 minutes) came right after `--fresh` and was cold as well, which cannot be put down to the
 gap: that is why the order above runs the idle round first. The 15-minute call was cold too (init 356 ms, 755 ms at
 the caller): one call, not yet a rate.
@@ -225,7 +244,7 @@ the caller): one call, not yet a rate.
 Prices: ca-central-1, the course price sheet (`436c-student/prices.md` on the course server, rates; the rows used are in `../prices.toml`); USD with CAD at 1.45, the course's planning rate. 1 GB = 2^30
 bytes. A Lambda GB-second is the memory in MB divided by
 1,024, times the seconds. *computed*, not measured. Billed durations: 25 ms a
-`get` and 64 ms a `rider` (measured, the `REPORT` lines in `../output/ext-metrics.txt`), 100 ms for the busy rider
+`get` and 64 ms a `rider` (measured, the `REPORT` lines in `../evidence/ext-metrics.txt`), 100 ms for the busy rider
 (assumed), 810 ms a cold call (measured); half of the after-idle calls cold (assumed), every fresh copy cold. Free
 tier left out. One run: 600 calls, 400 busy-rider calls with and without the writer, 20 after idle, 20 fresh copies:
 1,040 calls. 30 days: 30,000 trip reads and 6,000 history reads (Q010) and two runs.
@@ -236,7 +255,7 @@ tier left out. One run: 600 calls, 400 busy-rider calls with and without the wri
 | Lambda duration, 128 MB, 10.92 GB-s a run (0.0000133334 USD per GB-second, arm64) | 0.00015 | 0.0022 | 0.023 |
 | DynamoDB reads, 1,620 units a run (0.5 a `get`, 1.0 a strong `get`, 0.5 a `rider`, 3.0 a busy-rider Query; 0.1375 USD per million read request units) | 0.00022 | 0.0029 | 0.030 |
 | DynamoDB writes, 300 puts, 300 deletes and 300 updates of the busy rider (0.6875 USD per million write request units) | 0.00062 | 0.0012 | 0.0012 |
-| CloudWatch Logs ingestion, 800 bytes a call (assumed; 0.55 USD per GB), kept 7 days (`main/` sets the retention) | 0.00043 | 0.016 | 0.18 |
+| CloudWatch Logs ingestion, 800 bytes a call (assumed; 0.55 USD per GB), kept 7 days (the main scenario sets the retention) | 0.00043 | 0.016 | 0.18 |
 | Data transfer out, 1 KB a reply and 22.5 KB a busy-rider reply (assumed; 0.09 USD per GB) | 0.00083 | 0.0048 | 0.040 |
 | **Total** | **0.0025 USD (0.0036 CAD)** | **0.035 USD (0.050 CAD)** | **0.36 USD (0.53 CAD)** |
 
@@ -244,7 +263,7 @@ Against the 30 USD lease, 30 days are about 0.1% and a year about 1.2%. The 30-d
 810 ms billed a cold `get` costs about five times a warm one (0.0016 against 0.0003 USD per 1,000 calls), so if your
 users come in bursts, read your share of cold calls from the idle round and price them apart.
 
-*measured* (2026-11-23, `../output/ext-read-path.txt`): the units of the run, from `results.duckdb` (each call's
+*measured* (2026-11-23, `../evidence/ext-read-path.txt`): the units of the run, from `results.duckdb` (each call's
 `REPORT` line and read units) and CloudWatch, times the same price sheet. The run: 600 planned calls, 400 busy-rider
 calls with and without the writer, 20 fresh copies and 2 after-idle calls (not 20): 1,022 calls, 23 of them cold.
 
@@ -263,18 +282,18 @@ added 0.0001 USD. The computed row above holds: the busy rider's replies are mos
 22.5 KB), and a cold call was billed a median of 646 ms, not 810.
 
 Clean-up. A finished run has undone its own two changes; the ledger shows both `deleted`. What stays after a
-finished run is the set-up: the function and URL of `main/` (`KEEP=1`) and the two dynamodb runs' tables. Their
+finished run is the set-up: the function and URL of the main scenario (`KEEP=1`) and the two dynamodb runs' tables. Their
 storage and the public URL stay until you remove them, so clean up when the experiment is done, also after a
 successful run.
 
-From your laptop, in `lambda-dynamodb`, with the same `PREFIX`. The recipe's `clean_up.py --ext read-path` lists,
+From your laptop, in `lambda-dynamodb`, with the same `PREFIX`. The recipe's `scripts/clean_up.py --ext read-path` lists,
 bare, what a stopped run left (the busy rider's items and the variable `READ_PATH_ROUND`) and deletes nothing; with
-`--yes` it removes them. `main/`'s API stays; without `--ext`, `--yes` removes it too (use that only when the whole
+`--yes` it removes them. The main scenario's API stays; without `--ext`, `--yes` removes it too (use that only when the whole
 recipe goes).
 
 ```bash
-uv run python clean_up.py --ext read-path            # lists what it would remove; deletes nothing
-uv run python clean_up.py --ext read-path --yes      # removes it
+uv run python scripts/clean_up.py --ext read-path            # lists what it would remove; deletes nothing
+uv run python scripts/clean_up.py --ext read-path --yes      # removes it
 ```
 
 Then the tables, in `dynamodb`, the same way (its clean-up covers `main` and `ext-riders-and-drivers`; read the
@@ -282,6 +301,6 @@ list before `--yes`, and only delete tables your project no longer needs):
 
 ```bash
 cd ../dynamodb
-bash clean_up.sh                     # lists what it would delete; deletes nothing
-bash clean_up.sh --yes               # deletes it
+bash scripts/clean_up.sh                     # lists what it would delete; deletes nothing
+bash scripts/clean_up.sh --yes               # deletes it
 ```

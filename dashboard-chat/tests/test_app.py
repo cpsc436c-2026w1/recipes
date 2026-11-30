@@ -1,6 +1,6 @@
 """The Shiny app (ext-shiny-app): its data source, the stub gateway, its client, its start, its Fargate scripts.
 
-Offline: the LLM is the stand-in of ext-shiny-app/stub_gateway.py on 127.0.0.1. The page itself is checked in a
+Offline: the LLM is the stand-in of sim/stub_gateway.py on 127.0.0.1. The page itself is checked in a
 browser by features/shiny_app.feature (uv run behave), where Chromium for Playwright is installed.
 """
 
@@ -13,8 +13,8 @@ import urllib.request
 
 import pytest
 
-from main.config import ROOT, Settings
-from main.sqlcheck import SqlRejected
+from config import ROOT, Settings
+from sqlcheck import SqlRejected
 
 
 @pytest.fixture
@@ -80,14 +80,14 @@ def test_stub_gateway_speaks_the_chat_format_with_and_without_streaming():
 
 
 def test_app_py_gives_querychat_the_recipes_source_and_the_capped_query_tool(monkeypatch):
-    """Load ext-shiny-app/app.py itself and look at what it hands to querychat. querychat's Express class needs a
+    """Load src/app.py itself and look at what it hands to querychat. querychat's Express class needs a
     Shiny session, so a recorder stands in for it; the file runs up to its first page element."""
     import importlib.util
 
     import querychat.express
     from source import RecipeSource
 
-    from main.engine import Engine
+    from engine import Engine
 
     seen = {}
 
@@ -100,7 +100,7 @@ def test_app_py_gives_querychat_the_recipes_source_and_the_capped_query_tool(mon
 
     monkeypatch.setattr(querychat.express, "QueryChat", Recorder)
     monkeypatch.setenv("APP_MODEL", "stub")
-    spec = importlib.util.spec_from_file_location("page_app", ROOT / "ext-shiny-app" / "app.py")
+    spec = importlib.util.spec_from_file_location("page_app", ROOT / "src" / "app.py")
     with pytest.raises(RuntimeError, match="page_opts"):  # the first page element, outside a Shiny app
         spec.loader.exec_module(importlib.util.module_from_spec(spec))
     source = seen["data_source"]
@@ -143,7 +143,7 @@ def test_step_limit_answers_itself_at_the_fifth_call_and_survives_a_deep_copy():
     import httpx
     from client import StepLimit
 
-    from main.chat import STEP_LIMIT_REPLY
+    from chat import STEP_LIMIT_REPLY
 
     sent = []
 
@@ -187,7 +187,7 @@ def test_app_starts_with_the_stub_and_serves_the_page():
         app.terminate()
 
 
-@pytest.mark.parametrize("script", ["deploy.sh", "start.sh", "stop.sh", "teardown.sh"])
+@pytest.mark.parametrize("script", ["fargate_deploy.sh", "fargate_start.sh", "fargate_stop.sh", "fargate_teardown.sh"])
 def test_fargate_scripts_dry_run_prints_commands_and_runs_none(tmp_path, script):
     """DRY=1: every command is printed, and aws, docker and curl are never started (stand-ins on PATH record a call)."""
     calls = tmp_path / "calls.log"
@@ -198,23 +198,23 @@ def test_fargate_scripts_dry_run_prints_commands_and_runs_none(tmp_path, script)
     env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "DRY": "1", "PREFIX": "recipe-ana",
            "GATEWAY_URL": "https://gw.example/v1", "COURSE_MCP_TOKEN": "tok-123"}
     env.pop("EXEC_ROLE_ARN", None)
-    done = subprocess.run(["bash", str(ROOT / "ext-shiny-app" / "fargate" / script)], env=env, capture_output=True,
+    done = subprocess.run(["bash", str(ROOT / "scripts" / script)], env=env, capture_output=True,
                           text=True, timeout=60)
     assert done.returncode == 0, done.stderr
     assert not calls.exists(), calls.read_text()
     out = done.stdout
     assert "tok-123" not in out + done.stderr  # the token is never printed
     assert "DRY=1: nothing is run" in out and "recipe-ana-chat-app" in out
-    wanted = {"deploy.sh": ["aws ecr create-repository", "docker build", "aws ecs register-task-definition",
+    wanted = {"fargate_deploy.sh": ["aws ecr create-repository", "docker build", "aws ecs register-task-definition",
                             "--cidr 203.0.113.10/32", '"valueFrom"'],
-              "start.sh": ["aws ecs run-task", "assignPublicIp=ENABLED"],
-              "stop.sh": ["aws ecs stop-task"],
-              "teardown.sh": ["aws ecs delete-cluster", "aws ecr delete-repository", "aws secretsmanager delete-secret",
+              "fargate_start.sh": ["aws ecs run-task", "assignPublicIp=ENABLED"],
+              "fargate_stop.sh": ["aws ecs stop-task"],
+              "fargate_teardown.sh": ["aws ecs delete-cluster", "aws ecr delete-repository", "aws secretsmanager delete-secret",
                               "aws iam delete-role", "aws ecs delete-task-definitions",
                               "Nothing deleted. Run again with --yes to delete these."]}[script]
     for text in wanted:
         assert text in out, text
-    assert "aws ecs run-task" not in out or script == "start.sh"  # only start.sh starts a task
+    assert "aws ecs run-task" not in out or script == "fargate_start.sh"  # only fargate_start.sh starts a task
 
 
 @pytest.mark.parametrize("course_vpc, default_vpc, public, vpc, subnet", [
@@ -227,7 +227,7 @@ def test_fargate_scripts_dry_run_prints_commands_and_runs_none(tmp_path, script)
 def test_fargate_scripts_find_the_course_vpc_then_the_default_vpc(tmp_path, course_vpc, default_vpc, public, vpc,
                                                                     subnet):
     """Without DRY, against a stand-in for aws: the VPC tagged cpsc436c-vpc, else the default VPC, and a subnet of
-    it that gives a public address. Only the two look-ups of fargate/common.sh run; no script of the folder does."""
+    it that gives a public address. Only the two look-ups of scripts/fargate_common.sh run; no script of the folder does."""
     fake = tmp_path / "aws"
     fake.write_text(f"""#!/bin/bash
 echo "$*" >> "{tmp_path}/calls.log"
@@ -242,7 +242,7 @@ esac
     env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
     env.pop("DRY", None)
     env.pop("COURSE_VPC_NAME", None)
-    script = ('source ext-shiny-app/fargate/common.sh; V=$(vpc_id) || { echo "vpc FAILED"; exit 0; }; echo "vpc $V"; '
+    script = ('source scripts/fargate_common.sh; V=$(vpc_id) || { echo "vpc FAILED"; exit 0; }; echo "vpc $V"; '
               'S=$(public_subnet "$V") || { echo "subnet FAILED"; exit 0; }; echo "subnet $S"')
     done = subprocess.run(["bash", "-c", script], cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
     assert done.returncode == 0, done.stderr
@@ -257,15 +257,17 @@ esac
 
 
 def test_dockerfile_copies_every_module_the_app_imports():
-    dockerfile = (ROOT / "ext-shiny-app" / "Dockerfile").read_text()
-    for module in ("app.py", "chatformat.py", "client.py", "source.py", "stub_gateway.py", "stub_replies.json"):
-        assert f"ext-shiny-app/{module}" in dockerfile, module
-    assert "COPY main/ main/" in dockerfile and "--no-dev" in dockerfile
+    dockerfile = (ROOT / "Dockerfile").read_text()
+    for module in ("app.py", "chatformat.py", "client.py", "source.py"):
+        assert (ROOT / "src" / module).is_file(), module
+    for module in ("stub_gateway.py", "stub_replies_shiny_app.json"):
+        assert f"sim/{module}" in dockerfile, module
+    assert "COPY src/ src/" in dockerfile and "--no-dev" in dockerfile
     assert sys.version_info >= (3, 12)
 
 
 def test_deploy_takes_the_new_names_and_kb_mcp_token_wins(tmp_path):
-    """deploy.sh DRY=1 with COURSE_GATEWAY_URL and KB_MCP_TOKEN: it passes its checks; with COURSE_MCP_TOKEN set too,
+    """fargate_deploy.sh DRY=1 with COURSE_GATEWAY_URL and KB_MCP_TOKEN: it passes its checks; with COURSE_MCP_TOKEN set too,
     the secret is still made from KB_MCP_TOKEN (the dry run names no token, so the check is the script's own echo)."""
     env = {k: v for k, v in os.environ.items() if k not in ("GATEWAY_URL", "COURSE_MCP_TOKEN", "EXEC_ROLE_ARN")}
     for tool in ("aws", "docker", "curl"):
@@ -274,8 +276,8 @@ def test_deploy_takes_the_new_names_and_kb_mcp_token_wins(tmp_path):
         fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     env |= {"PATH": f"{tmp_path}:{os.environ['PATH']}", "DRY": "1", "PREFIX": "recipe-ana",
             "COURSE_GATEWAY_URL": "https://gw.example/v1", "KB_MCP_TOKEN": "tok-new", "COURSE_MCP_TOKEN": "tok-old"}
-    script = ROOT / "ext-shiny-app" / "fargate" / "deploy.sh"
-    probe = f'source "{script.parent}/common.sh" >/dev/null 2>&1; set +e; ' + \
+    script = ROOT / "scripts" / "fargate_deploy.sh"
+    probe = f'source "{script.parent}/fargate_common.sh" >/dev/null 2>&1; set +e; ' + \
             "".join(line + "; " for line in script.read_text().splitlines()
                     if line.startswith(("GATEWAY_URL=", "COURSE_MCP_TOKEN="))) + 'echo "$GATEWAY_URL $COURSE_MCP_TOKEN"'
     done = subprocess.run(["bash", "-c", probe], env=env, capture_output=True, text=True, timeout=60)
@@ -293,13 +295,13 @@ def _fargate_teardown(tmp_path, *args):
         fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "PREFIX": "recipe-ana"}
     env.pop("DRY", None)
-    done = subprocess.run(["bash", str(ROOT / "ext-shiny-app" / "fargate" / "teardown.sh"), *args], env=env,
+    done = subprocess.run(["bash", str(ROOT / "scripts" / "fargate_teardown.sh"), *args], env=env,
                           capture_output=True, text=True, timeout=120)
     return done, (calls.read_text() if calls.exists() else "")
 
 
 def test_fargate_teardown_bare_deletes_nothing_and_says_so(tmp_path):
-    """The clean-up contract (AGENTS.md): without --yes, teardown.sh prints its commands and runs none of them."""
+    """The clean-up contract (AGENTS.md): without --yes, fargate_teardown.sh prints its commands and runs none of them."""
     done, calls = _fargate_teardown(tmp_path)
     assert done.returncode == 0, done.stderr
     assert calls == "", calls

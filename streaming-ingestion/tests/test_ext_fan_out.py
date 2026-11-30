@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def load_run():
-    path = Path(__file__).parent.parent / "ext-fan-out" / "run.py"
+    path = Path(__file__).parent.parent / "scripts" / "run_fan_out.py"
     spec = importlib.util.spec_from_file_location("fanout_run", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

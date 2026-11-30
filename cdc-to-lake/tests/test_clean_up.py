@@ -1,4 +1,4 @@
-"""clean_up.py removes what a run creates and nothing else, attempts every step, and says what failed.
+"""scripts/clean_up.py removes what a run creates and nothing else, attempts every step, and says what failed.
 
 Offline: moto, with the answers moto does not give (a resource still being deleted, a refused call) put in by hand.
 """
@@ -8,8 +8,8 @@ from moto import mock_aws
 
 import clean_up as clean_up_module
 from clean_up import clean_up
-from main.config import Settings
-from main.infra import create_bucket, create_firehose, create_function, create_table, ensure_roles, role_names
+from config import Settings
+from infra import create_bucket, create_firehose, create_function, create_table, ensure_roles, role_names
 
 
 def refuse(client, operation, code, times=1):
@@ -52,7 +52,7 @@ def inventory() -> dict:
 
 
 def create_everything(s: Settings) -> Settings:
-    """What main/ and the three extensions create on AWS, with the recipe's own functions where moto can run them."""
+    """What the main scenario and the three extensions create on AWS, with the recipe's own functions where moto can run them."""
     account = boto3.client("sts").get_caller_identity()["Account"]
     stream_arn = create_table(boto3.client("dynamodb"), s, poll_s=0)
     s = ensure_roles(boto3.client("iam"), s, account, stream_arn, which=("lambda", "firehose", "scheduler"),
@@ -228,7 +228,7 @@ def test_a_mapping_in_use_for_a_moment_is_tried_again(monkeypatch):
 
 def test_the_command_exits_non_zero_when_a_step_failed(monkeypatch, capsys):
     with mock_aws():
-        monkeypatch.setattr("sys.argv", ["clean_up.py", "--yes"])
+        monkeypatch.setattr("sys.argv", ["scripts/clean_up.py", "--yes"])
         assert clean_up_module.main() == 0
         create_everything(Settings())
         real_session = boto3.Session
@@ -247,7 +247,7 @@ def test_the_command_exits_non_zero_when_a_step_failed(monkeypatch, capsys):
 def test_only_the_alarms_the_extension_makes_are_deleted():
     import importlib.util
     from pathlib import Path
-    spec = importlib.util.spec_from_file_location("lag", Path(__file__).parent.parent / "ext-lag-alarm" / "lag.py")
+    spec = importlib.util.spec_from_file_location("lag", Path(__file__).parent.parent / "scripts" / "lag.py")
     lag = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(lag)
     with mock_aws():

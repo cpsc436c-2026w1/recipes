@@ -1,6 +1,6 @@
 """Stand-ins and helpers the step files share. None of them opens a network connection.
 
-Gateway      the recipe's own clients (main/llm.py GatewayChat, main/embed.py GatewayEmbedder) keep the address,
+Gateway      the recipe's own clients (src/llm.py GatewayChat, src/embed.py GatewayEmbedder) keep the address,
              headers and time limit they built; only their HTTP transport is replaced (httpx.MockTransport).
 Aoss         OpenSearch Serverless's control plane, answered where boto3 hands a call to the network
              (botocore's BaseClient._make_api_call), with the error codes of the API reference. Other services
@@ -116,7 +116,7 @@ class Gateway:
 
 def use_gateway(context, **kw) -> Gateway:
     """Every gateway client the recipe builds in this scenario gets the stand-in as its transport."""
-    from main import embed, llm
+    import embed, llm
 
     gw = Gateway(context.requests, **kw)
     context.gateway = gw
@@ -132,7 +132,7 @@ def use_gateway(context, **kw) -> Gateway:
 
         patch(context, cls, "__init__", init)
     # the waits of a refusal are written down, not waited
-    import main.llm as llm_module
+    import llm as llm_module
 
     patch(context, llm_module.time, "sleep", lambda s: context.sleeps.append(s))
     return gw

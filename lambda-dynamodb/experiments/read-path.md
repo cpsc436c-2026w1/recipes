@@ -37,17 +37,17 @@ are slower than the warm p99.
 
 ## 6. Method
 
-- **Command**, in this order (ext-read-path/README.md, Run it live): `bash ext-read-path/run.sh --busy-rider --writer 5`;
-  `bash ext-read-path/run.sh --idle` until its plan is done (20 calls); `bash ext-read-path/run.sh --no-plan --fresh 20`
+- **Command**, in this order (ext-read-path/README.md, Run it live): `bash scripts/run_read_path.sh --busy-rider --writer 5`;
+  `bash scripts/run_read_path.sh --idle` until its plan is done (20 calls); `bash scripts/run_read_path.sh --no-plan --fresh 20`
   (the fresh-copy round last, so its configuration changes do not make the after-idle calls cold);
-  `bash ext-read-path/run.sh --summary`
+  `bash scripts/run_read_path.sh --summary`
 - **Repeats:** 200 calls a variant; 20 after-idle calls in five rounds; 20 fresh-copy calls
 - **Evidence:** `evidence/<run-id>/` for each run (command, commit SHA, `results.duckdb`, `summary.sql`)
 
 ## 7. Result
 
 One run's output, for example, from a machine in ca-central-1 (not a laptop); the full summary is in
-`../output/ext-read-path.txt`. p50 at the caller 63.3, 63.3 and 63.6 ms (`get-eventual`, `get-strong`,
+`../evidence/ext-read-path.txt`. p50 at the caller 63.3, 63.3 and 63.6 ms (`get-eventual`, `get-strong`,
 `rider`); p99 82.7, 83.3 and 84.2 ms; busy rider p50 73.6 ms, p99 332.5 ms with the writer off and 222.6 ms with it
 on; 0 failed calls. Read units: 0.5, 1.0, 0.5, and 3.0 for the busy rider (3.5 with the writer on). The writer made
 300 updates with 0 throttled. The 20 fresh copies were all cold: init 269 to 497 ms, 624 to 1,042 ms at the caller.

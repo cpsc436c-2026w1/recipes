@@ -5,7 +5,7 @@ Feature: Cheap model first (ext-model-routing)
   Scenario: The router is one short call to the cheaper model; app code picks the answering model
     Given GATEWAY_URL and COURSE_MCP_TOKEN are set to made-up values
     And the gateway is a stand-in whose router replies "simple" to "HX-200" and "hard" to anything else
-    When ext-model-routing/routing_eval.py runs with "--model gateway"
+    When scripts/routing_eval.py runs with "--model gateway"
     Then the exit code is 0
     And the gateway received 40 requests
     And every router call asks for "qwen3.6-35b-a3b" with max_tokens 8
@@ -16,7 +16,7 @@ Feature: Cheap model first (ext-model-routing)
   Scenario Outline: A router reply that is not "simple" sends the request to the stronger model
     Given GATEWAY_URL and COURSE_MCP_TOKEN are set to made-up values
     And the gateway is a stand-in whose router replies "<reply>" to everything
-    When ext-model-routing/routing_eval.py runs with "--model gateway"
+    When scripts/routing_eval.py runs with "--model gateway"
     Then in the routed policy every request is answered by "<model>"
 
     Examples:
@@ -30,7 +30,7 @@ Feature: Cheap model first (ext-model-routing)
   Scenario: The stronger model gets room to reason before it answers
     Given GATEWAY_URL and COURSE_MCP_TOKEN are set to made-up values
     And the gateway is a stand-in whose router replies "hard" to everything
-    When ext-model-routing/routing_eval.py runs with "--model gateway"
+    When scripts/routing_eval.py runs with "--model gateway"
     Then every answer call to "qwen3.6-35b-a3b" asks for max_tokens 150
     And every answer call to "qwen3.8-27b" asks for max_tokens 600
 
@@ -38,7 +38,7 @@ Feature: Cheap model first (ext-model-routing)
   Scenario: An empty reply is reported and is not scored
     Given GATEWAY_URL and COURSE_MCP_TOKEN are set to made-up values
     And the gateway is a stand-in whose stronger model spends its tokens on reasoning for 4 of the 10 requests
-    When ext-model-routing/routing_eval.py runs with "--model gateway"
+    When scripts/routing_eval.py runs with "--model gateway"
     Then the exit code is 0
     And it printed "all-strong: 4 of 10 answers NOT SCORED, accuracy is over the other 6"
     And it printed "empty reply, finish_reason length"
@@ -47,7 +47,7 @@ Feature: Cheap model first (ext-model-routing)
 
   @R83 @R84
   Scenario: The stub eval's table
-    When ext-model-routing/routing_eval.py runs with no options and the output folder in a temporary folder
+    When scripts/routing_eval.py runs with no options and the output folder in a temporary folder
     Then the exit code is 0
     And the policy table is
       | policy     | accuracy | cost (CAD) | of which router | share sent to the stronger model |
@@ -61,6 +61,6 @@ Feature: Cheap model first (ext-model-routing)
   Scenario: The cost of a call is its tokens at the gateway's price
     Given GATEWAY_URL and COURSE_MCP_TOKEN are set to made-up values
     And the gateway is a stand-in whose router replies "hard" to everything
-    When ext-model-routing/routing_eval.py runs with "--model gateway"
+    When scripts/routing_eval.py runs with "--model gateway"
     Then the all-cheap policy cost is 10 calls of 400 input and 20 output tokens at 0.05 and 0.10 CAD per million
     And the all-strong policy cost is 10 calls of 400 input and 20 output tokens at 0.10 and 0.20 CAD per million

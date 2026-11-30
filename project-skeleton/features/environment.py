@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "features", ROOT):
+for folder in (ROOT / "features", ROOT / "sim", ROOT / "scripts", ROOT / "src", ROOT):
     sys.path.insert(0, str(folder))
 
 OFFLINE = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",
@@ -35,9 +35,6 @@ def before_all(context):
     logging.getLogger("botocore").setLevel(logging.WARNING)
     context.start_folder = os.getcwd()
     support.install_stand_ins()         # before any file of the recipe is imported: see support.no_waits
-    from skeleton.cli import add_rep_paths
-
-    add_rep_paths()             # the three rep-* folders, as every run.py adds them: a step may import from them
 
 
 def before_scenario(context, scenario):

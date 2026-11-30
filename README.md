@@ -12,15 +12,16 @@ Recipes are recommended (every recipe passes its tests offline, most have a capt
 
 ## Project skeleton: a small system in each project shape
 
-These are examples to read and run. Pick the row for your project shape. From the root of your clone, run `cd project-skeleton && uv sync` once.
+These are examples to read and run, one for each project shape (its representative, a folder `rep-<shape>/`). Pick the
+row for your project shape. From the root of your clone, run `cd project-skeleton && uv sync` once.
 Run your row's command from that folder, then open the HTML file it names. The example uses generated updates.
 For team-specific inputs and copy steps, see [Adapt it](project-skeleton/README.md#adapt-it).
 
 | Project shape | Representative | First offline command | Visible result for one job story |
 |---|---|---|---|
-| Lakehouse first | [`rep-lakehouse-first/`](project-skeleton/rep-lakehouse-first/) | `uv run python rep-lakehouse-first/run.py --target local --n 12` | An analyst opens `.local/lakehouse-first.html` and sees 7 distinct updates in the last hour. The terminal shows a Parquet file and the same count from DuckDB. |
-| Operational first | [`rep-operational-first/`](project-skeleton/rep-operational-first/) | `uv run python rep-operational-first/run.py --target local --n 12` | An operator opens `.local/operational-first.html` and sees 7 updates in the last hour. The terminal reports `API 7, lake 7` after accepting and exporting the updates. |
-| Generative AI first | [`rep-genai-first/`](project-skeleton/rep-genai-first/) | `uv run python rep-genai-first/run.py --target local --n 12 --llm stub` | A user asks how many updates arrived in the last hour and gets the stub assistant's reply and sees the count in `.local/genai-first.html`. The terminal shows that both the answer and the read-only tool report 7. |
+| Lakehouse first | [`rep-lakehouse-first/`](project-skeleton/rep-lakehouse-first/) | `uv run python scripts/run_lakehouse_first.py --target local --n 12` | An analyst opens `.local/lakehouse-first.html` and sees 7 distinct updates in the last hour. The terminal shows a Parquet file and the same count from DuckDB. |
+| Operational first | [`rep-operational-first/`](project-skeleton/rep-operational-first/) | `uv run python scripts/run_operational_first.py --target local --n 12` | An operator opens `.local/operational-first.html` and sees 7 updates in the last hour. The terminal reports `API 7, lake 7` after accepting and exporting the updates. |
+| Generative AI first | [`rep-genai-first/`](project-skeleton/rep-genai-first/) | `uv run python scripts/run_genai_first.py --target local --n 12 --llm stub` | A user asks how many updates arrived in the last hour and gets the stub assistant's reply and sees the count in `.local/genai-first.html`. The terminal shows that both the answer and the read-only tool report 7. |
 
 ## How a recipe is laid out
 
@@ -29,20 +30,25 @@ For team-specific inputs and copy steps, see [Adapt it](project-skeleton/README.
 | `README.md` | the recipe, under fixed headings: What you build, Use it when, Main scenario, Decisions, Requirements, Run it, What you should see, Extensions, Cost and clean-up, Adapt it |
 | `recipe.toml` | the same recipe for tools and coding assistants: task, shapes, lectures, practices with sources, the reusable files, the check command, the commands, and the constraints to keep |
 | `pyproject.toml` | a [uv](https://docs.astral.sh/uv/) project: `uv sync` installs everything |
-| `main/` | the main scenario |
-| `ext-<name>/` | one extension; its README says what it changes in `main/` and why |
+| `src/` | code that runs as the system: handlers, consumers, pages, agents, and the libraries they import |
+| `scripts/` | what you start from a terminal to create, run or measure; `clean_up.py` (or `clean_up.sh`) removes what the main scenario created, and `teardown.sh` starts it; an extension with its own `clean_up_<extension>.py` needs that script run as well |
+| `sim/` | simulated data, its generators, and stand-ins for a service (a stub model, a local stand-in for a stream) |
+| `features/` | the scenarios that check the recipe's requirements: `uv run behave` |
 | `tests/` | offline tests: `uv run pytest -q` passes after a clone, with no Amazon Web Services (AWS) account and no key |
-| `output/` | a captured run, account number masked as 111122223333 |
-| `clean_up.py` or `clean_up.sh` | removes everything the recipe created |
+| `evals/` | in some recipes: the cases and expected answers used to evaluate a model's replies |
+| `evidence/` | captured runs, account number masked as 111122223333 |
+| `ext-<name>/` | one extension: its README says what it adds to the main scenario and lists its files in `src/`, `scripts/`, `sim/`, `features/`, `tests/` and `evals/` |
+| other files, in some recipes | `behave.ini`, `.env.example`, `Dockerfile`, `prices.toml`, `experiments/`, `measured/`, `demo/`; a run writes `state/` (its ledger) and `.local/` |
 
 The **Decisions** table in each README has one row per choice: what we chose, why, and the course constraint or best
 practice behind it. Comments in the code that start with `Decision (...)` point back to that row.
 
-The project skeleton recipe has one `rep-<name>/` folder for each project shape in place of `main/`
-and `ext-*`, and its README compares them in one table.
+The project skeleton recipe has one `rep-<name>/` folder for each project shape. Each holds a README that lists the
+files of that representative, and the recipe's README compares the three in one table.
 
-This layout is the recipe's own. Your team repository keeps its own structure: "Where recipe parts go in your
-repository" ([below](#where-recipe-parts-go-in-your-repository)) says where each part goes.
+`src/` to `evidence/` are the folders your team repository has; a recipe has the ones it needs (some have no `sim/`).
+"Where recipe parts go in your repository"
+([below](#where-recipe-parts-go-in-your-repository)) says how to take a part.
 
 ## Course constraints for every recipe
 
@@ -94,41 +100,41 @@ repository" ([below](#where-recipe-parts-go-in-your-repository)) says where each
 
 | Project extension | Recipe and folder |
 |---|---|
-| Streaming ingestion | [streaming-ingestion](streaming-ingestion/) `main/` |
+| Streaming ingestion | [streaming-ingestion](streaming-ingestion/) |
 | Windowed aggregates with late records | [streaming-ingestion](streaming-ingestion/) `ext-windowed-aggregates/` |
 | Fan-out to several consumers | [streaming-ingestion](streaming-ingestion/) `ext-fan-out/` |
 | Polling a source on a schedule (a file per period, missing ones shown) | [streaming-ingestion](streaming-ingestion/) `ext-source-poller/` |
 | Events through an SQS queue, a dead-letter queue and a replay | [streaming-ingestion](streaming-ingestion/) `ext-queue-ingest/` |
-| Concurrency correctness | [concurrency-correctness](concurrency-correctness/) `main/`, `ext-idempotent-retry/`; [dynamodb](dynamodb/) `main/`, `ext-riders-and-drivers/`; [lambda-dynamodb](lambda-dynamodb/) `main/` |
-| Operational store to the lake | [dynamodb](dynamodb/) `ext-nightly-report/`; [cdc-to-lake](cdc-to-lake/) `main/` |
-| Change data capture | [cdc-to-lake](cdc-to-lake/) `main/` |
+| Concurrency correctness | [concurrency-correctness](concurrency-correctness/); [concurrency-correctness](concurrency-correctness/) `ext-idempotent-retry/`; [dynamodb](dynamodb/); [dynamodb](dynamodb/) `ext-riders-and-drivers/`; [lambda-dynamodb](lambda-dynamodb/) |
+| Operational store to the lake | [dynamodb](dynamodb/) `ext-nightly-report/`; [cdc-to-lake](cdc-to-lake/) |
+| Change data capture | [cdc-to-lake](cdc-to-lake/) |
 | Lag monitoring | [cdc-to-lake](cdc-to-lake/) `ext-lag-alarm/` |
 | Table maintenance, compaction by a rule | [cdc-to-lake](cdc-to-lake/) `ext-maintenance/` |
 | Scheduled merge with late data, late data correction | [cdc-to-lake](cdc-to-lake/) `ext-scheduled-merge/` |
 | Layout experiment | [lake-layout-experiment](lake-layout-experiment/) |
-| File checks and quarantine as files land | [s3-event-etl](s3-event-etl/) `pipeline/` |
+| File checks and quarantine as files land | [s3-event-etl](s3-event-etl/) |
 | Backfill of past data | [project-skeleton](project-skeleton/) `ext-backfill/` |
 | Rollback or schema evolution | [cdc-to-lake](cdc-to-lake/) `ext-rollback-or-schema/` |
 | Dashboard / page with freshness | [lambda-dynamodb](lambda-dynamodb/) `ext-dashboard-page/` |
-| Chat on the dashboard | [dashboard-chat](dashboard-chat/) `main/`, `ext-shiny-app/`, `ext-feedback/` (a user's thumbs up or down on an answer, stored with its trace) |
+| Chat on the dashboard | [dashboard-chat](dashboard-chat/); [dashboard-chat](dashboard-chat/) `ext-shiny-app/`, `ext-feedback/` (a user's thumbs up or down on an answer, stored with its trace) |
 | Athena as the chat's engine | [dashboard-chat](dashboard-chat/) `ext-athena-engine/` |
 | Answer or retrieval cache | [dashboard-chat](dashboard-chat/) `ext-answer-cache/`; [llm-state-dynamodb](llm-state-dynamodb/) `ext-answer-cache/` |
 | Guardrails with a red-team log; injection through stored text (rider comments reach the model only through a tool whose SQL the code writes, as marked data; a citation check and a number check in code; typed attacks and attacks in data rows counted apart, with an eval of 16 cases × 3 runs) | [dashboard-chat](dashboard-chat/) `ext-guardrails-redteam/` |
-| Trace analysis and alarms | [dashboard-chat](dashboard-chat/) `ext-trace-alarms/`; [llm-state-dynamodb](llm-state-dynamodb/) `ext-traces/`; [limits-and-alarms](limits-and-alarms/) `main/`; [lambda-dynamodb](lambda-dynamodb/) `ext-metrics/` |
+| Trace analysis and alarms | [dashboard-chat](dashboard-chat/) `ext-trace-alarms/`; [llm-state-dynamodb](llm-state-dynamodb/) `ext-traces/`; [limits-and-alarms](limits-and-alarms/); [lambda-dynamodb](lambda-dynamodb/) `ext-metrics/` |
 | Latency experiments | [lambda-dynamodb](lambda-dynamodb/) `ext-read-path/` |
 | Nearby and nearest-N lookups by key | [dynamodb](dynamodb/) `ext-nearby/` |
 | Vector search over text stored in DynamoDB, with filters | [dynamodb](dynamodb/) `ext-vector-search/` |
 | Redeploying a changed function | [lambda-dynamodb](lambda-dynamodb/) `ext-redeploy/` |
-| Agent under controlled autonomy | [limits-and-alarms](limits-and-alarms/) `ext-runaway-loop/`; [agent-agentcore](agent-agentcore/) `main/`, `ext-sdk-lambda/` |
-| Hybrid retrieval with an eval | [hybrid-retrieval-eval](hybrid-retrieval-eval/) `main/`, `ext-filters/`; [zero-etl-search](zero-etl-search/) `main/`, `demo/`, `ext-embeddings/` |
+| Agent under controlled autonomy | [limits-and-alarms](limits-and-alarms/) `ext-runaway-loop/`; [agent-agentcore](agent-agentcore/); [agent-agentcore](agent-agentcore/) `ext-sdk-lambda/` |
+| Hybrid retrieval with an eval | [hybrid-retrieval-eval](hybrid-retrieval-eval/); [hybrid-retrieval-eval](hybrid-retrieval-eval/) `ext-filters/`; [zero-etl-search](zero-etl-search/); [zero-etl-search](zero-etl-search/) `demo/`, `ext-embeddings/` |
 | A search index kept in step by a managed pipeline, with no sync code (OpenSearch Ingestion; it does not run in the course sandbox, see its README) | [zero-etl-search](zero-etl-search/) `ext-zero-etl/` |
-| Model routing, cheap model first | [model-routing](model-routing/) `main/`, `ext-eval/`; [hybrid-retrieval-eval](hybrid-retrieval-eval/) `ext-model-routing/` |
-| MCP server | [mcp-server-minimal](mcp-server-minimal/) `main/`, `ext-confirmed-write/`; [agent-agentcore](agent-agentcore/) `main/` (the agent's tools behind an AgentCore Gateway) |
-| Prompt optimisation, with an eval example (part of the generative-AI-first shape, not an extension on the proposal page) | [prompt-optimization](prompt-optimization/) `main/`, `ext-gepa-direct/`, `ext-eval-matrix/` |
+| Model routing, cheap model first | [model-routing](model-routing/); [model-routing](model-routing/) `ext-eval/`; [hybrid-retrieval-eval](hybrid-retrieval-eval/) `ext-model-routing/` |
+| MCP server | [mcp-server-minimal](mcp-server-minimal/); [mcp-server-minimal](mcp-server-minimal/) `ext-confirmed-write/`; [agent-agentcore](agent-agentcore/) (the agent's tools behind an AgentCore Gateway) |
+| Prompt optimisation, with an eval example (part of the generative-AI-first shape, not an extension on the proposal page) | [prompt-optimization](prompt-optimization/); [prompt-optimization](prompt-optimization/) `ext-gepa-direct/`, `ext-eval-matrix/` |
 | Eval per group of questions, a paired comparison of two alternatives, a version without the model | [prompt-optimization](prompt-optimization/) `ext-eval-matrix/` (`--case rides`, `--compare A,B`) |
-| Every model call (any GenAI extension) | [llm-gateway](llm-gateway/) `main/`; check the endpoint first with [llm-probes](llm-probes/) |
-| What a model endpoint supports, checked before you design on it (structured output, tool calls, streaming, prompt cache, reply control, embeddings) | [llm-probes](llm-probes/) `main/`, `ext-structured-output/`, `ext-tool-calls/`, `ext-streaming/`, `ext-prompt-cache/`, `ext-reply-control/`, `ext-embeddings/` |
-| Model calls in a fixed workflow (prompt chain, parallel calls, evaluator-optimizer) | [workflow-patterns](workflow-patterns/) `main/` |
+| Every model call (any GenAI extension) | [llm-gateway](llm-gateway/); check the endpoint first with [llm-probes](llm-probes/) |
+| What a model endpoint supports, checked before you design on it (structured output, tool calls, streaming, prompt cache, reply control, embeddings) | [llm-probes](llm-probes/); [llm-probes](llm-probes/) `ext-structured-output/`, `ext-tool-calls/`, `ext-streaming/`, `ext-prompt-cache/`, `ext-reply-control/`, `ext-embeddings/` |
+| Model calls in a fixed workflow (prompt chain, parallel calls, evaluator-optimizer) | [workflow-patterns](workflow-patterns/) |
 | Your own gateway in front of a provider key | [llm-gateway](llm-gateway/) `ext-deploy/` |
 | Simulated data with known answers, for demos and checks (any extension) | [simulated-runs](simulated-runs/) |
 | Every resource on one list, what a run costs, and a teardown (any extension that creates resources) | [cost-and-teardown](cost-and-teardown/) |
@@ -139,7 +145,7 @@ Start here when your design already names the problem. Each row points to the fo
 
 | Problem | Recipe and folder |
 |---|---|
-| Data arrives twice, late or never, and the counts must still be right | [simulated-runs](simulated-runs/) (test data with deliberate faults, and the correct counts to check against); [streaming-ingestion](streaming-ingestion/) `main/` (conditional write); [concurrency-correctness](concurrency-correctness/) `ext-idempotent-retry/` |
+| Data arrives twice, late or never, and the counts must still be right | [simulated-runs](simulated-runs/) (test data with deliberate faults, and the correct counts to check against); [streaming-ingestion](streaming-ingestion/) (conditional write); [concurrency-correctness](concurrency-correctness/) `ext-idempotent-retry/` |
 | Show how old each number on a page is, and flag a number that is too old | [lambda-dynamodb](lambda-dynamodb/) `ext-dashboard-page/` (also its lake variant) |
 | A source publishes a file per period; show which files are missing | [streaming-ingestion](streaming-ingestion/) `ext-source-poller/` |
 | Late events must correct daily or monthly summaries | [cdc-to-lake](cdc-to-lake/) `ext-scheduled-merge/` |
@@ -158,8 +164,8 @@ Start here when your design already names the problem. Each row points to the fo
 | An agent built with Pydantic AI or Strands that answers one question inside a Lambda function, stopped by a cap on model calls and on time | [agent-agentcore](agent-agentcore/) `ext-sdk-lambda/` |
 | A chat that runs safe SQL on Athena | [dashboard-chat](dashboard-chat/) `ext-athena-engine/` |
 | An alarm when a change to your table takes too long to show up in lake queries | [cdc-to-lake](cdc-to-lake/) `ext-lag-alarm/` |
-| Two writers at once: one wins, each event counted once | [concurrency-correctness](concurrency-correctness/) `main/` |
-| Each user sees only their own history | [llm-state-dynamodb](llm-state-dynamodb/) `main/` |
+| Two writers at once: one wins, each event counted once | [concurrency-correctness](concurrency-correctness/) |
+| Each user sees only their own history | [llm-state-dynamodb](llm-state-dynamodb/) |
 
 ## Recipes by design item
 
@@ -168,21 +174,21 @@ run once.
 
 | Design item | Recipe and folder |
 |---|---|
-| Kinesis data stream with a Lambda consumer | [streaming-ingestion](streaming-ingestion/) `main/` |
+| Kinesis data stream with a Lambda consumer | [streaming-ingestion](streaming-ingestion/) |
 | SQS queue in front of a Lambda function, with a dead-letter queue | [streaming-ingestion](streaming-ingestion/) `ext-queue-ingest/` |
 | EventBridge schedule that calls a Lambda function to fetch a partner's files | [streaming-ingestion](streaming-ingestion/) `ext-source-poller/` |
 | SNS topic that fans out to several consumers | [streaming-ingestion](streaming-ingestion/) `ext-fan-out/` |
 | Counts per zone in 5-minute windows from the stream, with late updates counted in the right window | [streaming-ingestion](streaming-ingestion/) `ext-windowed-aggregates/` |
-| DynamoDB table keyed by the reads the app makes | [dynamodb](dynamodb/) `main/` |
+| DynamoDB table keyed by the reads the app makes | [dynamodb](dynamodb/) |
 | Second key on a DynamoDB table; writes that change two tables together | [dynamodb](dynamodb/) `ext-riders-and-drivers/` |
-| DynamoDB conditional write so two clients cannot both win | [concurrency-correctness](concurrency-correctness/) `main/` |
+| DynamoDB conditional write so two clients cannot both win | [concurrency-correctness](concurrency-correctness/) |
 | DynamoDB table of request ids so a retried write applies once | [concurrency-correctness](concurrency-correctness/) `ext-idempotent-retry/` |
 | DynamoDB table for nearby lookups (drivers near a point, nearest stations) | [dynamodb](dynamodb/) `ext-nearby/` |
-| Lambda function behind a function URL as the API; its logs and metrics; a redeploy | [lambda-dynamodb](lambda-dynamodb/) `main/`; [lambda-dynamodb](lambda-dynamodb/) `ext-metrics/`; [lambda-dynamodb](lambda-dynamodb/) `ext-redeploy/` |
-| Read-only role for a Lambda function (least privilege) | [lambda-dynamodb](lambda-dynamodb/) `main/`; [dashboard-chat](dashboard-chat/) `ext-athena-engine/` |
+| Lambda function behind a function URL as the API; its logs and metrics; a redeploy | [lambda-dynamodb](lambda-dynamodb/); [lambda-dynamodb](lambda-dynamodb/) `ext-metrics/`; [lambda-dynamodb](lambda-dynamodb/) `ext-redeploy/` |
+| Read-only role for a Lambda function (least privilege) | [lambda-dynamodb](lambda-dynamodb/); [dashboard-chat](dashboard-chat/) `ext-athena-engine/` |
 | Measured response time of the Lambda function API (p95, p99, first call) | [lambda-dynamodb](lambda-dynamodb/) `ext-read-path/` |
 | Dashboard page that shows how old its numbers are | [lambda-dynamodb](lambda-dynamodb/) `ext-dashboard-page/` |
-| DynamoDB Streams to the lake (change data capture) | [cdc-to-lake](cdc-to-lake/) `main/` |
+| DynamoDB Streams to the lake (change data capture) | [cdc-to-lake](cdc-to-lake/) |
 | Iceberg table merged on a schedule with Athena `MERGE INTO` | [cdc-to-lake](cdc-to-lake/) `ext-scheduled-merge/` |
 | Lambda function called by an EventBridge schedule that runs Athena statements (merge, compaction) | [cdc-to-lake](cdc-to-lake/) `ext-scheduled-merge/`; [cdc-to-lake](cdc-to-lake/) `ext-maintenance/` |
 | Compaction job for small files; snapshot expiry | [cdc-to-lake](cdc-to-lake/) `ext-maintenance/` |
@@ -198,65 +204,71 @@ run once.
 | First end-to-end slice of the system, per project shape | [project-skeleton](project-skeleton/) |
 | Simulated events with known faults, replayed into a stream, queue or API | [simulated-runs](simulated-runs/) |
 | Cost script, inventory, tags, teardown | [cost-and-teardown](cost-and-teardown/) |
-| AWS Budgets alert and CloudWatch alarms for a Lambda function; SNS topic for alarm email; CloudWatch dashboard | [limits-and-alarms](limits-and-alarms/) `main/` |
+| AWS Budgets alert and CloudWatch alarms for a Lambda function; SNS topic for alarm email; CloudWatch dashboard | [limits-and-alarms](limits-and-alarms/) |
 | Cap on an agent's model and tool calls | [limits-and-alarms](limits-and-alarms/) `ext-runaway-loop/` |
-| Model call through the course LLM gateway | [llm-gateway](llm-gateway/) `main/` |
-| Check which features a model endpoint supports before designing on it | [llm-probes](llm-probes/) `main/`; [llm-probes](llm-probes/) `ext-structured-output/`; [llm-probes](llm-probes/) `ext-tool-calls/`; [llm-probes](llm-probes/) `ext-streaming/`; [llm-probes](llm-probes/) `ext-prompt-cache/`; [llm-probes](llm-probes/) `ext-embeddings/`; [llm-probes](llm-probes/) `ext-reply-control/` |
-| Agent with tools on Lambda (Pydantic AI or Strands); the same agent on AgentCore | [agent-agentcore](agent-agentcore/) `ext-sdk-lambda/`; [agent-agentcore](agent-agentcore/) `main/` |
-| Chat over your tables (the model writes SQL, code checks it) | [dashboard-chat](dashboard-chat/) `main/`; [dashboard-chat](dashboard-chat/) `ext-athena-engine/` |
+| Model call through the course LLM gateway | [llm-gateway](llm-gateway/) |
+| Check which features a model endpoint supports before designing on it | [llm-probes](llm-probes/); [llm-probes](llm-probes/) `ext-structured-output/`; [llm-probes](llm-probes/) `ext-tool-calls/`; [llm-probes](llm-probes/) `ext-streaming/`; [llm-probes](llm-probes/) `ext-prompt-cache/`; [llm-probes](llm-probes/) `ext-embeddings/`; [llm-probes](llm-probes/) `ext-reply-control/` |
+| Agent with tools on Lambda (Pydantic AI or Strands); the same agent on AgentCore | [agent-agentcore](agent-agentcore/) `ext-sdk-lambda/`; [agent-agentcore](agent-agentcore/) |
+| Chat over your tables (the model writes SQL, code checks it) | [dashboard-chat](dashboard-chat/); [dashboard-chat](dashboard-chat/) `ext-athena-engine/` |
 | Chat as a web page | [dashboard-chat](dashboard-chat/) `ext-shiny-app/` |
 | Guardrails on a chat: checks on the question and the reply, prompt injection, a log of attack attempts | [dashboard-chat](dashboard-chat/) `ext-guardrails-redteam/` |
 | CloudWatch alarm on a chat's errors, slow answers or model cost | [dashboard-chat](dashboard-chat/) `ext-trace-alarms/` |
 | Thumbs up or down on a chat answer | [dashboard-chat](dashboard-chat/) `ext-feedback/` |
 | Eval of the model's answers (cases, scores per model and prompt, a version that uses no model) | [prompt-optimization](prompt-optimization/) `ext-eval-matrix/` |
-| Prompt tuning against the eval | [prompt-optimization](prompt-optimization/) `main/`; [prompt-optimization](prompt-optimization/) `ext-gepa-direct/` |
-| Search with keywords and embeddings, with an eval; filters | [hybrid-retrieval-eval](hybrid-retrieval-eval/) `main/`; [hybrid-retrieval-eval](hybrid-retrieval-eval/) `ext-filters/` |
-| DynamoDB table for chat history with an expiry (TTL); answer cache; traces of model calls | [llm-state-dynamodb](llm-state-dynamodb/) `main/`; [llm-state-dynamodb](llm-state-dynamodb/) `ext-answer-cache/`; [llm-state-dynamodb](llm-state-dynamodb/) `ext-traces/`; [dashboard-chat](dashboard-chat/) `ext-answer-cache/` |
-| Router: a small model labels each request and code picks the path; eval of the labels | [model-routing](model-routing/) `main/`; [model-routing](model-routing/) `ext-eval/`; [hybrid-retrieval-eval](hybrid-retrieval-eval/) `ext-model-routing/` |
-| Prompt chain, parallel calls, evaluator loop | [workflow-patterns](workflow-patterns/) `main/` |
-| MCP server over your tables; a write behind a person's confirmation | [mcp-server-minimal](mcp-server-minimal/) `main/`; [mcp-server-minimal](mcp-server-minimal/) `ext-confirmed-write/` |
-| OpenSearch index updated from a DynamoDB table | [zero-etl-search](zero-etl-search/) `main/`; [zero-etl-search](zero-etl-search/) `ext-zero-etl/` |
+| Prompt tuning against the eval | [prompt-optimization](prompt-optimization/); [prompt-optimization](prompt-optimization/) `ext-gepa-direct/` |
+| Search with keywords and embeddings, with an eval; filters | [hybrid-retrieval-eval](hybrid-retrieval-eval/); [hybrid-retrieval-eval](hybrid-retrieval-eval/) `ext-filters/` |
+| DynamoDB table for chat history with an expiry (TTL); answer cache; traces of model calls | [llm-state-dynamodb](llm-state-dynamodb/); [llm-state-dynamodb](llm-state-dynamodb/) `ext-answer-cache/`; [llm-state-dynamodb](llm-state-dynamodb/) `ext-traces/`; [dashboard-chat](dashboard-chat/) `ext-answer-cache/` |
+| Router: a small model labels each request and code picks the path; eval of the labels | [model-routing](model-routing/); [model-routing](model-routing/) `ext-eval/`; [hybrid-retrieval-eval](hybrid-retrieval-eval/) `ext-model-routing/` |
+| Prompt chain, parallel calls, evaluator loop | [workflow-patterns](workflow-patterns/) |
+| MCP server over your tables; a write behind a person's confirmation | [mcp-server-minimal](mcp-server-minimal/); [mcp-server-minimal](mcp-server-minimal/) `ext-confirmed-write/` |
+| OpenSearch index updated from a DynamoDB table | [zero-etl-search](zero-etl-search/); [zero-etl-search](zero-etl-search/) `ext-zero-etl/` |
 | Embeddings updated when a table item changes (SQS queue and Lambda function, with a dead-letter queue) | [zero-etl-search](zero-etl-search/) `ext-embeddings/` |
 | Vector search inside DynamoDB | [dynamodb](dynamodb/) `ext-vector-search/` |
 | Your own gateway in front of a provider key | [llm-gateway](llm-gateway/) `ext-deploy/` |
 
 ## Where recipe parts go in your repository
 
-A recipe is laid out for its own run. Its files find each other through the recipe's folders (`main/`,
-`ext-<name>/`, `output/`), so a recipe runs unchanged only in its own folder. Your team repository has its own
-structure: `docs/`, `src/`, `scripts/`, `sim/`, `features/`, `evidence/`. Using a recipe therefore has two steps.
+A recipe has the folders your team repository has: `src/`, `scripts/`, `sim/`, `features/`, `tests/`, `evidence/`
+(your repository also has `docs/`). So a part of a recipe goes to your folder of the same name. Using a recipe has
+two steps.
 
 1. **Try the recipe where it is.** In your clone of this repository, in the recipe's folder, unchanged: run
    `uv run pytest -q`, then the README's "Run it". Trying a recipe needs no copy in your repository.
-2. **Take the parts you need into your existing structure**, not into a copy of the recipe's folders. This holds
-   when you take all of a recipe too. Take the files a part imports as well: the imports at the top of each file
-   name them. The table says where each part goes and what to change after the move.
+2. **Take the parts you need into your own folders of the same names**, not into a copy of the recipe's folders
+   inside your repository. Do this also when you take a whole recipe. Take the files a part imports as well: an
+   extension's README lists its files and says what its scripts also import. The table says what to change after
+   the move.
 
 | Part of a recipe | Where it is in the recipe | Where it goes in your repository | What to change after the move |
 |---|---|---|---|
-| Code of the system: handlers, consumers, pages, agents, queries, the libraries they import | `main/`, `ext-<name>/`, `src/`, and the other folders of Python files (`skeleton/` and `rep-<name>/` in project-skeleton, `runtime/`, `tools_lambda/`, `function/`, `pipeline/`) | `src/` | the imports between the files (`from main.chat import` becomes an import from your package), and the paths a file builds from its own place (`Path(__file__)`, `sys.path`) |
-| Scripts that create resources or start a run | `infra.py`, `deploy.py`, `run.py` or `*.sh` in `main/` or in an extension (and `lib.sh`, which the shell scripts read); `scripts/` | `scripts/`, one script for each service | your names for the resources; the paths a `Dockerfile` or a shell script names (`COPY`, `CMD`, `-f`) |
-| Clean-up | `clean_up.py` or `clean_up.sh`, the recipe's and an extension's own | `scripts/`, each started as one step of your `scripts/teardown.sh` | the names it deletes; a script that imports it (`import clean_up`) then finds it in `scripts/`; after it runs, list what is left |
-| Generators and simulated data | `sim/`, `data/`, an extension's own `sim/`, the data files beside the code (`*.jsonl`, `*.csv`, `*.json`) | `sim/` | your events and fields |
-| Scenarios | `features/*.feature`, `features/steps/`, `features/environment.py`, `features/support.py` | `features/`, `features/steps/` | the tags: `@R20` in a recipe is the recipe's own requirement. Tag each scenario with your requirement IDs from `docs/requirements.md`; `tools/check_trace.py` reports a tag it does not find there. One feature file can hold the scenarios of several extensions: take the scenarios of your part and the steps they use |
-| Tests | `tests/` | `tests/` | the imports and the paths to test data; keep every test of a part you took |
-| Evals of a model's answers | `evals/` in the recipe or in an extension | `evals/` | the paths to the cases |
-| Captured runs | `output/` | not copied: what your own run returned goes to `evidence/` | nothing |
+| Code of the system: handlers, consumers, pages, agents, queries, the libraries they import | `src/` | `src/` | the names that are the recipe's own (tables, streams, fields). The imports work unchanged when pytest's `pythonpath` in your `pyproject.toml` names `src`, `scripts`, `sim` and `.`, as the recipe's does |
+| Scripts that create resources or start a run | `scripts/` | `scripts/`, one script for each service | your names for the resources; the paths a `Dockerfile` or a shell script names (`COPY`, `CMD`, `-f`) |
+| Clean-up | `scripts/clean_up.py` or `scripts/clean_up.sh`; an extension's own is `scripts/clean_up_<extension>.py`; `scripts/teardown.sh` starts the recipe's | `scripts/`, each started as one step of your `scripts/teardown.sh` | the names it deletes; after it runs, list what is left |
+| Generators, simulated data and stand-ins | `sim/` | `sim/` | your events and fields |
+| Scenarios | `features/*.feature`, `features/steps/`, `features/environment.py`, `features/support.py` | `features/`, `features/steps/` | the tags: `@R20` in a recipe is the recipe's own requirement. Tag each scenario with your requirement IDs from `docs/requirements.md`; your repository's `tools/check_trace.py` reports a tag it does not find there. One feature file can hold the scenarios of several extensions: take the scenarios of your part and the steps they use |
+| Tests | `tests/` | `tests/` | nothing, when the files they import came with them; keep every test of a part you took |
+| Evals of a model's answers | `evals/` | `evals/` | your cases |
+| Captured runs | `evidence/` | not copied: what your own run returned goes to your `evidence/` | nothing |
 | Requirements and decisions | the recipe's README | `docs/requirements.md` and `docs/design.md`, in your own words | your job stories, IDs and numbers |
-| Packages | `pyproject.toml` | your `pyproject.toml`, then `uv lock` | take the higher version where two recipes differ; keep the `[build-system]` part when the recipe installs a package from `src/` |
-| `README.md`, `recipe.toml`, `uv.lock` | the recipe folder | not copied | nothing |
-
-A recipe's README names a file by its place in the recipe (`main/consumer.py`). After the move, read it as the same
-file in the place you gave it.
+| Packages | `pyproject.toml` | your `pyproject.toml`, then `uv lock` | take the higher version where two recipes differ; keep `[build-system]` if the recipe's `pyproject.toml` has it (its `src/` holds a package, such as `src/skeleton/` or `src/rides/`) |
+| `README.md`, `recipe.toml`, `uv.lock`, `ext-<name>/README.md` | the recipe folder | not copied | nothing |
 
 After the move, run the tests you took in your repository (`uv run pytest -q`, `uv run behave`) before anything runs
-in AWS. A recipe passes its tests in its own layout; in yours, the moved files are yours to check.
+in AWS. A recipe passes its tests in its own folder; in yours, the moved files are yours to check.
 
-Six recipes already have `src/`, `scripts/` and `sim/` folders (`cdc-to-lake`, `cost-and-teardown`,
-`lambda-dynamodb`, `s3-event-etl`, `simulated-runs`, `streaming-ingestion`): those files go to your folders of the
-same name. Where two recipes bring the same shared helper (`scripts/tags.py`, `scripts/lake.py`, `sim/replay.py`,
-`src/rides/events.py`), keep one copy: they are the same file. Where a recipe file has the name of a file of yours,
-merge the two by hand.
+What to watch when files from a recipe meet yours:
+
+- **The same file from two recipes.** The shared helpers (`scripts/tags.py`, `scripts/lake.py`, `sim/replay.py`,
+  `src/rides/events.py`) are the same file in every recipe that has them: keep one copy. A file of that name already
+  in your repository can differ from the recipes': compare the two before you replace yours.
+- **The same name, different files.** Many recipes have a `scripts/run.py`, `src/handler.py`, `src/config.py`,
+  `scripts/config.py` or `scripts/clean_up.py`, and you may have your own. Rename the recipe's file when you take it,
+  and everything that names it: the imports, the file name in a Lambda zip and its `Handler` setting, and the paths
+  in `features/support.py`. Or merge the two by hand. Do not overwrite a file of yours.
+- **A run that cleans up when it ends.** Some runs finish by calling the recipe's whole clean-up unless you pass
+  `--keep` (the runs of `streaming-ingestion` and `concurrency-correctness`, for example). That clean-up deletes
+  every name of the recipe under `$PREFIX`. In your project, where your own stream or table has that prefix, pass
+  `--keep`, or cut the clean-up you take down to the part you took.
 
 ## Using more than one recipe
 
@@ -283,9 +295,10 @@ Each recipe was written and tested on its own, so every join between two of them
    own.
 4. **Use one uv project: your repository's.** Add the packages each part needs to your `pyproject.toml` (the
    recipe's `pyproject.toml` lists them). Where two recipes differ, take the higher version (`agent-agentcore` pins
-   `duckdb==2.0.0`; others ask for `>=1.1`, `>=1.4` or `>=2.0.0`). Make pytest's `pythonpath` name your own folders
-   (a recipe's `[tool.pytest.ini_options]` names the recipe's). Then run `uv lock` and every test you took.
-5. **Before you join two parts, check what each relied on.** An example: the consumer in `streaming-ingestion/main`
+   `duckdb==2.0.0`; others ask for `>=1.1`, `>=1.4` or `>=2.0.0`). Give pytest the `pythonpath` the recipes use
+   (`src`, `scripts`, `sim`, `.`; a recipe's `[tool.pytest.ini_options]` has the line). Then run `uv lock` and every
+   test you took.
+5. **Before you join two parts, check what each relied on.** An example: the consumer of `streaming-ingestion` (`src/consumer.py`)
    can safely run twice on the same record, because its one write carries the condition `attribute_not_exists`: the
    second run stores nothing. Add a second write after it (a daily total, a "current" item), and a retry after a
    failure between the two skips the second write: the record is stored as seen and never counted. Write the marker

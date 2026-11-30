@@ -55,7 +55,7 @@ Feature: Who can reach the tools, and how the client says what went wrong
   @R31
   Scenario Outline: The server does not start without a token of 16 characters
     Given MCP_SERVER_TOKEN is <token>
-    When main/server.py is started
+    When src/server.py is started
     Then the exit code is 1
     And the error output holds "MCP_SERVER_TOKEN"
     And the server was not started
@@ -68,15 +68,15 @@ Feature: Who can reach the tools, and how the client says what went wrong
   @R31
   Scenario: A token of 16 characters is enough
     Given MCP_SERVER_TOKEN is "sixteen-chars-12"
-    When main/server.py is started
+    When src/server.py is started
     Then the exit code is 0
     And the server was started
 
   @R32
   Scenario: The token is in no log line and in no printed line
     Given the main server is running with the sample tables
-    When main/client.py runs with the server's token
-    And main/client.py runs with the token "a-wrong-token-of-enough-length"
+    When scripts/client.py runs with the server's token
+    And scripts/client.py runs with the token "a-wrong-token-of-enough-length"
     Then the log has 3 lines
     And the server's token is in no log line and in no printed line
     And the token "a-wrong-token-of-enough-length" is in no log line and in no printed line
@@ -93,14 +93,14 @@ Feature: Who can reach the tools, and how the client says what went wrong
   @R33
   Scenario: Where the server listens by default
     Given MCP_SERVER_TOKEN is "sixteen-chars-12"
-    When main/server.py is started
+    When src/server.py is started
     Then the server was started on host "127.0.0.1" and port 8765
     And the printed output holds "MCP server on http://127.0.0.1:8765/mcp"
 
   @R32
   Scenario: A server that answers 500 does not get the token into the client's error
     Given a stand-in at the client's address that answers every request with HTTP 500
-    When main/client.py runs with the server's token
+    When scripts/client.py runs with the server's token
     Then the exit code is 1
     And the error output starts with "MCP call failed:"
     And the server's token is not in what the client printed
@@ -110,14 +110,14 @@ Feature: Who can reach the tools, and how the client says what went wrong
     Given MCP_SERVER_TOKEN is "sixteen-chars-12"
     And MCP_HOST is "0.0.0.0" and MCP_PORT is "9000"
     And MCP_ALLOWED_ORIGINS is "https://team.example.org"
-    When main/server.py is started
+    When src/server.py is started
     Then the server was started on host "0.0.0.0" and port 9000
 
   @R35
   Scenario: A server beyond this machine does not start without the sites it answers
     Given MCP_SERVER_TOKEN is "sixteen-chars-12"
     And MCP_HOST is "0.0.0.0" and MCP_PORT is "9000"
-    When main/server.py is started
+    When src/server.py is started
     Then the exit code is 1
     And the error output holds "MCP_ALLOWED_ORIGINS"
     And the server was not started
@@ -127,7 +127,7 @@ Feature: Who can reach the tools, and how the client says what went wrong
     Given MCP_SERVER_TOKEN is "sixteen-chars-12"
     And MCP_HOST is "0.0.0.0" and MCP_PORT is "9000"
     And MCP_ALLOWED_ORIGINS is "<origins>"
-    When main/server.py is started
+    When src/server.py is started
     Then the exit code is 1
     And the error output holds "MCP_ALLOWED_ORIGINS: '<bad>' is not a site: write it with http:// or https://"
     And the server was not started
@@ -156,7 +156,7 @@ Feature: Who can reach the tools, and how the client says what went wrong
   @R50
   Scenario: The client lists the tools and calls them
     Given the main server is running with the sample tables
-    When main/client.py runs with the server's token
+    When scripts/client.py runs with the server's token
     Then the exit code is 0
     And 4 lines are printed, with the steps "list_tools, get_schema, query, query"
     And printed line 1 lists the tools "get_schema, query", both read-only
@@ -166,28 +166,28 @@ Feature: Who can reach the tools, and how the client says what went wrong
   @R50
   Scenario: The client sends the queries it is given
     Given the main server is running with the sample tables
-    When main/client.py runs with the server's token and "--sql 'SELECT count(*) FROM stores'"
+    When scripts/client.py runs with the server's token and "--sql 'SELECT count(*) FROM stores'"
     Then 3 lines are printed, with the steps "list_tools, get_schema, query"
     And the printed output holds "[[6]]"
 
   @R51
   Scenario: The client with a wrong token
     Given the main server is running with the sample tables
-    When main/client.py runs with the token "a-wrong-token-of-enough-length"
+    When scripts/client.py runs with the token "a-wrong-token-of-enough-length"
     Then the exit code is 1
     And the error output is the one line "401 Unauthorized from" the server's address ": MCP_SERVER_TOKEN here is not the server's token"
 
   @R52
   Scenario: The client when no server is running
     Given no server is running at the client's address
-    When main/client.py runs with the token "a-token-of-enough-length-0000"
+    When scripts/client.py runs with the token "a-token-of-enough-length-0000"
     Then the exit code is 1
     And the error output starts with "cannot reach http://127.0.0.1:"
 
   @R53
   Scenario: The client without a token
     Given the main server is running with the sample tables
-    When main/client.py runs without a token
+    When scripts/client.py runs without a token
     Then the exit code is 1
     And the error output holds "MCP_SERVER_TOKEN"
     And the log has 0 lines
@@ -196,6 +196,6 @@ Feature: Who can reach the tools, and how the client says what went wrong
   Scenario: A run opens no connection beyond this machine
     Given every connection to an address other than 127.0.0.1 fails the scenario
     And the main server is running with the sample tables
-    When main/client.py runs with the server's token
+    When scripts/client.py runs with the server's token
     Then the exit code is 0
     And at least 1 connection to 127.0.0.1 was opened

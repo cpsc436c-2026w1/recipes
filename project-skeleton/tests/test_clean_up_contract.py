@@ -16,8 +16,8 @@ MSG = "Nothing deleted. Run again with --yes to delete these."
 # (script, the function main hands the work to, how it is told: "yes" or "dry", arguments before the flag, others
 # replaced: a value to return, or "flag" for one that is told the same thing)
 ENTRIES = [
-    ('clean_up.py', 'clean_aws', 'dry', [], {'account_id': '111122223333', 'clean_local': 'flag'}),
-    ('ext-backfill/clean_up.py', 'clean_aws', 'yes', [], {}),
+    ('scripts/clean_up.py', 'clean_aws', 'dry', [], {'account_id': '111122223333', 'clean_local': 'flag'}),
+    ('scripts/clean_up_backfill.py', 'clean_aws', 'yes', [], {}),
     ('scripts/lake.py', 'down', 'yes', ['down'], {}),
 ]
 

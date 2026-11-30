@@ -8,9 +8,9 @@ import zipfile
 
 import pytest
 
-from main.config import TARGET_NAME, load_settings
-from main.contracts import TOOLS, tool_schema
-from main.infra import CODE_KEY, deploy, role_policies, tools_zip
+from config import TARGET_NAME, load_settings
+from contracts import TOOLS, tool_schema
+from infra import CODE_KEY, deploy, role_policies, tools_zip
 from tests.conftest import no_wait
 from tests.fakes import ACCOUNT, lambda_context
 
@@ -19,7 +19,7 @@ from tests.fakes import ACCOUNT, lambda_context
 def deployed(aws, monkeypatch, tmp_path):
     monkeypatch.setenv("KB_MCP_TOKEN", "made-up-course-token")
     monkeypatch.setenv("COURSE_GATEWAY_URL", "https://llm.test.invalid/v1")
-    monkeypatch.setattr("main.infra.BUILD", tmp_path)
+    monkeypatch.setattr("infra.BUILD", tmp_path)
     s = load_settings()
     lines = []
     out = deploy(s, aws, log=lines.append, wait=no_wait, with_dependencies=False)
@@ -64,8 +64,8 @@ def test_the_runtime_comes_from_a_zip_in_s3_and_its_environment_holds_no_secret(
     assert env["KB_MCP_TOKEN_PARAM"] == s.token_param and env["TOOLS_GATEWAY_URL"] == out["gateway"]["url"]
     assert "KB_MCP_TOKEN" not in env and "LOGFIRE_TOKEN" not in env
     names = zipfile.ZipFile(io.BytesIO(aws.s3.get_object(Bucket=s.code_bucket(ACCOUNT), Key=CODE_KEY)["Body"].read())).namelist()
-    assert {"agent_entry.py", "main/__init__.py", "main/agent.py", "main/hooks.py", "main/config.py", "data/books.jsonl"} <= set(names)
-    assert "main.py" not in names                      # a main.py beside the package main/ would shadow it
+    assert {"agent_entry.py", "agent.py", "hooks.py", "config.py", "sim/books.jsonl"} <= set(names)
+    assert "main.py" not in names                      # the entry file is agent_entry.py
     assert not [n for n in names if n.endswith((".env", "infra.py")) or "tests/" in n]
 
 
@@ -105,7 +105,7 @@ def test_a_role_you_name_is_used_and_no_role_is_created_for_it(aws, monkeypatch,
     monkeypatch.setenv("GATEWAY_ROLE_ARN", mine)
     monkeypatch.setenv("KB_MCP_TOKEN", "made-up-course-token")
     monkeypatch.setenv("COURSE_GATEWAY_URL", "https://llm.test.invalid/v1")
-    monkeypatch.setattr("main.infra.BUILD", tmp_path)
+    monkeypatch.setattr("infra.BUILD", tmp_path)
     s = load_settings()
     deploy(s, aws, log=lambda line: None, wait=no_wait, with_dependencies=False)
     assert calls(aws, "CreateGateway")[0]["roleArn"] == mine

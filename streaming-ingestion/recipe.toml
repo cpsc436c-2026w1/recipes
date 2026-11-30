@@ -47,36 +47,36 @@ name = "a queue consumer reports only its failed messages, a dead-letter queue k
 source = "L14 (poison message, dead-letter queue); Lambda SQS error handling (AWS docs); REL05-BP03"
 
 [instruments]                     # the reusable files a team copies; paths inside this folder
-files = ["main/producer.py", "main/consumer.py", "main/infra.py", "main/lag.py",
-         "ext-windowed-aggregates/windows.py", "ext-fan-out/fanout_consumer.py",
-         "ext-source-poller/poller.py", "ext-source-poller/slots.py", "ext-queue-ingest/queue_consumer.py",
-         "ext-queue-ingest/replay_dlq.py", "clean_up.py"]
+files = ["scripts/producer.py", "src/consumer.py", "scripts/infra.py", "scripts/lag.py",
+         "src/windows.py", "src/fanout_consumer.py",
+         "src/poller.py", "src/slots.py", "src/queue_consumer.py",
+         "scripts/replay_dlq.py", "scripts/clean_up.py"]
 
 [validates]                       # how a team shows it works
 command = "uv run pytest -q"
-shows = "a feed's slot is loaded once, a late one is marked late and a missing one shown missing; a queued completion is stored once and a broken message reaches the dead-letter queue and is stored after the replay; every update is stored once even when redelivered; a bad record is reported and stops its batch; the lag summary matches the times stored; window counts plus late records equal the truth; a stopped fan-out consumer does not hold up the other; clean_up.py removes every resource with the prefix"
+shows = "a feed's slot is loaded once, a late one is marked late and a missing one shown missing; a queued completion is stored once and a broken message reaches the dead-letter queue and is stored after the replay; every update is stored once even when redelivered; a bad record is reported and stops its batch; the lag summary matches the times stored; window counts plus late records equal the truth; a stopped fan-out consumer does not hold up the other; scripts/clean_up.py removes every resource with the prefix"
 
 [commands]
 setup = "uv sync"
 test = "uv run pytest -q"          # offline, no AWS account
 scenarios = "uv run behave"        # offline: the scenarios of the README's Requirements
-run = "uv run python main/run.py --target aws"
-run_local = "uv run python main/run.py --target local"
-clean = "uv run python clean_up.py --yes"   # run it first without --yes: it lists what it would delete
+run = "uv run python scripts/run.py --target aws"
+run_local = "uv run python scripts/run.py --target local"
+clean = "uv run python scripts/clean_up.py --yes"   # run it first without --yes: it lists what it would delete
 
 [scenarios]
-main = "main/run.py"
-ext-windowed-aggregates = "ext-windowed-aggregates/run.py"
-ext-fan-out = "ext-fan-out/run.py"
-ext-source-poller = "ext-source-poller/run.py"
-ext-queue-ingest = "ext-queue-ingest/run.py"
+main = "scripts/run.py"
+ext-windowed-aggregates = "scripts/run_windowed_aggregates.py"
+ext-fan-out = "scripts/run_fan_out.py"
+ext-source-poller = "scripts/run_source_poller.py"
+ext-queue-ingest = "scripts/run_queue_ingest.py"
 
 [constraints]                       # what an assistant must keep when it changes this recipe
 no_keys_in_code = true
 name_prefix_env = "PREFIX"
-names_built_in = "main/infra.py names()"         # add any new resource there, and to clean_up.py
-handlers_stdlib_and_boto3_only = true            # consumer.py, windows.py, fanout_consumer.py, poller.py, queue_consumer.py are zipped as they are
+names_built_in = "scripts/infra.py names()"         # add any new resource there, and to scripts/clean_up.py
+handlers_stdlib_and_boto3_only = true            # src/: consumer.py, windows.py, fanout_consumer.py, poller.py, queue_consumer.py are zipped as they are
 writes_idempotent_by = "update_id"               # every consumer write is conditional on it; do not remove the condition
 lag_clock = "event_time from the update; arrival_ms from the consumer"
-offline_tests = "moto; local_poller.py, ext-fan-out/run.py poll_queue and ext-queue-ingest/run.py drain stand in for Lambda's pollers"
+offline_tests = "moto; sim/local_poller.py, scripts/run_fan_out.py poll_queue and scripts/run_queue_ingest.py drain stand in for Lambda's pollers"
 data_stand_in = "sim/stand_in.py writes synthetic data sets with the simulator's counts until sim/generate.py output replaces them"

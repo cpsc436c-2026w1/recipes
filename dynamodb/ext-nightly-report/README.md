@@ -3,13 +3,28 @@
 Extension of the [dynamodb recipe](../README.md). Managers want trips per pickup zone and the average fare, every
 night. Athena queries a copy of the trip store in S3 for the report. The app depends on the live table.
 
-## What it changes in main/
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `scripts/run_nightly_report.sh` | the run, from your terminal: the Scan, the export to S3, the Athena table and the query |
+| `features/nightly_report.feature`, `features/steps/run_steps.py` | the scenarios of R60 to R65 and their steps (the step file also serves the other features) |
+| `tests/test_dry_run.py` | the offline test of the dry run's commands (the file also holds the other scenarios' tests) |
+
+Its script also reads `scripts/lib.sh` of the main scenario, and without `KEEP=1` it ends by starting
+`scripts/clean_up.sh`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
+## What it changes in the main scenario
 
 - Turns on point-in-time recovery (PITR) for `$PREFIX-trips`. With PITR, DynamoDB keeps a continuous backup of the
   table, and exports are taken from that backup.
 - Writes a full export to `s3://$BUCKET/$PREFIX/exports/` and an Athena table over it. A full export writes the whole
   table, as of one moment, to S3 as files.
-- Run `main/run.sh` first with `KEEP=1`; the extension does not change it. Set `BUCKET` to an S3 bucket you own in
+- Run `scripts/run.sh` first with `KEEP=1`; the extension does not change it. Set `BUCKET` to an S3 bucket you own in
   `ca-central-1`. DynamoDB can export to a bucket in another Region; keep it in this one, so the data stays in the
   Region of the course
   (whether a bucket in another Region adds a transfer charge was not checked).
@@ -55,13 +70,13 @@ The scenarios are in `features/nightly_report.feature`.
 
 ## Copy and test in your project
 
-Start with [dynamodb](../README.md). This extension builds on `main/` and `lib.sh` and `ext-nightly-report/`. Its clean-up is the recipe's `clean_up.sh`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The file to adapt is `run.sh`.
+Start with [dynamodb](../README.md). This extension builds on the main scenario (`scripts/run.sh`), on `scripts/lib.sh` and on its own files: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.sh`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The file to adapt is `scripts/run_nightly_report.sh`.
 
 Reuse the trips table, switch on point-in-time recovery and export its data to S3 for the Athena report. Change the report's group and measure while keeping the export and live reads separate.
 
 ## Run it
 
-Run by us on 2026-10-21 (`../output/ext-nightly-report.txt`). From your sandbox terminal, sign in and check that the account is the one you expect. The recipe README explains
+Run by us on 2026-10-21 (`../evidence/ext-nightly-report.txt`). From your sandbox terminal, sign in and check that the account is the one you expect. The recipe README explains
 what a sandbox terminal is:
 
 ```bash
@@ -74,18 +89,18 @@ From your sandbox terminal in `dynamodb`, use your own name in place of `ana` an
 
 ```bash
 export PREFIX=recipe-ana AWS_REGION=ca-central-1 BUCKET=my-report-bucket
-KEEP=1 bash main/run.sh                       # first, once: the trips table stays
-DRY=1 bash ext-nightly-report/run.sh          # prints every command and query, runs nothing
-bash ext-nightly-report/run.sh                # the export takes a few minutes; then cleans up the whole recipe
+KEEP=1 bash scripts/run.sh                        # first, once: the trips table stays
+DRY=1 bash scripts/run_nightly_report.sh          # prints every command and query, runs nothing
+bash scripts/run_nightly_report.sh                # the export takes a few minutes; then cleans up the whole recipe
 ```
 
 Clean-up: the run ends with it, and because `BUCKET` is set it also deletes the export and the Athena results. After
-a run with `KEEP=1`, or one that stopped with a `FAILED` line, run `bash clean_up.sh` (it lists what it would delete), then `bash clean_up.sh --yes` in the same terminal with the
+a run with `KEEP=1`, or one that stopped with a `FAILED` line, run `bash scripts/clean_up.sh` (it lists what it would delete), then `bash scripts/clean_up.sh --yes` in the same terminal with the
 same `PREFIX` and `BUCKET`. Cost: see below.
 
 ## What you should see
 
-Captured: [../output/ext-nightly-report.txt](../output/ext-nightly-report.txt). PITR `"ENABLED"`; the export
+Captured: [../evidence/ext-nightly-report.txt](../evidence/ext-nightly-report.txt). PITR `"ENABLED"`; the export
 `IN_PROGRESS`, then `COMPLETED` (94 s of waiting in that run; AWS promises no completion time for an
 export); four `data/*.json.gz`
 files and two manifests. The report has five zones with counts and average fares. Data scanned was 956 bytes. That run followed
@@ -97,5 +112,5 @@ the query casts it (`CAST(Item.fare_quote.N AS double)`). An attribute missing f
 ## Cost
 
 For this small table every part is well under a cent (the export billed 0 bytes). PITR bills 0.22 USD per GB-month
-while it is on; `bash clean_up.sh` (it lists what it would delete), then `bash clean_up.sh --yes` deletes the table, which ends it. The Athena query's Data scanned was 956 bytes. Athena bills
+while it is on; `bash scripts/clean_up.sh` (it lists what it would delete), then `bash scripts/clean_up.sh --yes` deletes the table, which ends it. The Athena query's Data scanned was 956 bytes. Athena bills
 5.50 USD per TB of Data scanned in ca-central-1 (AWS bulk price list).

@@ -1,10 +1,10 @@
 """Creating the collection, against a fake that answers as OpenSearch Serverless did on 2026-11-12: the first run,
-a second run, and a run right after clean_up.py."""
+a second run, and a run right after scripts/clean_up.py."""
 
 from botocore.exceptions import ClientError
 
-import main.opensearch_store as store
-from main.config import Settings
+import opensearch_store as store
+from config import Settings
 
 
 class _Conflict(Exception):
@@ -12,7 +12,7 @@ class _Conflict(Exception):
 
 
 class NextGenAoss:
-    """A NextGen group refuses standbyReplicas DISABLED (output/main-opensearch-refused.txt); a second create of
+    """A NextGen group refuses standbyReplicas DISABLED (evidence/main-opensearch-refused.txt); a second create of
     anything answers ConflictException; a collection that is being deleted still answers ConflictException to a
     create, and is gone a few polls later."""
 
@@ -84,7 +84,7 @@ def test_a_second_run_finds_everything_and_returns_the_same_endpoint(monkeypatch
 def test_a_run_right_after_clean_up_waits_for_the_deleting_collection(monkeypatch):
     aoss = NextGenAoss()
     _create(aoss, monkeypatch)
-    aoss.collections["test-products"] = "DELETING"      # clean_up.py asked for it; AWS has not finished
+    aoss.collections["test-products"] = "DELETING"      # scripts/clean_up.py asked for it; AWS has not finished
     aoss.polls = 0
     assert _create(aoss, monkeypatch) == "https://c1.test-products.example"
     assert aoss.collections == {"test-products": "ACTIVE"}

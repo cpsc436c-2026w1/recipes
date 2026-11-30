@@ -1,6 +1,6 @@
 import pytest
 
-from main.sqlcheck import SqlRejected, check_sql
+from sqlcheck import SqlRejected, check_sql
 
 TABLES = ("orders", "stores")
 
@@ -58,7 +58,7 @@ def test_engine_stops_a_query_at_its_time_limit(paths):
 
     import duckdb
 
-    from main.engine import QUERY_TIMEOUT_S, Engine
+    from engine import QUERY_TIMEOUT_S, Engine
 
     assert QUERY_TIMEOUT_S == 5 and Engine(paths).query_timeout_s == 5  # the number in the README
     engine, start = Engine(paths, query_timeout_s=0.2), time.monotonic()

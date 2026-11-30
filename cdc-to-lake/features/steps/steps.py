@@ -1,5 +1,5 @@
-"""Steps for the five features. Each When runs an entry point of the recipe: the Lambda handler, `python -m
-main.run`, clean_up.py, or one of the extension scripts."""
+"""Steps for the five features. Each When runs an entry point of the recipe: the Lambda handler, `python
+scripts/run.py`, scripts/clean_up.py, or one of the extension scripts."""
 
 from __future__ import annotations
 
@@ -22,8 +22,8 @@ def _lst(text: str) -> list[str]:
     return [t.strip() for t in text.split(",") if t.strip()]
 
 
-ENTRY = {"main.run": "main.run", "lag.py": "lag", "rollback.py": "rollback", "schema_change.py": "schema_change",
-         "maintenance.py": "maintenance", "clean_up.py": "clean_up"}
+ENTRY = {"scripts/run.py": "run", "lag.py": "lag", "rollback.py": "rollback", "schema_change.py": "schema_change",
+         "maintenance.py": "maintenance", "scripts/clean_up.py": "clean_up"}
 CHANGES = [
     {"trip_id": "t-001", "status": "claimed", "pickup_zone": "Kitsilano", "fare_quote": "18.5", "driver_id": "d-42",
      "change_time": "2026-11-13 04:28:56.000000"},
@@ -97,7 +97,7 @@ def step_reject_always(context, seqs):
 @when("the function receives them at {at:f} seconds")
 @when("the function receives them at {at:d} seconds")
 def step_handler(context, at):
-    from main import handler
+    import handler
 
     with support.no_waits(context):
         support.run(context, handler.handler, {"Records": context.records}, None, clock=lambda: at)
@@ -239,8 +239,8 @@ def step_local_services(context):
 
 @given("a local lake and a local Firehose with a buffer of {seconds:d} seconds, on a clock the scenario moves")
 def step_local_lake(context, seconds):
-    from main.config import Settings
-    from main.lake import LocalFirehose, LocalLake
+    from config import Settings
+    from local_lake import LocalFirehose, LocalLake
 
     context.now = [1_800_000_000.0]
     context.lake = LocalLake(context.tmp / "lake", Settings())
@@ -249,7 +249,7 @@ def step_local_lake(context, seconds):
 
 @when("the function sends them to the local Firehose")
 def step_send_local(context):
-    from main import handler
+    import handler
 
     out = handler.handler({"Records": context.records}, None, firehose=context.firehose, stream="local",
                           clock=lambda: context.now[0])
@@ -270,7 +270,7 @@ def step_lake_rows(context, n):
 
 @then("the freshness query counts {changes:d} changes for {trips:d} trips")
 def step_freshness_counts(context, changes, trips):
-    from main.config import sql
+    from config import sql
 
     (row,) = context.lake.query(sql("freshness", table="trip_changes"))
     assert (row["changes"], row["trips"]) == (changes, trips), row
@@ -387,11 +387,11 @@ def step_function(context, name, runtime, memory, timeout, handler):
         name, runtime, memory, timeout, handler), {k: v for k, v in made.items() if k != "Code"}
 
 
-@then('the function\'s package holds only "{name}", the same bytes as main/handler.py')
+@then('the function\'s package holds only "{name}", the same bytes as src/handler.py')
 def step_package(context, name):
     (made,) = context.calls.of("CreateFunction")
     with zipfile.ZipFile(io.BytesIO(made["Code"]["ZipFile"])) as z:
-        assert z.namelist() == [name] and z.read(name) == (ROOT / "main" / "handler.py").read_bytes()
+        assert z.namelist() == [name] and z.read(name) == (ROOT / "src" / "handler.py").read_bytes()
 
 
 @then('the function is told the stream "{stream}" in DELIVERY_STREAM')
@@ -578,7 +578,7 @@ def _probe_row(query: str):
 def step_pipeline(context):
     context.calls.select_returns("FROM trips_current", CHANGES)
     context.calls.select_returns("max_change_to_arrival_s", FRESH)
-    _run_entry(context, "main.run", "--target aws")
+    _run_entry(context, "scripts/run.py", "--target aws")
     assert context.exit_code == 0, context.printed + str(context.error)
     context.calls.clear()
     context.printed, context.sleeps = "", []
@@ -590,7 +590,7 @@ def step_everything(context, prefix):
     context.calls.select_returns("FROM trips_current", CHANGES)
     context.calls.select_returns("max_change_to_arrival_s", FRESH)
     context.calls.select_returns("WHERE trip_id = 'probe-", _probe_row)
-    for name, args in (("main.run", "--target aws"), ("lag.py", "--target aws"),
+    for name, args in (("scripts/run.py", "--target aws"), ("lag.py", "--target aws"),
                        ("maintenance.py", "--target aws --schedule")):
         _run_entry(context, name, args)
         assert context.exit_code == 0, (name, context.printed, context.error)
@@ -599,7 +599,7 @@ def step_everything(context, prefix):
     _legacy_schedules()
     # What the stand-ins do not make: the Glue table and view (Athena's DDL), and the objects Firehose and
     # Athena write.
-    from main.config import Settings
+    from config import Settings
 
     s = Settings()
     context.bucket = s.bucket("123456789012")
@@ -614,8 +614,8 @@ def step_everything(context, prefix):
 def _legacy_schedules():
     import boto3
 
-    from main.config import Settings
-    from main.infra import ensure_roles
+    from config import Settings
+    from infra import ensure_roles
 
     s = ensure_roles(boto3.client("iam", region_name="ca-central-1"), Settings(), "123456789012", "",
                      which=("scheduler",))
@@ -801,7 +801,7 @@ def step_missing(context, name, how):
 @then('the recipe\'s own reading of an alarm without a value is "{state}"')
 def step_no_value(context, state):
     import lag
-    from main.config import Settings
+    from config import Settings
 
     assert lag.alarm_state(lag.alarm_definitions(Settings())[0], []) == state
 

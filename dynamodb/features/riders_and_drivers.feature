@@ -1,11 +1,11 @@
 @moto
 Feature: Riders and drivers: a second key, transactions, a version number
-  ext-riders-and-drivers/run.sh after main/run.sh, both for real against a local stand-in.
+  scripts/run_riders_and_drivers.sh after scripts/run.sh, both for real against a local stand-in.
   ext-riders-and-drivers/README.md, "Requirements": R50 to R55.
 
   Background:
-    Given main/run.sh has run against the local stand-in with KEEP=1 and PREFIX "recipe-ana"
-    And ext-riders-and-drivers/run.sh has run after it with KEEP=1
+    Given scripts/run.sh has run against the local stand-in with KEEP=1 and PREFIX "recipe-ana"
+    And scripts/run_riders_and_drivers.sh has run after it with KEEP=1
 
   @R50
   Scenario: A rider's history for a range of days
@@ -37,6 +37,6 @@ Feature: Riders and drivers: a second key, transactions, a version number
   @R55
   Scenario: A second run of the extension
     Given the items of the three tables are noted
-    When "ext-riders-and-drivers/run.sh" runs against the local stand-in with KEEP=1 and PREFIX "recipe-ana"
+    When "scripts/run_riders_and_drivers.sh" runs against the local stand-in with KEEP=1 and PREFIX "recipe-ana"
     Then the exit code is 0
     And the three tables hold the items that were noted

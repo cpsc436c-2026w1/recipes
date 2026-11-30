@@ -16,7 +16,7 @@ MSG = "Nothing deleted. Run again with --yes to delete these."
 # (script, the function main hands the work to, how it is told: "yes" or "dry", arguments before the flag, others
 # replaced: a value to return, or "flag" for one that is told the same thing)
 ENTRIES = [
-    ('clean_up.py', 'clean', 'yes', [], {}),
+    ('scripts/clean_up.py', 'clean', 'yes', [], {}),
     ('scripts/lake.py', 'down', 'yes', ['down'], {}),
 ]
 
@@ -99,8 +99,8 @@ def test_yes_deletes(monkeypatch, capsys, entry):
 
 def test_live_run_lists_before_it_deletes():
     """scripts/live_run.sh shows the bare clean-up (a list) before the deleting one: the line echoed as
-    `$ clean_up.py` must not pass --yes, and the one echoed with --yes must."""
-    lines = [ln for ln in (RECIPE / "scripts" / "live_run.sh").read_text().splitlines() if 'echo "\\$ clean_up.py' in ln]
+    `$ scripts/clean_up.py` must not pass --yes, and the one echoed with --yes must."""
+    lines = [ln for ln in (RECIPE / "scripts" / "live_run.sh").read_text().splitlines() if 'echo "\\$ scripts/clean_up.py' in ln]
     assert lines, "live_run.sh runs no clean-up"
     for ln in lines:
         shown, _, run = ln.partition(";")

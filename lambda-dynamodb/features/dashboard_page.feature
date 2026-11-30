@@ -212,15 +212,15 @@ Feature: ext-dashboard-page: requests by zone on a page, and how fresh each zone
 
     Example: A three-hour demonstration
       Given the page is deployed against the fake aws
-      When run.sh url-on 3 runs at 2026-12-10T14:00:00Z against the fake aws
+      When run_dashboard_page.sh url-on 3 runs at 2026-12-10T14:00:00Z against the fake aws
       Then the page function has a function URL with auth type NONE
       And the group recipe-dashboard-page has a one-time schedule at 2026-12-10T17:00:00 that deletes that URL
 
     Example: The schedule cannot be made
       Given the page is deployed against the fake aws
       And the fake aws refuses CreateSchedule
-      When run.sh url-on 3 runs at 2026-12-10T14:00:00Z against the fake aws
-      Then run.sh url-on fails
+      When run_dashboard_page.sh url-on 3 runs at 2026-12-10T14:00:00Z against the fake aws
+      Then run_dashboard_page.sh url-on fails
       And the page function does not have a function URL
 
   @R201
@@ -228,8 +228,8 @@ Feature: ext-dashboard-page: requests by zone on a page, and how fresh each zone
 
     Example: Ending early
       Given the page is deployed against the fake aws
-      And run.sh url-on 3 ran at 2026-12-10T14:00:00Z against the fake aws
-      When run.sh url-off runs against the fake aws
+      And run_dashboard_page.sh url-on 3 ran at 2026-12-10T14:00:00Z against the fake aws
+      When run_dashboard_page.sh url-off runs against the fake aws
       Then the page function does not have a function URL
       And the group recipe-dashboard-page does not hold a one-time schedule
 
@@ -267,6 +267,6 @@ Feature: ext-dashboard-page: requests by zone on a page, and how fresh each zone
   Rule: Live, in a sandbox: the page, the job and the URL against AWS (not run yet)
 
     Example: The deployed page answers within the SLO
-      Given the page is deployed with "bash ext-dashboard-page/run.sh --lake" and "run.sh load rush-hour" has run
-      When "run.sh url-on 0.1" runs and bench.py reads the URL 100 times
+      Given the page is deployed with "bash scripts/run_dashboard_page.sh --lake" and "bash scripts/run_dashboard_page.sh load rush-hour" has run
+      When "bash scripts/run_dashboard_page.sh url-on 0.1" runs and bench.py reads the URL 100 times
       Then the cold read and the p95 are under 1,000 ms and the URL is gone six minutes later

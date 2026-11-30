@@ -19,18 +19,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXT = ROOT / "ext-sdk-lambda"
-if str(EXT) not in sys.path:
-    sys.path.append(str(EXT))          # appended: the recipe's own modules (clean_up, main) keep their names
+FOLDERS = [ROOT / name for name in ("src", "scripts", "sim", "evals")]      # where the files of ext-sdk-lambda are
+for folder in FOLDERS[:3]:
+    if str(folder) not in sys.path:
+        sys.path.append(str(folder))          # appended: the files there import each other by name
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
 
 
 def load(name: str, alias: str | None = None):
-    """A module of ext-sdk-lambda by file, under its own name or `alias` (clean_up.py is also a root module)."""
+    """A module of ext-sdk-lambda by file (in src/, scripts/, sim/ or evals/), under its own name or `alias`."""
     alias = alias or name
     if alias in sys.modules:
         return sys.modules[alias]
-    spec = importlib.util.spec_from_file_location(alias, EXT / f"{name}.py")
+    path = next(folder / f"{name}.py" for folder in FOLDERS if (folder / f"{name}.py").is_file())
+    spec = importlib.util.spec_from_file_location(alias, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[alias] = module
     spec.loader.exec_module(module)
@@ -38,8 +40,8 @@ def load(name: str, alias: str | None = None):
 
 
 def ext_env(env=os.environ) -> None:
-    """The lines of ext-sdk-lambda/.env.example, then test values: no gateway, no token, no real account."""
-    for line in (EXT / ".env.example").read_text().splitlines():
+    """The lines of .env.sdk_lambda.example, then test values: no gateway, no token, no real account."""
+    for line in (ROOT / ".env.sdk_lambda.example").read_text().splitlines():
         if line.strip() and not line.startswith("#"):
             name, _, value = line.partition("=")
             env[name] = value

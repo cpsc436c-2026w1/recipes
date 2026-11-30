@@ -1,4 +1,4 @@
-"""Steps for main/run.py, the two extension scripts and clean_up.py."""
+"""Steps for scripts/run.py, the two extension scripts and scripts/clean_up.py."""
 
 from __future__ import annotations
 
@@ -16,17 +16,17 @@ from behave import given, then, when
 from support import TOKEN, FakeGateway, patch, run_captured
 
 import clean_up
-import main.run as run_module
-from main import stub
-from main.data import SCHEMA, load_test
-from main.models import PRICES_CAD
-from main.program import SEED_INSTRUCTIONS
+import run as run_module
+import stub
+from data import SCHEMA, load_test
+from models import PRICES_CAD
+from program import SEED_INSTRUCTIONS
 
 ROOT = run_module.ROOT
 
 
 def _load_script(rel: str):
-    """Import an extension script by path (its folder name has a hyphen)."""
+    """Import an extension script by path."""
     path = ROOT / rel
     spec = importlib.util.spec_from_file_location(path.stem, path)
     module = importlib.util.module_from_spec(spec)
@@ -34,8 +34,8 @@ def _load_script(rel: str):
     return module
 
 
-direct = _load_script("ext-gepa-direct/optimize_direct.py")
-matrix = _load_script("ext-eval-matrix/matrix.py")
+direct = _load_script("scripts/optimize_direct.py")
+matrix = _load_script("scripts/matrix.py")
 TEST_QUESTIONS = [q["question"] for q in load_test()]
 
 
@@ -185,32 +185,32 @@ def _run(context, fn, argv):
     run_captured(context, fn, [*argv, "--out", str(context.out)])
 
 
-@when('main/run.py runs with "{args}"')
+@when('scripts/run.py runs with "{args}"')
 def main_runs(context, args):
     _run(context, run_module.main, shlex.split(args))
 
 
-@when("ext-gepa-direct/optimize_direct.py runs")
+@when("scripts/optimize_direct.py runs")
 def direct_runs(context):
     _run(context, direct.main, [])
 
 
-@when('ext-gepa-direct/optimize_direct.py runs with "{args}"')
+@when('scripts/optimize_direct.py runs with "{args}"')
 def direct_runs_with(context, args):
     _run(context, direct.main, shlex.split(args))
 
 
-@when('ext-eval-matrix/matrix.py runs with the tuned prompt as "{name}"')
+@when('scripts/matrix.py runs with the tuned prompt as "{name}"')
 def matrix_runs_tuned(context, name):
     _run(context, matrix.main, ["--prompt", f"{name}={context.tuned}"])
 
 
-@when('ext-eval-matrix/matrix.py compares the seed with the tuned prompt, with "{args}"')
+@when('scripts/matrix.py compares the seed with the tuned prompt, with "{args}"')
 def matrix_runs_tuned_with(context, args):
     _run(context, matrix.main, ["--prompt", f"after={context.tuned}", *shlex.split(args)])
 
 
-@when('ext-eval-matrix/matrix.py runs with "{args}"')
+@when('scripts/matrix.py runs with "{args}"')
 def matrix_runs_with(context, args):
     _run(context, matrix.main, shlex.split(args))
 
@@ -566,7 +566,7 @@ def matrix_row(context, cell, cells):
     assert _matrix_rows(context)[cell] == [c.strip() for c in cells.split("|")], _matrix_rows(context).get(cell)
 
 
-# ---- clean_up.py ----
+# ---- scripts/clean_up.py ----
 
 def _hashes(folder) -> dict[str, str]:
     return {str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -575,8 +575,8 @@ def _hashes(folder) -> dict[str, str]:
 
 def _copy(context, with_runs: bool):
     context.copy = context.tmp / "recipe"
-    shutil.copytree(ROOT / "output", context.copy / "output")
-    context.kept_runs = _hashes(context.copy / "output")
+    shutil.copytree(ROOT / "evidence", context.copy / "evidence")
+    context.kept_runs = _hashes(context.copy / "evidence")
     assert context.kept_runs
     if with_runs:
         for name in ("20261113-101500", "direct-20261113-101700"):
@@ -594,7 +594,7 @@ def copy_without_runs(context):
     _copy(context, False)
 
 
-@when("clean_up.py runs")
+@when("scripts/clean_up.py runs")
 def clean_up_runs(context):
     run_captured(context, clean_up.main, ["--yes"], root=context.copy)      # a bare run only lists (the contract)
 
@@ -604,9 +604,9 @@ def no_runs(context):
     assert not (context.copy / "runs").exists()
 
 
-@then("the captured runs in the copy's output folder are as they were")
+@then("the captured runs in the copy's evidence folder are as they were")
 def captured_same(context):
-    assert _hashes(context.copy / "output") == context.kept_runs
+    assert _hashes(context.copy / "evidence") == context.kept_runs
 
 
 # ---- the per-question table ----
@@ -670,7 +670,7 @@ def manifest_hashes(context):
         return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
     assert _manifest(context)["sha256_16"] == {
-        "data/questions.yml": sha(ROOT / "data" / "questions.yml"), "data/test.yml": sha(ROOT / "data" / "test.yml"),
+        "evals/questions.yml": sha(ROOT / "evals" / "questions.yml"), "evals/test.yml": sha(ROOT / "evals" / "test.yml"),
         "instructions_before": sha(context.out / "instructions_before.txt"),
         "instructions_after": sha(context.out / "instructions_after.txt")}
 

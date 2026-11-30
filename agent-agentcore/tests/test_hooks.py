@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from main.agent import build, resume, run_request, start
-from main.hooks import CallCap, ContractCheck
-from main.model import StubModel
-from main.request_key import request_key
+from agent import build, resume, run_request, start
+from hooks import CallCap, ContractCheck
+from model import StubModel
+from request_key import request_key
 from tests.fakes import tool_event
 
 REQUEST = "Which is shorter, Dune or Emma? Place a hold on the shorter one for me."
@@ -68,7 +68,7 @@ def test_the_request_runs_to_a_reply_and_the_counts_are_in_the_report(s, library
 
 def test_a_tool_call_past_the_cap_is_refused_and_does_not_run(s, library, monkeypatch):
     monkeypatch.setenv("MAX_TOOL_CALLS", "2")
-    from main.config import load_settings
+    from config import load_settings
 
     run = run_request(load_settings(), REQUEST, "sam", StubModel(), library, yes)
     assert run["tools_ran"] == ["search_books", "search_books"]             # the third call, the write, did not run
@@ -105,7 +105,7 @@ def test_a_declined_write_does_not_run_and_the_model_is_told(s, library):
 
 @pytest.mark.parametrize("no_answer", [EOFError, KeyboardInterrupt])
 def test_no_answer_at_the_terminal_is_a_no(s, library, monkeypatch, no_answer):
-    from main.run import ask_person
+    from run import ask_person
 
     def no_input(prompt):
         raise no_answer()

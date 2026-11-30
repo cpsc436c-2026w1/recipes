@@ -1,7 +1,7 @@
 """The folder as a student gets it: recipe.toml, the commands the README names, and what a run leaves behind.
 
 Offline: every command here runs on the stub or a local stand-in, in a copy of this folder under a temporary
-directory, so the captured runs in output/ are not touched. The checks do not read anything outside this folder
+directory, so the captured runs in evidence/ are not touched. The checks do not read anything outside this folder
 (a student copies one folder).
 """
 
@@ -106,13 +106,13 @@ def test_every_command_in_the_readmes_names_a_file_in_the_folder():
 
 # --- this recipe ---
 RUN_PRODUCTS = ()                                          # a run creates nothing unless --json names a file
-README_GIVES = [["main/probe.py"], ["main/probe.py", "--groups", "main"]]
+README_GIVES = [["scripts/probe.py"], ["scripts/probe.py", "--groups", "main"]]
 
 
 def test_the_probe_without_the_environment_stops_before_any_request(tmp_path):
     copy = fresh_copy(tmp_path)
     before = inventory(copy)
-    done = python(copy, "main/probe.py", "--groups", "main")
+    done = python(copy, "scripts/probe.py", "--groups", "main")
     assert done.returncode != 0 and "Set LLM_BASE_URL and LLM_API_KEY" in done.stderr
     assert "Traceback" not in done.stderr
     assert inventory(copy) == before
@@ -153,7 +153,7 @@ def test_a_run_against_a_local_endpoint_twice_leaves_nothing_but_the_json_file(t
         copy = fresh_copy(tmp_path)
         before = inventory(copy)
         env = clean_env(LLM_BASE_URL=f"http://127.0.0.1:{server.server_port}/v1", LLM_API_KEY=fake_endpoint.KEY)
-        for argv in (["main/probe.py"], ["main/probe.py", "--groups", "main", "--json", "rows.json"]):
+        for argv in (["scripts/probe.py"], ["scripts/probe.py", "--groups", "main", "--json", "rows.json"]):
             done = python(copy, *argv, env=env)
             assert done.returncode == 0, done.stdout[-1500:] + done.stderr[-1500:]
             assert "| list models |  | yes |" in done.stdout and fake_endpoint.KEY not in done.stdout

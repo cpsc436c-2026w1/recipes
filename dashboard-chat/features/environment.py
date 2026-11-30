@@ -18,8 +18,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "scripts", ROOT / "ext-athena-engine", ROOT / "features", ROOT / "tests", ROOT / "ext-shiny-app", ROOT / "ext-feedback",
-               ROOT / "ext-trace-alarms", ROOT / "ext-guardrails-redteam", ROOT / "ext-answer-cache", ROOT):
+for folder in (ROOT / "features", ROOT / "tests", ROOT / "sim", ROOT / "scripts", ROOT / "src", ROOT):
     sys.path.insert(0, str(folder))
 
 OFFLINE = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",
@@ -37,7 +36,7 @@ def before_all(context):
     os.environ.update(OFFLINE)
     for name in NOT_SET:
         os.environ.pop(name, None)
-    from main.data import data_version, make_data
+    from data import data_version, make_data
 
     context.data_dir = Path(tempfile.mkdtemp(prefix="dashboard-chat-data-"))
     context.paths = make_data(context.data_dir)       # the same 1,200 orders and 4 stores on every machine
@@ -57,7 +56,7 @@ def before_scenario(context, scenario):
     athena_live = live and Path(scenario.filename).name == "athena_engine.feature"
     if athena_live and os.environ.get("LIVE") != "1":
         context.moto, context.tmp = None, Path(tempfile.mkdtemp(prefix="dashboard-chat-scenario-"))
-        scenario.skip("@live: runs in AWS with LIVE=1, after ext-athena-engine/deploy.py")
+        scenario.skip("@live: runs in AWS with LIVE=1, after scripts/deploy.py")
         return
     if athena_live:  # the shell's AWS credentials, PREFIX and gateway settings back
         os.environ.clear()

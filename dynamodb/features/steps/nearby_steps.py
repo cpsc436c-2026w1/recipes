@@ -14,9 +14,7 @@ from pathlib import Path
 
 from behave import given, then, when
 
-EXT = Path(__file__).resolve().parents[2] / "ext-nearby"
-sys.path.insert(0, str(EXT))
-sys.path.insert(0, str(EXT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import clean_up  # noqa: E402
 import nearby  # noqa: E402
 from tags import ledger_rows  # noqa: E402

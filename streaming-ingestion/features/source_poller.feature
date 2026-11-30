@@ -3,7 +3,7 @@ Feature: Every slot of the partner's feed, once, and the missing ones shown
   Covers JS01 (operations analyst) of ext-source-poller. Offline, moto stands in for S3, DynamoDB and Kinesis, and
   the partner's manifest at each run lists the files published by then. A table holds the only
   manifest entries of its example. A slot is named by its start in UTC and ends 15 minutes later. "The page lists day D at T" calls
-  GET /api/slots?day=D (dashboard-page's route, which imports ext-source-poller/slots.py) with the clock at T. Data
+  GET /api/slots?day=D (dashboard-page's route, which imports src/slots.py) with the clock at T. Data
   sets are described in the ext-source-poller README, Data (sim/stand_in.py and feed.py write them).
 
   @R100
@@ -50,7 +50,7 @@ Feature: Every slot of the partner's feed, once, and the missing ones shown
     Example: The data latency of a day
       Given the simulated data set SIM01 "feed-day" has been published in AWS
       When the poller has run every 15 minutes from 2026-11-22T00:15:00Z to 2026-11-23T02:00:00Z
-      Then latency.py prints 95 latencies and a p95 under 20 minutes
+      Then latency_source_poller.py prints 95 latencies and a p95 under 20 minutes
 
   @R101 @RF020
   Rule: A slot is loaded only by the run whose conditional claim succeeds

@@ -6,7 +6,7 @@ measurement belongs to the final hand-in (Tue Dec 15).
 
 **What it adds.** Athena's `OPTIMIZE ... REWRITE DATA USING BIN_PACK` rewrites the many small files a streaming writer
 commits into fewer, larger ones. `VACUUM` expires snapshots older than the table's 7-day limit in
-`main/sql/create_table.sql` and deletes the files no snapshot uses. Each night a Lambda function counts the data files
+`scripts/sql/create_table.sql` and deletes the files no snapshot uses. Each night a Lambda function counts the data files
 of each day and compacts a day that has closed with more files than a query over your window may read per day: by
 `OPTIMIZE ... WHERE <that day>` for an Iceberg table (`trip_changes`, and `trips` of `ext-scheduled-merge`), and for
 the plain Parquet table `trip_events_parquet` (raw deliveries landed as Parquet, as Firehose's record format conversion
@@ -17,7 +17,7 @@ query before and after one `OPTIMIZE` of the whole change log.
 
 **What changes in the main scenario.** Step 5's table has fewer files and fewer snapshots. With `--schedule`, the
 function `$PREFIX-compact-days` runs at 03:00 (the rule) and 04:00 (`VACUUM`) Vancouver time every night until
-`ext-maintenance/clean_up.py --yes` removes it. It replaces the earlier `$PREFIX-lake-optimize` schedule, which
+`scripts/clean_up_maintenance.py --yes` removes it. It replaces the earlier `$PREFIX-lake-optimize` schedule, which
 started an `OPTIMIZE` of the whole table every night.
 
 ```
@@ -42,8 +42,8 @@ than `CLOSE_AFTER_HOURS` before the run. *Moved day*: a day of `trip_events_parq
 | When to compact (R120, R121) | A rule in files a query reads: a closed day over `MAX_FILES_PER_QUERY` / `QUERY_DAYS` (3,000 / 30 = 100) files. 3,000 is this recipe's default budget of files a query may open, not an AWS limit: set `QUERY_DAYS` to your query's window and choose the budget from the files and run time you accept | The cost and the time of a query grow with the files it opens (at least one GET each, 0.00044 USD per 1,000). A writer every 15 minutes makes 96 files a day; with a year of trend queries (`QUERY_DAYS` 365) the same 3,000 gives 8 a day, where a fixed 100 would leave 35,040 files a query. 3,000 files cost 0.00132 USD a query in GETs: 0.04 USD a month at one query a day, 11.40 USD at one every 5 minutes, so a dashboard query wants a lower number | Course price sheet `436c-student/prices.md` on the course server (S3 GET); ours: the limit starts from the query |
 | Which days (R121) | Closed days only, at most `COMPACT_MAX_DAYS` (10) a run, oldest first; none started with under 120 s of the 900 s left | A day still being written gets new files after the rewrite; the cap keeps a run under the function's timeout, so a first night with 30 days of backlog takes 3 nights (`--measure --all-days` does it at once from a terminal) | ours |
 | Who decides (R113, R120) | A function between the schedule and Athena | A rule per day needs a count first and a statement per marked day; a schedule's universal target sends one fixed statement | EventBridge Scheduler docs, targets |
-| The bounds of an Iceberg day (R122) | `OPTIMIZE ... WHERE <column> >= TIMESTAMP '<day> 00:00:00' AND <column> < TIMESTAMP '<next day> 00:00:00'`; if refused, no `OPTIMIZE` of that table and an e-mail | The docs allow "only partition columns" in the `WHERE`; Athena accepts whole-day bounds on the source column of the hidden partition `day(change_time)`: the `@live` example compacted 1,440 files of a day into 1 and left the other day's 40 (`output/behave-live.txt`); a `WHERE` on another column fails with "Unexpected FilterNode found in plan" (`output/athena-probes.txt`). A whole-table `OPTIMIZE` as the fallback would rewrite days the rule did not mark and bill the whole table's Data scanned | Athena docs, [OPTIMIZE](https://docs.aws.amazon.com/athena/latest/ug/optimize-statement.html) |
-| Counting an Iceberg table's files per day (R120) | `"<table>$partitions"`: `partition.<column>_day` (a date) and `file_count` | In Athena `"<table>$files"` has no partition column, and lists data files only; `$partitions` counts the data files of each day (`output/athena-probes.txt`) | Athena docs, [Iceberg metadata tables](https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-table-data.html) |
+| The bounds of an Iceberg day (R122) | `OPTIMIZE ... WHERE <column> >= TIMESTAMP '<day> 00:00:00' AND <column> < TIMESTAMP '<next day> 00:00:00'`; if refused, no `OPTIMIZE` of that table and an e-mail | The docs allow "only partition columns" in the `WHERE`; Athena accepts whole-day bounds on the source column of the hidden partition `day(change_time)`: the `@live` example compacted 1,440 files of a day into 1 and left the other day's 40 (`evidence/behave-live.txt`); a `WHERE` on another column fails with "Unexpected FilterNode found in plan" (`evidence/athena-probes.txt`). A whole-table `OPTIMIZE` as the fallback would rewrite days the rule did not mark and bill the whole table's Data scanned | Athena docs, [OPTIMIZE](https://docs.aws.amazon.com/athena/latest/ug/optimize-statement.html) |
+| Counting an Iceberg table's files per day (R120) | `"<table>$partitions"`: `partition.<column>_day` (a date) and `file_count` | In Athena `"<table>$files"` has no partition column, and lists data files only; `$partitions` counts the data files of each day (`evidence/athena-probes.txt`) | Athena docs, [Iceberg metadata tables](https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-table-data.html) |
 | A refused OPTIMIZE or a table that cannot be counted (R120, R122, R141) | Recorded, the other tables done, then one error raised naming every refused or uncounted table | A caught error does not count in Lambda's `Errors` metric, so the alarm would not send | Lambda docs, function metrics |
 | Projection (R130, R131) | Refuse a raw table with projection on; `--register-partitions` once | With projection on, Athena ignores the partition locations in the catalog, so a switch would not change what Athena reads, and the late-file step would delete files queries still read. The switch registers the existing days and the next 7 | Athena docs, [partition projection](https://docs.aws.amazon.com/athena/latest/ug/partition-projection.html) |
 | The catalog change (R132, R140) | Glue `UpdatePartition` and `BatchCreatePartition` | The same catalog change as Athena's `ALTER TABLE ... SET LOCATION` (that the DDL calls the same Glue actions is *assumed*); one catalog change, so a query reads the old files or the new ones, never both; the call runs offline under moto | Athena docs, [ALTER TABLE SET LOCATION](https://docs.aws.amazon.com/athena/latest/ug/alter-table-set-location.html) |
@@ -52,10 +52,33 @@ than `CLOSE_AFTER_HOURS` before the run. *Moved day*: a day of `trip_events_parq
 | With `ext-scheduled-merge` (R134) | Move or delete a raw file only when the merge's manifest of its day lists it as `merged`; a day's raw files only when it lists all of them | The merge chooses its objects by key against these manifests, so they say exactly which files are in `trips`; a file moved before it is merged would never reach `trips`. 30 manifests a night add about 30 GETs | ours: the merge's manifest is the record of what it took |
 | Deleting raw files (R134) | `raw_delete` = `started` before the first `DeleteObjects`, `done` after the last; a day left `started` is finished first by the next run | S3 deletes are not atomic; deleting a key that is already gone succeeds | S3 API reference, DeleteObjects |
 | Where the CTAS runs (R132) | `<PREFIX>-ctas-wg`, not enforced | In a workgroup that enforces its settings a CTAS is written under the results location, where the 7-day rule deletes it | Athena docs, [CTAS considerations](https://docs.aws.amazon.com/athena/latest/ug/ctas-considerations-limitations.html); L11 (CTAS) |
-| Files a day after the CTAS (R132) | 1 bucket by `trip_id` | Athena writes "one or more files per bucket per partition": few files, not exactly one; the measured runs wrote one file for each day (2,515 to 17,292 rows; `../output/behave-live.txt`) | Athena docs, [bucketing](https://docs.aws.amazon.com/athena/latest/ug/ctas-partitioning-and-bucketing-what-is-bucketing.html) |
+| Files a day after the CTAS (R132) | 1 bucket by `trip_id` | Athena writes "one or more files per bucket per partition": few files, not exactly one; the measured runs wrote one file for each day (2,515 to 17,292 rows; `../evidence/behave-live.txt`) | Athena docs, [bucketing](https://docs.aws.amazon.com/athena/latest/ug/ctas-partitioning-and-bucketing-what-is-bucketing.html) |
 | Measuring (R135) | A spend estimate and a stop over `MAX_MEASURE_USD` (0.10) | The before-query over 43,200 files is 0.019 USD in GETs; run every 5 minutes for 30 days it would be 164.68 USD, five times the lease | ours |
 | Missed nights (R140, R141) | 7 days registered ahead; alarms on `Errors` and on `Invocations` (missing data breaching) | 3 failed nights would make new days invisible and counts drop quietly; an alarm on `Errors` misses a night that did not run | CloudWatch docs, missing data |
 | Alternative (RQ) | Our own nightly run, not Glue table optimizers or S3 Tables | Both compact without our code. Glue optimizers apply to Iceberg tables only and need a role; S3 Tables bill compaction at 0.0022 USD per 1,000 objects and 0.005 USD per GB processed (about 0.096 USD for 30 days of 1,440 objects a day) and need the table moved into a table bucket. Neither handles the plain Parquet table | Glue docs, [table optimizers](https://docs.aws.amazon.com/glue/latest/dg/optimizer-notes.html); course price sheet `436c-student/prices.md` |
+
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/compact_days.py` | the nightly function: Lambda runs it as `$PREFIX-compact-days`, at 03:00 for the rule and at 04:00 for `VACUUM` |
+| `scripts/maintenance.py` | the commands, from your terminal: the offline run, `--target aws`, `--schedule`, `--register-partitions`, `--measure` |
+| `scripts/nightly_ops.py` | what `maintenance.py --target aws` calls for the nightly function: the deploy, the registered partitions, the measurement |
+| `sim/land_parquet.py` | lands SIM01's deliveries as small Parquet files, one a slot, as Firehose's record format conversion writes them |
+| `scripts/clean_up_maintenance.py` | the clean-up of this extension; `scripts/clean_up.py` runs it first |
+| `features/compaction.feature`, `features/on_call.feature`, `features/steps/compaction_steps.py` | the scenarios of R120 to R141 and their steps |
+| `features/extensions.feature`, `features/steps/steps.py` | the scenarios of R110 to R114 and their steps (the files also hold those of the lag alarm, rollback and schema change) |
+| `features/live.py` | what the `@live` examples use in AWS, and their clean-up (`down`) |
+| `tests/test_compaction.py`, `tests/athena_stub.py`, `tests/test_extensions.py` | the offline tests and the recording stand-in for Athena |
+
+Its scripts also import `src/handler.py`, `scripts/athena.py`, `scripts/config.py`, `scripts/infra.py`,
+`scripts/jobs.py` and `sim/local_lake.py` of the main scenario and the shared helpers `scripts/lake.py`,
+`scripts/run_log.py` and `scripts/tags.py`; `sim/land_parquet.py` also imports `sim/sim_data.py` of
+`ext-scheduled-merge` and with it `sim/generate.py`, `sim/truth.py` and `src/rides/events.py`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
 
 ## Requirements
 
@@ -139,8 +162,8 @@ Run log items of job `compact-days`: per run (`run_id` its start time) `run_stat
 
 ## Copy and test in your project
 
-1. Start with [cdc-to-lake/main/](../README.md). This extension builds on `main/` (including its SQL) and `scripts/` and `ext-maintenance/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
-2. Use the existing lake and query workgroup. The scheduled path creates a function, schedule and alarms. Use the extension's `clean_up.py` for its schedule and function.
+1. Start with the [main scenario of `cdc-to-lake`](../README.md). This extension builds on files in `scripts/` (including its SQL), `sim/` and `src/`: [Files of this extension](#files-of-this-extension) names them. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use).
+2. Use the existing lake and query workgroup. The scheduled path creates a function, schedule and alarms. Use the extension's `scripts/clean_up_maintenance.py` for its schedule and function.
 3. Set the partition and file-count threshold in `compact_days.py` and compare the query's results and scanned bytes before and after maintenance. Run the offline check below on the original fixture before changing your inputs.
 
 ## Run it
@@ -149,14 +172,14 @@ From your laptop, in a terminal in the `cdc-to-lake` folder: these two commands 
 AWS, a recording stand-in for Athena) and use no AWS account.
 
 ```bash
-uv run python ext-maintenance/maintenance.py
+uv run python scripts/maintenance.py
 uv run behave features/compaction.feature features/on_call.feature
 ```
 
 `maintenance.py` prints the before-and-after table under What you should see, and `behave` ends with no failed
 scenarios.
 
-On AWS, from your laptop in `cdc-to-lake`, after the main scenario (`python -m main.run --target aws`) has run in
+On AWS, from your laptop in `cdc-to-lake`, after the main scenario (`python scripts/run.py --target aws`) has run in
 your lease. Use a laptop terminal, not CloudShell: a run can pass 20 minutes, and CloudShell ends a session after 20
 to 30 minutes without keyboard or pointer input; a running process does not count
 ([CloudShell limits](https://docs.aws.amazon.com/cloudshell/latest/userguide/limits.html)). Sign in with your
@@ -176,9 +199,9 @@ every night with an error. Replace `you@example.com` with your address.
 ```bash
 export PREFIX=recipe-yourname AWS_REGION=ca-central-1               # the PREFIX of your pipeline
 export ICEBERG_TABLES=recipe_yourname_cdc.trip_changes:change_time  # PREFIX with - as _, then _cdc; add your tables
-uv run python ext-maintenance/maintenance.py --target aws                                    # once, measured
-uv run python ext-maintenance/maintenance.py --target aws --register-partitions              # once, before the first night
-uv run python ext-maintenance/maintenance.py --target aws --schedule --email you@example.com # the nightly function
+uv run python scripts/maintenance.py --target aws                                    # once, measured
+uv run python scripts/maintenance.py --target aws --register-partitions              # once, before the first night
+uv run python scripts/maintenance.py --target aws --schedule --email you@example.com # the nightly function
 ```
 
 `--schedule` ends with `subscribed you@example.com to ...: confirm the e-mail AWS sends`. Open that e-mail from AWS
@@ -197,10 +220,10 @@ Landing the files is 43,200 PUT requests, about 0.24 USD (Cost and clean-up). If
 export PREFIX=recipe-yourname                                     # the PREFIX of your pipeline
 export ICEBERG_TABLES=recipe_yourname_cdc.trip_changes:change_time  # as above: only Iceberg tables that exist
 uv run python scripts/lake.py up
-uv run python ext-maintenance/land_parquet.py --days 30           # 43,200 small Parquet files (SIM01's hour a day)
-uv run python ext-maintenance/maintenance.py --target aws --register-partitions
-uv run python ext-maintenance/maintenance.py --target aws --measure --all-days   # stops over MAX_MEASURE_USD
-uv run python ext-maintenance/maintenance.py --target aws --schedule --email you@example.com
+uv run python sim/land_parquet.py --days 30           # 43,200 small Parquet files (SIM01's hour a day)
+uv run python scripts/maintenance.py --target aws --register-partitions
+uv run python scripts/maintenance.py --target aws --measure --all-days   # stops over MAX_MEASURE_USD
+uv run python scripts/maintenance.py --target aws --schedule --email you@example.com
 aws lambda invoke --function-name "$PREFIX-compact-days" --cli-binary-format raw-in-base64-out \
   --payload '{"mode": "compact"}' night.json && cat night.json       # one night now: "$partitions", OPTIMIZE ... WHERE
 ```
@@ -222,12 +245,12 @@ set-up) are steps you have done before. `--schedule` also needs `scheduler:Creat
 `scheduler:TagResource` (a tagged schedule group of its own) and `cloudwatch:PutMetricAlarm` (the two alarms);
 `--register-partitions` calls Glue `UpdatePartition` and `BatchCreatePartition` with your credentials, and the
 nightly function's role calls them too. If your role refuses one, the command stops with an `AccessDeniedException`
-that names the action, and what it made before that step stays. Run the bare `clean_up.py` to list it, delete it
+that names the action, and what it made before that step stays. Run the bare `scripts/clean_up_maintenance.py` to list it, delete it
 with `--yes`, and ask the course staff for the action: the recipe has no other path for these steps.
 
 ## What you should see
 
-**Offline** (`../output/maintenance-local.txt`, 120 commits of 5 rows). The file and snapshot counts and the answer
+**Offline** (`../evidence/maintenance-local.txt`, 120 commits of 5 rows). The file and snapshot counts and the answer
 are the same in every correct run; the bytes and times are one laptop's and vary:
 
 ```
@@ -238,13 +261,13 @@ same query answer before and after: True
 time travel to the first snapshot: no longer possible (expired)
 ```
 
-On AWS (`output/ext-maintenance.txt`, 2026-11-13 UTC, after the main scenario and the other extensions: a few commits,
+On AWS (`evidence/ext-maintenance.txt`, 2026-11-13 UTC, after the main scenario and the other extensions: a few commits,
 not 120), Data scanned fell from 301 B to 197 B. The query took 625 ms before compaction and 1233 ms after it:
 with a handful of tiny files the run time is Athena's overhead and varies from query to query. The local numbers are
 DuckDB on a laptop, not Athena. The offline demo expires every snapshot but the current one. The AWS schedule keeps
 7 days. The nightly rule's offline runs are the scenarios of `features/compaction.feature`.
 
-**The nightly function on AWS**, one run's output, for example (*measured*, `../output/ext-maintenance-nightly.txt`,
+**The nightly function on AWS**, one run's output, for example (*measured*, `../evidence/ext-maintenance-nightly.txt`,
 2026-11-23 UTC, after `land_parquet.py --days 3`): three closed days of 1,440 small Parquet files each were each
 written by one CTAS into one file under `compacted/trip-events/`, the partitions switched, 2,515 rows counted before
 and after each switch; `trips` had 1 file a day and was left alone; the run took 35.8 s of Lambda. Your days and
@@ -256,7 +279,7 @@ times differ; the checks are `"run_state": "finished"` and the same count before
 ```
 
 **The thirty-day measurement** (`@live`, R135), one run's output, for example (*measured*,
-`../output/behave-live.txt`). Your Data scanned and times differ; the checks are the same answer before and after
+`../evidence/behave-live.txt`). Your Data scanned and times differ; the checks are the same answer before and after
 and far fewer files after:
 
 ```
@@ -266,7 +289,7 @@ after         30         41015 B     550 ms
 same answer before and after: True
 ```
 
-**The other `@live` examples** (`../output/behave-live.txt`): `OPTIMIZE ... WHERE` one day of a 1,480-file copy of the
+**The other `@live` examples** (`../evidence/behave-live.txt`): `OPTIMIZE ... WHERE` one day of a 1,480-file copy of the
 change log left that day 1 file and the other day its 40; the 1,440-file day of SIM02 counted 17,280 rows, all from
 `compacted/`, in 1 file; the late file of SIM05 was copied into the moved day, which then counted 17,292.
 
@@ -275,8 +298,8 @@ change log left that day 1 file and the other day its 40; the 1,440-file day of 
 Prices: the course price sheet (`436c-student/prices.md` on the course server), ca-central-1. USD,
 with CAD at 1.45, the course's planning rate. *computed* from those prices and the counts below; free allowances
 left out. 1 GB = 2^30 bytes, 1 TB = 2^40 bytes. A Lambda GB-second is the memory in MB divided by 1,024, times the seconds. The
-Athena and Lambda units are *measured* in live runs (`../output/ext-maintenance-nightly.txt`,
-`../output/behave-live.txt`): a CTAS of a 1,440-file day scanned 1.6 MB, an `OPTIMIZE` of one 1,440-file day 1.5 MB,
+Athena and Lambda units are *measured* in live runs (`../evidence/ext-maintenance-nightly.txt`,
+`../evidence/behave-live.txt`): a CTAS of a 1,440-file day scanned 1.6 MB, an `OPTIMIZE` of one 1,440-file day 1.5 MB,
 so each statement is billed at the 10 MB minimum; the function took 35.8 s for three days and 2.2 s for a `VACUUM`.
 The S3 requests Athena makes are not reported by AWS: those rows stay *computed* from file counts.
 
@@ -297,9 +320,9 @@ What the 30-day count costs in GETs alone: over SIM01's 43,200 small files, 0.01
 files each, 30 × F × 0.00044 / 1,000. At one query every 5 minutes for 30 days (8,640 queries) that is 164.68 USD before
 compaction and 0.114 × F after: measure F at your size. The live measurement (`--measure --all-days` over SIM01) is
 estimated at 0.08 USD (0.12 CAD) before it runs; landing its 43,200 files first is 43,200 PUT requests, 0.24 USD
-(*computed*), which the estimate leaves out. Measured in one `@live` run (`../output/behave-live.txt`): the count
+(*computed*), which the estimate leaves out. Measured in one `@live` run (`../evidence/behave-live.txt`): the count
 read 43,200 files, 3,949,860 B Data scanned in 4,817 ms, before, and 30 files, 41,015 B in 550 ms, after, with the
-same answer (9,150, 5,730 and 10,350 requests in zones 48, 161 and 230); 122 statements in all. *Measured*, the live runs of 2026-11-23 (`../output/cost-live.txt`): the nightly run of three days and one
+same answer (9,150, 5,730 and 10,350 requests in zones 48, 161 and 230); 122 statements in all. *Measured*, the live runs of 2026-11-23 (`../evidence/cost-live.txt`): the nightly run of three days and one
 `VACUUM` were 38 s of Lambda (0.0001 USD) and 13 Athena statements billed at the minimum (about 0.0007 USD), with
 about 4,400 PUTs to land the three days (0.024 USD, *computed*); the four `@live` examples about 0.35 USD, 0.30 of
 it the thirty-day example. Every live example of the recipe that day came to about 0.39 USD (0.56 CAD), 1.3% of
@@ -311,9 +334,9 @@ then lists what is left of this extension:
 
 ```bash
 export PREFIX=recipe-yourname
-uv run python ext-maintenance/clean_up.py          # what it would delete; changes nothing
-uv run python ext-maintenance/clean_up.py --yes    # delete it
-uv run python ext-maintenance/clean_up.py --check  # what is left: all empty?
+uv run python scripts/clean_up_maintenance.py          # what it would delete; changes nothing
+uv run python scripts/clean_up_maintenance.py --yes    # delete it
+uv run python scripts/clean_up_maintenance.py --check  # what is left: all empty?
 ```
 
 With `--yes` it deletes the alarms, the schedule group (and its two schedules), the function, its log group, its two roles and
@@ -326,13 +349,13 @@ every day matched does it delete `compacted/trip-events/` and `maintenance/input
 
 It does not delete the bucket, `raw/trip-events/`, the table `trip_events_parquet`, the database `<prefix>_lake`,
 the run log `<PREFIX>-runs` or the Iceberg tables: the main pipeline still uses them, and their storage still bills.
-When the whole project is finished, run the recipe's clean-up from `cdc-to-lake` (`uv run python clean_up.py`, read
+When the whole project is finished, run the recipe's clean-up from `cdc-to-lake` (`uv run python scripts/clean_up.py`, read
 the list, then `--yes`; it runs every extension's clean-up) and then `uv run python scripts/lake.py down` and
 `--yes` for the bucket. Those keep `trip_events_parquet`, `<prefix>_lake` and `<PREFIX>-runs` too, because a landing
 path may still feed them: list them in the Glue and DynamoDB consoles and delete what your project no longer uses.
 
 A run of an earlier revision of this recipe made the schedules `$PREFIX-lake-optimize` and `$PREFIX-lake-vacuum` in
-the `default` group, which `OPTIMIZE` the whole table every night. The recipe's `clean_up.py --yes` removes them with
+the `default` group, which `OPTIMIZE` the whole table every night. The recipe's `scripts/clean_up.py --yes` removes them with
 everything else. To remove only those two while you keep the pipeline, list them, then delete each:
 
 ```bash

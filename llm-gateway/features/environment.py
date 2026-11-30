@@ -1,8 +1,8 @@
 """behave set-up for the scenarios in this folder. Run them from the recipe folder: `uv run behave`.
 
-Every scenario runs offline, in one process: the gateway's own code (ext-deploy/src/gateway) as a real server on a
-free port of 127.0.0.1, a fake upstream (ext-deploy/tests/fake_upstream.py) as a second server, and moto in place of
-DynamoDB, SNS, Secrets Manager and Lambda. The client of the main scenario (main/call_gateway.py) calls that gateway
+Every scenario runs offline, in one process: the gateway's own code (src/model-gateway/src/gateway) as a real server on a
+free port of 127.0.0.1, a fake upstream (src/model-gateway/tests/fake_upstream.py) as a second server, and moto in place of
+DynamoDB, SNS, Secrets Manager and Lambda. The client of the main scenario (scripts/call_gateway.py) calls that gateway
 over HTTP. No AWS account, no course token, no provider key; the credentials are made up.
 """
 
@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "features", ROOT / "ext-deploy" / "tests"):
+for folder in (ROOT / "features", ROOT / "src" / "model-gateway" / "tests"):
     sys.path.insert(0, str(folder))
 
 NOT_SET = ("AWS_PROFILE", "GATEWAY_URL", "COURSE_MCP_TOKEN", "COURSE_GATEWAY_URL", "KB_MCP_TOKEN", "CHAT_MODEL")

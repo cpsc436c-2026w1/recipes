@@ -3,8 +3,8 @@
 import json
 import re
 
-from main import run
-from main.program import SEED_INSTRUCTIONS
+import run
+from program import SEED_INSTRUCTIONS
 
 
 def test_loop_produces_before_after_table(tmp_path):

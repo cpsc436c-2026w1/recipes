@@ -31,5 +31,5 @@ package = false
 default-groups = ["dev", "app"]
 
 [tool.pytest.ini_options]
-pythonpath = [".", "ext-athena-engine", "scripts", "ext-answer-cache", "ext-guardrails-redteam", "ext-trace-alarms", "ext-feedback", "ext-shiny-app"]
+pythonpath = ["src", "scripts", "sim", "."]
 testpaths = ["tests"]

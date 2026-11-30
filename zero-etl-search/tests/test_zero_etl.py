@@ -7,9 +7,9 @@ import yaml
 from moto import mock_aws
 
 import zero_etl
-from main.config import Settings, load_items
-from main.infra import create_table
-from main.mappings import index_body
+from config import Settings, load_items
+from infra import create_table
+from mappings import index_body
 from pipeline import EXAMPLE, example_settings, render, validate
 from standin_pipeline import StandInIndex, StandInPipeline, VersionConflict
 
@@ -19,7 +19,7 @@ def test_pipeline_is_valid_and_the_example_is_current():
     text = render(s, **ex)
     assert validate(text, s) == []
     committed = EXAMPLE.read_text().split("\n", 1)[1]  # after the header comment
-    assert committed == text, "ext-zero-etl/pipeline.example.yaml is stale: run ext-zero-etl/pipeline.py --write"
+    assert committed == text, "scripts/pipeline.example.yaml is stale: run scripts/pipeline.py --write"
 
 
 def test_pipeline_mistakes_are_caught():

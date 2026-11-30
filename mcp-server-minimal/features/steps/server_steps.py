@@ -1,4 +1,4 @@
-"""Steps for the main server, its client and clean_up.py."""
+"""Steps for the main server, its client and scripts/clean_up.py."""
 
 from __future__ import annotations
 
@@ -15,12 +15,12 @@ from behave import given, then, when
 from support import TOKEN, call_tool, free_port, list_tools, patch, run_captured, serve
 
 import clean_up
-import main.client as client_module
-import main.server as server_module
-from main.config import ROOT, Settings
-from main.engine import ReadOnlyEngine
+import client as client_module
+import server as server_module
+from config import ROOT, Settings
+from engine import ReadOnlyEngine
 
-RUN_FILES = ("data/orders.parquet", "data/stores.parquet", "output/refunds.duckdb", "output/refunds.duckdb.wal")
+RUN_FILES = ("data/orders.parquet", "data/stores.parquet", "evidence/refunds.duckdb", "evidence/refunds.duckdb.wal")
 
 
 # ---- given: a running server ----
@@ -28,7 +28,7 @@ RUN_FILES = ("data/orders.parquet", "data/stores.parquet", "output/refunds.duckd
 @given("the main server is running with the sample tables")
 def main_server(context):
     context.engine = ReadOnlyEngine(context.tables, max_rows=Settings().max_rows,
-                                    query_timeout_s=Settings().query_timeout_s)     # as main/server.py builds it
+                                    query_timeout_s=Settings().query_timeout_s)     # as src/server.py builds it
     settings = Settings(token=TOKEN, data_dir=context.data_dir)
     context.url = serve(context, server_module.build_app(settings, server_module.build_server(context.engine)))
 
@@ -156,7 +156,7 @@ def _start(context, main_fn):
     run_captured(context, main_fn)
 
 
-@when("main/server.py is started")
+@when("src/server.py is started")
 def start_main_server(context):
     _start(context, server_module.main)
 
@@ -169,22 +169,22 @@ def _client(context, token: str | None, extra: list[str]):
     run_captured(context, client_module.main, ["--url", context.url, *extra])
 
 
-@when("main/client.py runs with the server's token")
+@when("scripts/client.py runs with the server's token")
 def client_runs(context):
     _client(context, TOKEN, [])
 
 
-@when('main/client.py runs with the server\'s token and "{args}"')
+@when('scripts/client.py runs with the server\'s token and "{args}"')
 def client_runs_args(context, args):
     _client(context, TOKEN, shlex.split(args))
 
 
-@when('main/client.py runs with the token "{token}"')
+@when('scripts/client.py runs with the token "{token}"')
 def client_runs_token(context, token):
     _client(context, token, [])
 
 
-@when("main/client.py runs without a token")
+@when("scripts/client.py runs without a token")
 def client_runs_no_token(context):
     _client(context, None, [])
 
@@ -388,7 +388,7 @@ def connections_opened(context, n):
     assert len(context.connections) >= n
 
 
-# ---- clean_up.py ----
+# ---- scripts/clean_up.py ----
 
 def _hashes(folder) -> dict[str, str]:
     return {str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -398,21 +398,21 @@ def _hashes(folder) -> dict[str, str]:
 @given("a copy of the recipe folder with the files a run writes")
 def recipe_copy(context):
     context.copy = context.tmp / "recipe"
-    shutil.copytree(ROOT / "output", context.copy / "output", ignore=shutil.ignore_patterns("*.duckdb*"))
+    shutil.copytree(ROOT / "evidence", context.copy / "evidence", ignore=shutil.ignore_patterns("*.duckdb*"))
     context.kept_runs = _hashes(context.copy)
-    assert context.kept_runs, "the recipe's output folder has no captured run"
+    assert context.kept_runs, "the recipe's evidence folder has no captured run"
     (context.copy / "data").mkdir()
     for name in RUN_FILES:
         (context.copy / name).write_bytes(b"a file a run wrote")
 
 
-@when("clean_up.py runs")
+@when("scripts/clean_up.py runs")
 def clean_up_runs(context):
     # the clean-up contract: a bare run only lists; a run that deletes passes --yes
     run_captured(context, clean_up.main, ["--yes"], root=context.copy)
 
 
-@when('clean_up.py runs with "{args}"')
+@when('scripts/clean_up.py runs with "{args}"')
 def clean_up_runs_with(context, args):
     run_captured(context, clean_up.main, shlex.split(args), root=context.copy)
 

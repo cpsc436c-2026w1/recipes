@@ -22,16 +22,16 @@ token gets 401.
 
 ## Main scenario
 
-1. `main/data.py` writes two sample tables, `stores` and `orders`, as Parquet in `data/` (your own tables replace
+1. `src/data.py` writes two sample tables, `stores` and `orders`, as Parquet in `data/` (your own tables replace
    them in "Adapt it").
-2. `main/engine.py` copies them into an in-memory DuckDB, then switches off file and network access and locks the
+2. `src/engine.py` copies them into an in-memory DuckDB, then switches off file and network access and locks the
    settings.
-3. `main/server.py` defines the two tools with the official MCP Python software development kit (SDK) (`MCPServer`) and serves them over
+3. `src/server.py` defines the two tools with the official MCP Python software development kit (SDK) (`MCPServer`) and serves them over
    Streamable HTTP at `http://127.0.0.1:8765/mcp`.
-4. `main/auth.py` checks the bearer token before a request reaches the endpoint. A request without `MCP_SERVER_TOKEN` gets 401.
-5. A client (`main/client.py`, or an assistant) lists the tools. The model reads their descriptions and returns a
+4. `src/auth.py` checks the bearer token before a request reaches the endpoint. A request without `MCP_SERVER_TOKEN` gets 401.
+5. A client (`scripts/client.py`, or an assistant) lists the tools. The model reads their descriptions and returns a
    tool call, for example `query` with one SELECT.
-6. `main/engine.py` uses DuckDB's parser to check the statement type. Only one SELECT runs. Anything else comes back as a tool
+6. `src/engine.py` uses DuckDB's parser to check the statement type. Only one SELECT runs. Anything else comes back as a tool
    result marked as an error, with the reason.
 7. The rows, at most 50, reach the model as the tool result; `truncated` says when more rows matched, and
    `text_cut` says when a text value longer than 200 characters was cut. `columns_cut` says when the query had more
@@ -59,7 +59,7 @@ request whose `Origin` header names another site (403) or whose `Host` header is
 | Tool annotations (R10) | `read_only_hint=True` on both tools | A client can show the person which tools do not change data; the hint does not enforce anything, the engine does. The specification tells clients to treat annotations as untrusted unless the server is trusted | [MCP specification, tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) (annotations); L17 |
 | Errors (R20, R22) | A refusal is a `ToolError`: a tool result marked as an error, with the reason in plain words | The model can correct its SQL and try again; the server keeps running. In MCP a tool's own failure is a result with `isError` true, not a protocol error | L15 (a rejected query goes back as the tool result); MCP specification, tools (error handling) |
 | Token auth (R30, R31, R32) | One bearer token from `MCP_SERVER_TOKEN`, at least 16 characters long. The server compares it by SHA-256 in constant time and never logs it | Anyone who reaches the port can call the tools; the token limits that to people you gave it to | Course constraint (no secrets in code or in the repo); [MCP specification, authorization](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization): authorization is optional, and where it is used the token travels as `Authorization: Bearer` on every request |
-| Why a small wrapper for auth | `main/auth.py`, about 20 lines | The SDK's `token_verifier` expects an OAuth authorization server that issues tokens; a team with one token does not run one | Course choice; MCP Python SDK, authorization |
+| Why a small wrapper for auth | `src/auth.py`, about 20 lines | The SDK's `token_verifier` expects an OAuth authorization server that issues tokens; a team with one token does not run one | Course choice; MCP Python SDK, authorization |
 | Transport (R33, R34, R35, R36) | Streamable HTTP, stateless, JSON replies, on `127.0.0.1` | Any MCP client can connect by URL. Stateless means the server does not keep a session between requests, so a restart does not lose any session. A request running at that moment fails. Localhost means only this machine can reach the server. There the SDK also refuses a request whose `Origin` or `Host` header names another site | [MCP specification, transports](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports): a server that runs locally should bind to 127.0.0.1 only, and must validate the `Origin` header |
 | Logging (R40) | One JSON line per tool call: tool, status, milliseconds, rows; for a refused query the kind of statement (`DELETE`, `several_statements`, `does_not_parse`). Not the SQL text, not the token | You see what the assistant did and how long it took. A run of refused `DELETE` or `DROP` lines shows that someone is probing. The SQL can hold a user's words | L16 (observability); Generative AI Lens GENOPS03-BP02 (tracing for agents); Agentic AI Lens [AGENTOPS04-BP02](https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops04-bp02.html) (MCP for tool calls, with a log of every tool call); AGENTSEC02-BP02 (validation failures are logged) |
 | Tests (R60) | A real server on a free localhost port, with the same client code making the calls | A passing test means token check, transport and tools work together | Course constraint (offline tests) |
@@ -163,13 +163,13 @@ root) fails when they do not match.
 
 **Client**
 
-- **R50** (event) When `main/client.py` runs, the recipe shall print one JSON line per step: the tools, the tables
+- **R50** (event) When `scripts/client.py` runs, the recipe shall print one JSON line per step: the tools, the tables
   of the schema, and the result or the refusal of each query.
-- **R51** (unwanted) If the server answers 401 to `main/client.py`, then the recipe shall exit with code 1 and one
+- **R51** (unwanted) If the server answers 401 to `scripts/client.py`, then the recipe shall exit with code 1 and one
   line that says the token is not the server's.
-- **R52** (unwanted) If `main/client.py` cannot reach the server, then the recipe shall exit with code 1 and one
+- **R52** (unwanted) If `scripts/client.py` cannot reach the server, then the recipe shall exit with code 1 and one
   line that says so.
-- **R53** (unwanted) If `MCP_SERVER_TOKEN` is not set for `main/client.py`, then the recipe shall exit with a
+- **R53** (unwanted) If `MCP_SERVER_TOKEN` is not set for `scripts/client.py`, then the recipe shall exit with a
   message that names the variable, before any request is sent.
 
 **Course constraints**
@@ -179,11 +179,11 @@ root) fails when they do not match.
 
 **Clean-up**
 
-- **R70** (event) When `clean_up.py --yes` runs, the recipe shall delete the Parquet files in `data/` and the refunds
-  database in `output/`, and leave the captured runs there.
-- **R71** (event) When `clean_up.py` runs without `--yes` (or with `--dry-run`), the recipe shall print the names it would delete and delete
+- **R70** (event) When `scripts/clean_up.py --yes` runs, the recipe shall delete the Parquet files in `data/` and the refunds
+  database in `evidence/`, and leave the captured runs there.
+- **R71** (event) When `scripts/clean_up.py` runs without `--yes` (or with `--dry-run`), the recipe shall print the names it would delete and delete
   nothing.
-- **R72** (event) When `clean_up.py --yes` runs and none of these files is left, the recipe shall exit with code 0.
+- **R72** (event) When `scripts/clean_up.py --yes` runs and none of these files is left, the recipe shall exit with code 0.
 
 **Requirements of the extension**, in the README of its folder:
 
@@ -200,13 +200,13 @@ root) fails when they do not match.
 
 | Part | Files | Laptop, offline | Laptop, with the course LLM gateway and your team sandbox | In AWS (Lambda, Fargate or EC2) |
 |---|---|---|---|---|
-| MCP server | `main/server.py`, `main/auth.py` | yes, on `127.0.0.1:8765` | not used: the server does not call a model or an AWS service | not in this recipe; "Adapt it", step 5, says what a container behind HTTPS needs |
-| Read-only engine | `main/engine.py` | inside the server's own Python process: it is not a service | the same | the same, inside the server's process |
-| Tables | `main/data.py` writes `data/*.parquet` | on your disk | the same | not in this recipe |
-| Client | `main/client.py` | yes, in a second terminal | the same | no |
+| MCP server | `src/server.py`, `src/auth.py` | yes, on `127.0.0.1:8765` | not used: the server does not call a model or an AWS service | not in this recipe; "Adapt it", step 5, says what a container behind HTTPS needs |
+| Read-only engine | `src/engine.py` | inside the server's own Python process: it is not a service | the same | the same, inside the server's process |
+| Tables | `src/data.py` writes `data/*.parquet` | on your disk | the same | not in this recipe |
+| Client | `scripts/client.py` | yes, in a second terminal | the same | no |
 | Assistant as the client | Claude Code, an IDE agent | on your laptop; the assistant's own model calls go to its provider, not through this recipe | the same | no |
-| Write server and the person's approval | `ext-confirmed-write/write_server.py`, `approve.py`, `walk.py` | yes; `approve.py` on the approver's own machine | the same | no |
-| Clean-up | `clean_up.py` | yes: it deletes local files only | the same | no |
+| Write server and the person's approval | `src/write_server.py`, `scripts/approve.py`, `scripts/walk.py` | yes; `approve.py` on the approver's own machine | the same | no |
+| Clean-up | `scripts/clean_up.py` (`scripts/teardown.sh` starts it) | yes: it deletes local files only | the same | no |
 | Tests and scenarios | `tests/`, `features/` | yes, and in CI; they start the server on a free port of `127.0.0.1` | never against AWS | no |
 
 ### 1. Laptop, offline: tests and scenarios
@@ -235,7 +235,7 @@ token you make in step 1.
    ```bash
    export MCP_SERVER_TOKEN=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
    echo "$MCP_SERVER_TOKEN"          # copy it for the second terminal
-   uv run python -m main.server
+   uv run python src/server.py
    ```
 
 2. Open a second terminal in the same folder (`mcp-server-minimal`). `read` does not show a prompt: paste the token
@@ -243,9 +243,9 @@ token you make in step 1.
 
    ```bash
    read -s MCP_SERVER_TOKEN && export MCP_SERVER_TOKEN    # the token does not show
-   uv run python -m main.client
-   uv run python -m main.client --sql "SELECT city, count(*) FROM stores GROUP BY city"
-   MCP_SERVER_TOKEN=not-the-server-token uv run python -m main.client
+   uv run python scripts/client.py
+   uv run python scripts/client.py --sql "SELECT city, count(*) FROM stores GROUP BY city"
+   MCP_SERVER_TOKEN=not-the-server-token uv run python scripts/client.py
    ```
 
 What you should see: four JSON lines from the first client run (the tools, the tables, five cities, the refused
@@ -253,7 +253,7 @@ DELETE), three from the second, and `401 Unauthorized ...` from the third; in th
 per tool call ([What you should see](#what-you-should-see)).
 
 Clean-up and cost: stop the server with Ctrl-C. The run cost nothing. It wrote `data/*.parquet`;
-`uv run python clean_up.py` (it lists what it would delete), then `uv run python clean_up.py --yes` deletes them.
+`uv run python scripts/clean_up.py` (it lists what it would delete), then `uv run python scripts/clean_up.py --yes` deletes them.
 
 ### 3. Laptop: an assistant as the client
 
@@ -279,7 +279,7 @@ nothing. The assistant's own model calls are charged by its provider, as always.
 
 ## What you should see
 
-From `output/main-local.txt` (a run on a laptop, 2026-11-12):
+From `evidence/main-local.txt` (a run on a laptop, 2026-11-12):
 
 ```
 {"step": "list_tools", "tools": [{"name": "get_schema", "read_only": true}, {"name": "query", "read_only": true}]}
@@ -308,7 +308,7 @@ The client run with the wrong token prints
 
 | Extension | What it adds | Folder | What changes in the main scenario |
 |---|---|---|---|
-| Write behind a person's confirmation | One write tool, `record_refund`, that changes data only with a confirmation code a person gives; one row per request id however often it is called | `ext-confirmed-write/` | A third tool beside the two read tools; a new DuckDB file `output/refunds.duckdb`; a second secret, `APPROVAL_SECRET` |
+| Write behind a person's confirmation | One write tool, `record_refund`, that changes data only with a confirmation code a person gives; one row per request id however often it is called | `ext-confirmed-write/` | A third tool beside the two read tools; a new DuckDB file `evidence/refunds.duckdb`; a second secret, `APPROVAL_SECRET` |
 
 ## Cost and clean-up
 
@@ -317,19 +317,22 @@ or create anything in AWS. On your laptop, in `mcp-server-minimal`, list the fil
 list, then delete them:
 
 ```bash
-uv run python clean_up.py    # what would go
-uv run python clean_up.py --yes              # deletes data/*.parquet and output/refunds.duckdb
+uv run python scripts/clean_up.py    # what would go
+uv run python scripts/clean_up.py --yes              # deletes data/*.parquet and evidence/refunds.duckdb
 ```
+
+`bash scripts/teardown.sh` starts the same script with the same options (`teardown.sh` is the name a team repository
+gives its teardown).
 
 ## Adapt it
 
-1. Replace `TABLES` in `main/data.py` with your tables, or point `DATA_DIR` at a folder of your Parquet files and
+1. Replace `TABLES` in `src/data.py` with your tables, or point `DATA_DIR` at a folder of your Parquet files and
    list their names. Run the tests and the client again: `get_schema` now lists your tables.
-2. Rewrite the `instructions` in `main/server.py` and the two docstrings for your data: what a row is, which
+2. Rewrite the `instructions` in `src/server.py` and the two docstrings for your data: what a row is, which
    questions the tables answer. The server says what each tool does; your repo's AGENTS.md (or your assistant's
    project file) says when to use it, for example "answer questions about the team's tables with the team-data
    tools, never from memory".
-3. Keep `main/engine.py` and `main/auth.py` as they are. Lower `MAX_ROWS` if your rows are wide, and set
+3. Keep `src/engine.py` and `src/auth.py` as they are. Lower `MAX_ROWS` if your rows are wide, and set
    `QUERY_TIMEOUT_S` from your slowest real query.
 4. Add a read tool only when the model needs something `query` cannot give. Give it `READ_ONLY` annotations and a
    test. A tool that fetches one item by id or path should raise `ToolError("no item <id>; list or search first")`

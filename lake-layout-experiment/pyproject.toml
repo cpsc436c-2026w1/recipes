@@ -19,5 +19,5 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-pythonpath = [".", "scripts", "duckdb_fn"]
+pythonpath = ["src", "scripts", "sim", "."]
 testpaths = ["tests"]

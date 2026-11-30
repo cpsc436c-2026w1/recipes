@@ -1,4 +1,4 @@
-"""The run scripts and clean_up.py work end to end against moto, and clean_up removes every table."""
+"""The run scripts and scripts/clean_up.py work end to end against moto, and clean_up removes every table."""
 
 from __future__ import annotations
 
@@ -16,26 +16,26 @@ def load(rel: str):
 
 
 def test_main_run_refuses_foreign_access(s, ddb):
-    lines = load("main/run.py").scenario(s, ddb)
+    lines = load("scripts/run.py").scenario(s, ddb)
     assert "user-ben read on user-ana's conversation: refused" in lines
     assert "user-ben write on user-ana's conversation: refused" in lines
     assert not any("ALLOWED" in line for line in lines)
 
 
 def test_cache_run_counts(s, ddb):
-    lines = load("ext-answer-cache/cache_run.py").scenario(s, ddb)
+    lines = load("scripts/cache_run.py").scenario(s, ddb)
     assert lines[-1] == "6 questions, 2 hits, 4 misses, 4 retrievals, 4 model calls"
 
 
 def test_trace_run_reads_back_four_calls(s, ddb):
-    lines = load("ext-traces/trace_run.py").scenario(s, ddb)
+    lines = load("scripts/trace_run.py").scenario(s, ddb)
     assert len(lines) == 5 and "error" in lines[3]
 
 
 def run_everything(s, ddb):
-    load("main/run.py").scenario(s, ddb)
-    load("ext-answer-cache/cache_run.py").scenario(s, ddb)
-    load("ext-traces/trace_run.py").scenario(s, ddb)
+    load("scripts/run.py").scenario(s, ddb)
+    load("scripts/cache_run.py").scenario(s, ddb)
+    load("scripts/trace_run.py").scenario(s, ddb)
 
 
 def test_clean_up_removes_everything(s, ddb):
@@ -43,7 +43,7 @@ def test_clean_up_removes_everything(s, ddb):
     assert c.list_tables()["TableNames"] == []  # inventory before the run
     run_everything(s, ddb)
     assert sorted(c.list_tables()["TableNames"]) == sorted(s.all_tables())  # nothing outside all_tables()
-    cu = load("clean_up.py")
+    cu = load("scripts/clean_up.py")
     planned = cu.clean_up(s, c, dry_run=True)
     assert sorted(planned.removed) == sorted(f"dynamodb table {t}" for t in s.all_tables())
     assert sorted(c.list_tables()["TableNames"]) == sorted(s.all_tables())  # the dry run deleted nothing
@@ -53,11 +53,11 @@ def test_clean_up_removes_everything(s, ddb):
 
 
 def test_second_run_and_run_after_clean_up(s, ddb):
-    first = load("main/run.py").scenario(s, ddb)
-    second = load("main/run.py").scenario(s, ddb)
+    first = load("scripts/run.py").scenario(s, ddb)
+    second = load("scripts/run.py").scenario(s, ddb)
     assert first[0].startswith("tables created: test-chat-conversations")
     assert second[0] == "tables created: none (already there)" and second[1:] == first[1:]
-    cu = load("clean_up.py")
+    cu = load("scripts/clean_up.py")
     cu.clean_up(s, ddb.meta.client)
     again = cu.clean_up(s, ddb.meta.client)  # clean-up twice: everything is absent, nothing fails
     assert again.removed == [] and len(again.absent) == 4 and not again.failed
@@ -114,7 +114,7 @@ def test_run_right_after_clean_up_waits_for_the_deleting_table(s, ddb):
 def test_clean_up_twice_in_a_row_skips_a_deleting_table_and_goes_on(s, ddb):
     run_everything(s, ddb)
     c = StillDeleting(ddb.meta.client, [s.conversations_table])
-    steps = load("clean_up.py").clean_up(s, c)
+    steps = load("scripts/clean_up.py").clean_up(s, c)
     assert s.conversations_table not in c.deletes and not steps.failed
     assert steps.absent == [f"dynamodb table {s.conversations_table} (already being deleted)"]
     assert len(steps.removed) == 3  # the tables after the deleting one are still removed
@@ -125,7 +125,7 @@ def test_clean_up_reports_a_refused_delete_and_still_tries_the_rest(s, ddb, monk
     from botocore.exceptions import ClientError
 
     run_everything(s, ddb)
-    cu = load("clean_up.py")
+    cu = load("scripts/clean_up.py")
     c = ddb.meta.client
     real_delete = c.delete_table
 
@@ -139,7 +139,7 @@ def test_clean_up_reports_a_refused_delete_and_still_tries_the_rest(s, ddb, monk
     assert len(steps.removed) == 3 and len(steps.failed) == 1 and "AccessDeniedException" in steps.failed[0]
     assert c.list_tables()["TableNames"] == [s.conversations_table]
     monkeypatch.setattr(cu.boto3, "client", lambda *a, **k: c)
-    monkeypatch.setattr("sys.argv", ["clean_up.py", "--yes"])
+    monkeypatch.setattr("sys.argv", ["scripts/clean_up.py", "--yes"])
     with pytest.raises(SystemExit) as e:
         cu.main()
     assert e.value.code == 1 and "FAILED" in capsys.readouterr().err

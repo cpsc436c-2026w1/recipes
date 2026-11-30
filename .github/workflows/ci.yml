@@ -39,9 +39,9 @@ jobs:
         run: |
           uv run --no-project --python 3.12 python tools/build_index.py
           git diff --exit-code -- index.json
-      - name: Tests of the tools; nothing under output/ gives away an account, an endpoint or a key
+      - name: Tests of the tools; nothing under evidence/ gives away an account, an endpoint or a key
         run: uv run --no-project --python 3.12 --with pytest pytest -q tools
-      - name: List the uv projects (one per recipe, plus llm-gateway/ext-deploy)
+      - name: List the uv projects (one per recipe, plus llm-gateway/src/model-gateway)
         id: folders
         run: |
           folders=$(git ls-files '*/pyproject.toml' | xargs -n1 dirname | sort | python3 -c \

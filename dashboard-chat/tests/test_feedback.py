@@ -4,10 +4,10 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from main.chat import answer
-from main.config import Settings
-from main.infra import ensure_table
-from main.traces import DynamoTraces, LocalTraces
+from chat import answer
+from config import Settings
+from infra import ensure_table
+from traces import DynamoTraces, LocalTraces
 
 
 def test_local_verdict_is_written_on_the_trace_line_and_replaced_by_a_later_one(engine, stub, tmp_path):

@@ -5,7 +5,7 @@ Feature: One trace item per question
 
   Background:
     Given the shop's tables are loaded in DuckDB
-    And the stub LLM with the fixed replies of main/stub_replies.json
+    And the stub LLM with the fixed replies of sim/stub_replies.json
 
   @R50 @R51
   Scenario: A local run writes one trace item

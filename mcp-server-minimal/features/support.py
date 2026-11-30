@@ -14,7 +14,7 @@ import time
 
 import uvicorn
 
-from main.client import connect
+from client import connect
 
 TOKEN = "scenario-token-not-a-secret-0123456789"       # made up; at least 16 characters
 SECRET = "scenario-approval-secret-not-real-0000"      # made up; at least 16 characters

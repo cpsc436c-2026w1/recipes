@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def settings():
-    from main.config import load_settings
+    from config import load_settings
 
     return load_settings()
 
@@ -27,8 +27,8 @@ def names(csv: str) -> list[str]:
 
 def library(context):
     if context.library is None:
-        from main.store import MemoryStore
-        from main.tools import LibraryTools
+        from store import MemoryStore
+        from tools import LibraryTools
 
         context.library = LibraryTools(MemoryStore())
     return context.library
@@ -70,7 +70,7 @@ def step_settings_field(context, field, value):
 
 @then("the settings object has a field for every line of .env.example and no other")
 def step_settings_match(context):
-    from main.config import ENV_NAMES, Settings
+    from config import ENV_NAMES, Settings
     from tests.offline_env import example_lines
 
     assert set(example_lines()) == set(ENV_NAMES.values()) and set(ENV_NAMES) == set(Settings.model_fields)
@@ -114,7 +114,7 @@ def step_late(context):
 
 @given("the tools are behind a stand-in for the Gateway")
 def step_behind_gateway(context):
-    from main.gateway_tools import GatewayLibrary
+    from gateway_tools import GatewayLibrary
     from tests.fakes import FakeGatewayClient
 
     context.gateway_client = FakeGatewayClient(library(context))
@@ -122,8 +122,8 @@ def step_behind_gateway(context):
 
 
 def build_agent(context, member):
-    from main.agent import build
-    from main.model import StubModel
+    from agent import build
+    from model import StubModel
 
     context.stub = StubModel(context.behaviour)
     gateway = getattr(context, "gateway", None)
@@ -135,7 +135,7 @@ def build_agent(context, member):
 
 @when('member "{member}" asks "{request}" and answers "{answer}"')
 def step_ask_and_answer(context, member, request, answer):
-    from main.agent import resume, start
+    from agent import resume, start
 
     build_agent(context, member)
     context.report = start(context.agent, context.run, request)
@@ -147,7 +147,7 @@ def step_ask_and_answer(context, member, request, answer):
 
 @when('member "{member}" asks "{request}"')
 def step_ask(context, member, request):
-    from main.agent import start
+    from agent import start
 
     build_agent(context, member)
     context.report = start(context.agent, context.run, request)
@@ -156,7 +156,7 @@ def step_ask(context, member, request):
 
 @when('the member answers "{answer}"')
 def step_answer(context, answer):
-    from main.agent import resume
+    from agent import resume
 
     context.report = resume(context.agent, context.run, {a["id"]: answer for a in context.report["approvals"]})
 
@@ -219,7 +219,7 @@ def step_no_holds(context, member):
 
 @then('the store has one row, with the request key of "{request_id}", "{member}" and "{book_id}"')
 def step_one_row(context, request_id, member, book_id):
-    from main.request_key import request_key
+    from request_key import request_key
 
     assert list(library(context).store.rows) == [(member, request_key(request_id, member, book_id))]
 
@@ -248,21 +248,21 @@ def step_placed(context, placed, duplicate):
 
 @then("the result has the shape of the tool's result model")
 def step_result_shape(context):
-    from main.contracts import TOOLS, parse_result
+    from contracts import TOOLS, parse_result
 
     assert isinstance(parse_result(context.tool, context.result), TOOLS[context.tool][2])
 
 
 @when("the tool definitions for the Gateway are built")
 def step_schema(context):
-    from main.contracts import tool_schema
+    from contracts import tool_schema
 
     context.schema = tool_schema()
 
 
 @then("each definition has the fields of the tool's pydantic model")
 def step_schema_fields(context):
-    from main.contracts import TOOLS
+    from contracts import TOOLS
 
     assert [t["name"] for t in context.schema] == list(TOOLS)
     for t in context.schema:
@@ -288,8 +288,8 @@ def step_schema_valid(context):
 def step_sandbox(context):
     from moto import mock_aws
 
-    import main.infra
-    from main.infra import Clients
+    import infra
+    from infra import Clients
     from tests.fakes import FakeAgentCore
 
     mock = mock_aws()
@@ -297,9 +297,9 @@ def step_sandbox(context):
     context.closers.append(mock.stop)
     context.aws = Clients.for_region("ca-central-1")
     context.aws.agentcore = FakeAgentCore()
-    saved = main.infra.BUILD
-    main.infra.BUILD = context.tmp
-    context.closers.append(lambda: setattr(main.infra, "BUILD", saved))
+    saved = infra.BUILD
+    infra.BUILD = context.tmp
+    context.closers.append(lambda: setattr(infra, "BUILD", saved))
     context.lines = []
 
 
@@ -311,7 +311,7 @@ def step_token(context):
 
 @when("the deploy runs")
 def step_deploy(context):
-    from main.infra import deploy
+    from infra import deploy
     from tests.offline_env import no_wait
 
     try:
@@ -361,7 +361,7 @@ def step_target(context, csv):
 def step_invoke_function(context, tool, arguments):
     import importlib.util
 
-    from main.infra import tools_zip
+    from infra import tools_zip
     from tests.fakes import lambda_context
 
     s = settings()
@@ -385,13 +385,13 @@ def step_function_books(context, csv):
 
 @then("the Runtime is created from the zip in the code bucket, with entry point agent_entry.py")
 def step_runtime(context):
-    from main.infra import CODE_KEY
+    from infra import CODE_KEY
 
     created = agentcore_calls(context, "CreateAgentRuntime")
     code = created[0]["agentRuntimeArtifact"]["codeConfiguration"]
     assert len(created) == 1 and code["entryPoint"] == ["agent_entry.py"] and code["code"]["s3"]["prefix"] == CODE_KEY
     body = context.aws.s3.get_object(Bucket=code["code"]["s3"]["bucket"], Key=CODE_KEY)["Body"].read()
-    assert "main/agent.py" in zipfile.ZipFile(io.BytesIO(body)).namelist()
+    assert "agent.py" in zipfile.ZipFile(io.BytesIO(body)).namelist()
 
 
 @then("the Runtime's configuration does not hold the course token")
@@ -416,8 +416,8 @@ def step_still_one(context):
 
 @given("a Runtime entry point on the stub model")
 def step_sessions(context):
-    from main.model import StubModel
-    from main.session import Sessions
+    from model import StubModel
+    from session import Sessions
 
     context.sessions = Sessions(settings(), StubModel(context.behaviour), library(context))
 
@@ -458,7 +458,7 @@ def step_own_role(context, name, setting):
     os.environ[setting] = context.aws.iam.create_role(RoleName=name, AssumeRolePolicyDocument=trust)["Role"]["Arn"]
 
 
-@when("clean_up.py runs")
+@when("scripts/clean_up.py runs")
 def step_clean_up(context, dry_run=False):
     import clean_up
     from tests.offline_env import no_wait
@@ -469,7 +469,7 @@ def step_clean_up(context, dry_run=False):
     context.exit_code = context.steps.report(log=context.lines.append)
 
 
-@when("clean_up.py runs with --dry-run")
+@when("scripts/clean_up.py runs with --dry-run")
 def step_clean_up_dry(context):
     step_clean_up(context, dry_run=True)
 
@@ -538,7 +538,7 @@ def step_command_no_input(context, argv):
 
 @when('the command "{argv}" runs')
 def step_command(context, argv):
-    done = subprocess.run([sys.executable, "-m", "main.run", *argv.split()], cwd=ROOT, env=dict(os.environ),
+    done = subprocess.run([sys.executable, "scripts/run.py", *argv.split()], cwd=ROOT, env=dict(os.environ),
                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
     context.exit_code, context.printed = done.returncode, done.stdout + done.stderr
 

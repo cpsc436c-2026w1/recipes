@@ -1,6 +1,6 @@
 @own_moto
 Feature: Extension: a runaway loop, stopped by its own limits and by the budget outside it
-  run_agent in ext-runaway-loop/agent_loop.py, the function a team copies, with a simulated clock and a stand-in for
+  run_agent in src/agent_loop.py, the function a team copies, with a simulated clock and a stand-in for
   the course LLM gateway's per-key budget and rate (fake_gateway.py). ext-runaway-loop/README.md, "Requirements":
   R60 to R70. Nothing here calls AWS, so no moto is started, and every network connection is refused.
 
@@ -64,7 +64,7 @@ Feature: Extension: a runaway loop, stopped by its own limits and by the budget 
 
   @R67
   Scenario: The extension's run
-    When ext-runaway-loop/loop_run.py runs with an EMF file in a temporary folder
+    When scripts/loop_run.py runs with an EMF file in a temporary folder
     Then the exit code is 0
     And the printed lines are:
       """

@@ -1,11 +1,11 @@
 Feature: Clean-up removes what the recipe made, and nothing else
-  clean_up.sh deletes the three tables, the Athena table and database of ext-nightly-report and, with BUCKET, the
+  scripts/clean_up.sh deletes the three tables, the Athena table and database of ext-nightly-report and, with BUCKET, the
   export and the Athena results in S3. README, "Requirements": R40 to R48.
 
   @R40
   Scenario: What a clean-up deletes
     Given the fake aws says every table is "ACTIVE"
-    When "clean_up.sh" runs against the fake aws
+    When "scripts/clean_up.sh" runs against the fake aws
     Then the exit code is 0
     And 1 call holds "delete-table --table-name recipe-trips "
     And 1 call holds "delete-table --table-name recipe-rider-trips "
@@ -16,7 +16,7 @@ Feature: Clean-up removes what the recipe made, and nothing else
 
   @R41
   Scenario: With BUCKET, the export and the Athena results go too
-    When "clean_up.sh" runs against the fake aws with BUCKET "my-bucket"
+    When "scripts/clean_up.sh" runs against the fake aws with BUCKET "my-bucket"
     Then the exit code is 0
     And 1 call holds "s3 rm --recursive --quiet s3://my-bucket/recipe/exports/"
     And 1 call holds "s3 rm --recursive --quiet s3://my-bucket/recipe/athena-results/"
@@ -24,7 +24,7 @@ Feature: Clean-up removes what the recipe made, and nothing else
 
   @R42
   Scenario: Without BUCKET nothing in S3 is touched, and the clean-up says so
-    When "clean_up.sh" runs against the fake aws
+    When "scripts/clean_up.sh" runs against the fake aws
     Then the exit code is 0
     And no call holds "s3 "
     And the output holds "BUCKET is not set, so nothing was deleted from S3"
@@ -34,7 +34,7 @@ Feature: Clean-up removes what the recipe made, and nothing else
   Scenario Outline: AWS refuses a step
     Given the fake aws says every table is "ACTIVE"
     And the fake aws refuses "<step>" with "<code>"
-    When "clean_up.sh" runs against the fake aws with BUCKET "my-bucket"
+    When "scripts/clean_up.sh" runs against the fake aws with BUCKET "my-bucket"
     Then the exit code is 1
     And the error output holds "FAILED: <what> was not deleted"
     And the error output holds "The clean-up is NOT complete"
@@ -51,7 +51,7 @@ Feature: Clean-up removes what the recipe made, and nothing else
   @R44
   Scenario Outline: What is already gone is not a failure
     Given the fake aws refuses "<step>" with "<code>"
-    When "clean_up.sh" runs against the fake aws
+    When "scripts/clean_up.sh" runs against the fake aws
     Then the exit code is 0
     And <n> printed lines hold "not found: already gone"
     And the error output does not hold "FAILED"
@@ -64,7 +64,7 @@ Feature: Clean-up removes what the recipe made, and nothing else
   @R45
   Scenario: A table that an earlier clean-up is still deleting
     Given the fake aws says every table is "DELETING"
-    When "clean_up.sh" runs against the fake aws
+    When "scripts/clean_up.sh" runs against the fake aws
     Then the exit code is 0
     And no call holds "dynamodb delete-table"
     And 3 calls hold "wait table-not-exists"
@@ -73,13 +73,13 @@ Feature: Clean-up removes what the recipe made, and nothing else
   @R46
   Scenario: Each deleted table is waited out
     Given the fake aws says every table is "ACTIVE"
-    When "clean_up.sh" runs against the fake aws
+    When "scripts/clean_up.sh" runs against the fake aws
     Then the call after each "dynamodb delete-table" is a "wait table-not-exists" for the same table
 
   @R47
   Scenario Outline: Something of this recipe is still there after the deletes
     Given the fake aws answers the last check "<check>" with "<name>"
-    When "clean_up.sh" runs against the fake aws
+    When "scripts/clean_up.sh" runs against the fake aws
     Then the exit code is 1
     And the error output holds "FAILED: still there: <what> <name>"
 
@@ -90,7 +90,7 @@ Feature: Clean-up removes what the recipe made, and nothing else
 
   @R47
   Scenario: The last checks ask for the exact names of this PREFIX
-    When "clean_up.sh" runs against the fake aws
+    When "scripts/clean_up.sh" runs against the fake aws
     Then 1 call holds "@=='recipe-trips' || @=='recipe-rider-trips' || @=='recipe-drivers'"
     And 1 call holds "DatabaseList[?Name=='recipe_lake']"
     And the output holds "(no table left)"

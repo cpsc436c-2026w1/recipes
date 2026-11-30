@@ -32,7 +32,7 @@ def _no_profile(monkeypatch):
 
 @pytest.fixture
 def handler():
-    """main/handler.py loaded inside moto, with the three tables of the dynamodb recipe and a few items."""
+    """src/handler.py loaded inside moto, with the three tables of the dynamodb recipe and a few items."""
     import boto3
     from moto import mock_aws
 
@@ -49,7 +49,7 @@ def handler():
                                "trip_id": {"S": f"h-{i}"}})
         for d in ("d-1", "d-2"):
             ddb.put_item(TableName="recipe-drivers", Item={"driver_id": {"S": d}, "status": {"S": "available"}})
-        spec = importlib.util.spec_from_file_location("handler", RECIPE / "main" / "handler.py")
+        spec = importlib.util.spec_from_file_location("handler", RECIPE / "src" / "handler.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         yield module
@@ -67,7 +67,7 @@ def dry(tmp_path):
     def _run(script, **extra):
         env = {k: v for k, v in os.environ.items() if not k.startswith("AWS_") and k not in ("KEEP", "DRY")}
         env |= {"DRY": "1", "PATH": f"{fake}:{os.environ['PATH']}", "TMPDIR": str(tmp_path), "ROLE_WAIT": "0"} | extra
-        p = subprocess.run(["bash", str(RECIPE / script), *(["--yes"] if script.endswith("clean_up.sh") else [])], env=env, capture_output=True, text=True, timeout=60)
+        p = subprocess.run(["bash", str(RECIPE / script), *(["--yes"] if script.endswith("scripts/clean_up.sh") else [])], env=env, capture_output=True, text=True, timeout=60)
         assert "was called under DRY=1" not in p.stderr, p.stderr
         assert p.returncode == 0, p.stdout + p.stderr
         return p.stdout

@@ -6,7 +6,7 @@ import pytest
 
 import duckdb
 
-from main.engine import QueryRefused, check_select
+from engine import QueryRefused, check_select
 
 
 @pytest.mark.parametrize("sql", [

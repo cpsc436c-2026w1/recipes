@@ -8,8 +8,8 @@ from moto import mock_aws
 from embed import StubEmbedder
 from enqueue import handler as enqueue
 from enqueue import message_for
-from main.config import Settings, load_items
-from main.infra import create_table
+from config import Settings, load_items
+from infra import create_table
 from worker import StandInVectors, create_queues, drain, handle, run_local, vector_index_body
 
 

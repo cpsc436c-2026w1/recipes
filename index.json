@@ -71,34 +71,34 @@
       ],
       "instruments": {
         "files": [
-          "main/hooks.py",
-          "main/contracts.py",
-          "main/agent.py",
-          "main/config.py",
-          "main/request_key.py",
-          "main/tracing.py",
-          "main/gateway_tools.py",
-          "main/infra.py",
-          "main/session.py",
-          "runtime/agent_entry.py",
-          "tools_lambda/handler.py",
+          "src/hooks.py",
+          "src/contracts.py",
+          "src/agent.py",
+          "src/config.py",
+          "src/request_key.py",
+          "src/tracing.py",
+          "src/gateway_tools.py",
+          "scripts/infra.py",
+          "src/session.py",
+          "src/runtime/agent_entry.py",
+          "src/tools_lambda/handler.py",
           "evals/task.py",
           "evals/scoring.py",
-          "clean_up.py",
+          "scripts/clean_up.py",
           ".env.example",
-          "ext-sdk-lambda/handler.py",
-          "ext-sdk-lambda/agent_strands.py",
-          "ext-sdk-lambda/agent_pydantic.py",
-          "ext-sdk-lambda/caps.py",
-          "ext-sdk-lambda/toollog.py",
-          "ext-sdk-lambda/verdict.py",
-          "ext-sdk-lambda/engine.py",
-          "ext-sdk-lambda/sqlcheck.py",
-          "ext-sdk-lambda/deploy.py",
-          "ext-sdk-lambda/clean_up.py",
-          "ext-sdk-lambda/invoke_url.py",
-          "ext-sdk-lambda/trip_eval.py",
-          "ext-sdk-lambda/.env.example"
+          "src/handler.py",
+          "src/agent_strands.py",
+          "src/agent_pydantic.py",
+          "src/caps.py",
+          "src/toollog.py",
+          "src/verdict.py",
+          "src/engine.py",
+          "src/sqlcheck.py",
+          "scripts/deploy.py",
+          "scripts/clean_up_sdk_lambda.py",
+          "scripts/invoke_url.py",
+          "evals/trip_eval.py",
+          ".env.sdk_lambda.example"
         ]
       },
       "validates": {
@@ -110,10 +110,10 @@
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
         "eval": "uv run --env-file .env.example inspect eval evals/task.py",
-        "run_offline": "uv run --env-file .env.example python -m main.run ask --model stub --yes",
-        "run": "uv run --env-file .env python -m main.run deploy",
-        "invoke": "uv run --env-file .env python -m main.invoke",
-        "clean": "uv run --env-file .env python clean_up.py --yes"
+        "run_offline": "uv run --env-file .env.example python scripts/run.py ask --model stub --yes",
+        "run": "uv run --env-file .env python scripts/run.py deploy",
+        "invoke": "uv run --env-file .env python scripts/invoke.py",
+        "clean": "uv run --env-file .env python scripts/clean_up.py --yes"
       },
       "cost_one_run": "under one cent in AWS charges (assumed from the AgentCore price list, not measured); model calls count against the course LLM gateway budget, at most MAX_MODEL_CALLS per request",
       "region": "ca-central-1",
@@ -206,29 +206,29 @@
       ],
       "instruments": {
         "files": [
-          "main/handler.py",
-          "main/infra.py",
-          "main/sql/create_table.sql",
-          "main/sql/current_view.sql",
-          "main/sql/freshness.sql",
-          "ext-lag-alarm/lag.py",
-          "ext-rollback-or-schema/rollback.py",
-          "ext-rollback-or-schema/schema_change.py",
-          "ext-maintenance/maintenance.py",
-          "ext-maintenance/compact_days.py",
-          "ext-maintenance/nightly_ops.py",
-          "ext-maintenance/land_parquet.py",
-          "ext-maintenance/clean_up.py",
-          "ext-scheduled-merge/merge_run.py",
-          "ext-scheduled-merge/merge.py",
-          "ext-scheduled-merge/sql/trips_source.sql",
-          "ext-scheduled-merge/sql/merge_trips.sql",
-          "ext-scheduled-merge/sql/rebuild_counts.sql",
-          "ext-scheduled-merge/sql/athena_tables.sql",
-          "ext-scheduled-merge/live_run.py",
-          "ext-scheduled-merge/clean_up.py",
-          "main/jobs.py",
-          "clean_up.py"
+          "src/handler.py",
+          "scripts/infra.py",
+          "scripts/sql/create_table.sql",
+          "scripts/sql/current_view.sql",
+          "scripts/sql/freshness.sql",
+          "scripts/lag.py",
+          "scripts/rollback.py",
+          "scripts/schema_change.py",
+          "scripts/maintenance.py",
+          "src/compact_days.py",
+          "scripts/nightly_ops.py",
+          "sim/land_parquet.py",
+          "scripts/clean_up_maintenance.py",
+          "src/merge_run.py",
+          "scripts/merge.py",
+          "src/sql/trips_source.sql",
+          "src/sql/merge_trips.sql",
+          "src/sql/rebuild_counts.sql",
+          "src/sql/athena_tables.sql",
+          "scripts/live_run.py",
+          "scripts/clean_up_scheduled_merge.py",
+          "scripts/jobs.py",
+          "scripts/clean_up.py"
         ]
       },
       "validates": {
@@ -239,19 +239,19 @@
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python -m main.run --target aws",
-        "run_offline": "uv run python -m main.run",
-        "clean": "uv run python clean_up.py --yes"
+        "run": "uv run python scripts/run.py --target aws",
+        "run_offline": "uv run python scripts/run.py",
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
       "cost_one_run": "under 0.01 USD (assumed from the AWS bulk price lists, ca-central-1, read 2026-11-13: Firehose Direct PUT to Iceberg 0.083 USD per GB, Athena 5.50 USD per TB of Data scanned with a 10 MB minimum per query); not measured",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
         "name_prefix_env": "PREFIX",
-        "roles_least_privilege": "main/infra.py role_policies",
+        "roles_least_privilege": "scripts/infra.py role_policies",
         "append_only_change_log": true,
         "one_sql_text": true,
-        "columns_in_three_places": "main/handler.py ITEM_FIELDS, main/sql/create_table.sql, main/lake.py iceberg_schema (tests/test_schema.py)",
+        "columns_in_three_places": "src/handler.py ITEM_FIELDS, scripts/sql/create_table.sql, sim/local_lake.py iceberg_schema (tests/test_schema.py)",
         "tests_offline": true,
         "schedules_removed_by_clean_up": true
       },
@@ -295,34 +295,34 @@
       ],
       "instruments": {
         "files": [
-          "main/trips.py",
-          "main/race.py",
-          "ext-idempotent-retry/tips.py",
-          "clean_up.py"
+          "src/trips.py",
+          "scripts/race.py",
+          "src/tips.py",
+          "scripts/clean_up.py"
         ]
       },
       "validates": {
         "command": "uv run pytest -q",
-        "shows": "without a condition both clients are told yes; with it exactly one wins in every round and the table holds the winner; a retry after a lost reply adds the tip once; clean_up.py removes both tables"
+        "shows": "without a condition both clients are told yes; with it exactly one wins in every round and the table holds the winner; a retry after a lost reply adds the tip once; scripts/clean_up.py removes both tables"
       },
       "commands": {
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python main/run.py --target aws",
-        "run_local": "uv run python main/run.py --target local",
-        "clean": "uv run python clean_up.py --yes"
+        "run": "uv run python scripts/run.py --target aws",
+        "run_local": "uv run python scripts/run.py --target local",
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
       "cost_one_run": "under 0.001 USD, from the price list (DynamoDB on-demand 0.6875 USD per million writes, 0.1375 USD per million reads); not measured",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
         "name_prefix_env": "PREFIX",
-        "names_built_in": "main/trips.py table_name(), ext-idempotent-retry/tips.py requests_table_name()",
+        "names_built_in": "src/trips.py table_name(), src/tips.py requests_table_name()",
         "every_shared_write_conditional": "version = :seen",
-        "race_forced_by": "threading.Barrier in main/race.py",
+        "race_forced_by": "threading.Barrier in scripts/race.py",
         "request_id_made_by": "the client, once per user action, reused on every retry",
-        "offline_tests": "moto; main/local.py serialises each call as DynamoDB serialises writes to one item"
+        "offline_tests": "moto; sim/local.py serialises each call as DynamoDB serialises writes to one item"
       },
       "folder": "concurrency-correctness",
       "readme": "concurrency-correctness/README.md"
@@ -486,46 +486,46 @@
       ],
       "instruments": {
         "files": [
-          "main/sqlcheck.py",
-          "main/engine.py",
-          "main/chat.py",
-          "main/model.py",
-          "main/traces.py",
-          "ext-answer-cache/cache.py",
-          "ext-guardrails-redteam/guards.py",
-          "ext-guardrails-redteam/redteam.py",
-          "ext-guardrails-redteam/comments_tool.py",
-          "ext-guardrails-redteam/comments_chat.py",
-          "ext-guardrails-redteam/comment_redteam.py",
-          "ext-trace-alarms/spans.py",
-          "ext-trace-alarms/alarms.py",
-          "ext-trace-alarms/analyze.py",
-          "ext-feedback/feedback.py",
-          "ext-shiny-app/app.py",
-          "ext-shiny-app/source.py",
-          "ext-shiny-app/client.py",
-          "ext-shiny-app/fargate/deploy.sh",
-          "ext-athena-engine/athena_engine.py",
-          "ext-athena-engine/query_fn.py",
-          "ext-athena-engine/chat_athena.py",
-          "ext-athena-engine/deploy.py",
-          "ext-athena-engine/trip_counts.py"
+          "src/sqlcheck.py",
+          "src/engine.py",
+          "src/chat.py",
+          "src/model.py",
+          "src/traces.py",
+          "src/cache.py",
+          "src/guards.py",
+          "scripts/redteam.py",
+          "src/comments_tool.py",
+          "src/comments_chat.py",
+          "scripts/comment_redteam.py",
+          "src/spans.py",
+          "src/alarms.py",
+          "scripts/analyze.py",
+          "src/feedback.py",
+          "src/app.py",
+          "src/source.py",
+          "src/client.py",
+          "scripts/fargate_deploy.sh",
+          "src/athena_engine.py",
+          "src/query_fn.py",
+          "src/chat_athena.py",
+          "scripts/deploy.py",
+          "scripts/trip_counts.py"
         ]
       },
       "validates": {
-        "command": "uv run pytest -q && uv run python ext-guardrails-redteam/redteam.py --model stub && uv run python ext-guardrails-redteam/redteam.py --model stub --cases all --runs 3",
+        "command": "uv run pytest -q && uv run python scripts/redteam.py --model stub && uv run python scripts/redteam.py --model stub --cases all --runs 3",
         "shows": "the SQL check refuses writes and file reads, the reply's number equals the DuckDB rows, traces are written, and the red-team log counts attacks that got through and normal questions refused; with the rider comments, typed attacks and attacks in data rows apart, and the verdict of the eval comment-attacks"
       },
       "commands": {
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python -m main.run --target aws",
-        "run_offline": "uv run python -m main.run --target local --model stub",
-        "app_offline": "APP_MODEL=stub uv run shiny run ext-shiny-app/app.py --port 8000",
-        "clean": "uv run python clean_up.py --yes"
+        "run": "uv run python scripts/run.py --target aws",
+        "run_offline": "uv run python scripts/run.py --target local --model stub",
+        "app_offline": "APP_MODEL=stub uv run shiny run src/app.py --port 8000",
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
-      "cost_one_run": "0.000287 CAD of gateway budget for the six questions (measured, output/main-gateway.txt); DynamoDB writes far below one cent (AWS price list); alarms 0.10 USD per alarm-month and metrics 0.30 USD per metric-month while they exist (AWS bulk price list, ca-central-1, published 2026-11-04)",
+      "cost_one_run": "0.000287 CAD of gateway budget for the six questions (measured, evidence/main-gateway.txt); DynamoDB writes far below one cent (AWS price list); alarms 0.10 USD per alarm-month and metrics 0.30 USD per metric-month while they exist (AWS bulk price list, ca-central-1, published 2026-11-04)",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
@@ -587,19 +587,19 @@
       ],
       "instruments": {
         "files": [
-          "main/run.sh",
-          "ext-riders-and-drivers/run.sh",
-          "ext-nightly-report/run.sh",
-          "ext-vector-search/run.sh",
-          "ext-vector-search/vectors.py",
-          "ext-vector-search/vectors.json",
-          "ext-nearby/run.sh",
-          "ext-nearby/nearby.py",
-          "ext-nearby/clean_up.py",
-          "ext-nearby/sim/generate.py",
-          "ext-nearby/scripts/tags.py",
-          "lib.sh",
-          "clean_up.sh"
+          "scripts/run.sh",
+          "scripts/run_riders_and_drivers.sh",
+          "scripts/run_nightly_report.sh",
+          "scripts/run_vector_search.sh",
+          "scripts/vectors.py",
+          "sim/vectors.json",
+          "scripts/run_nearby.sh",
+          "scripts/nearby.py",
+          "scripts/clean_up.py",
+          "sim/generate.py",
+          "scripts/tags.py",
+          "scripts/lib.sh",
+          "scripts/clean_up.sh"
         ]
       },
       "validates": {
@@ -610,17 +610,17 @@
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "bash main/run.sh",
-        "dry_run": "DRY=1 bash main/run.sh",
-        "clean": "bash clean_up.sh --yes"
+        "run": "bash scripts/run.sh",
+        "dry_run": "DRY=1 bash scripts/run.sh",
+        "clean": "bash scripts/clean_up.sh --yes"
       },
-      "cost_one_run": "well under 0.01 USD per scenario (measured units in output/, AWS price list ca-central-1)",
+      "cost_one_run": "well under 0.01 USD per scenario (measured units in evidence/, AWS price list ca-central-1)",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
         "name_prefix_env": "PREFIX",
         "every_racing_write_conditional": true,
-        "names_built_in": "lib.sh"
+        "names_built_in": "scripts/lib.sh"
       },
       "folder": "dynamodb",
       "readme": "dynamodb/README.md"
@@ -668,31 +668,31 @@
       ],
       "instruments": {
         "files": [
-          "main/bm25.py",
-          "main/vector.py",
-          "main/fusion.py",
-          "main/evaluate.py",
-          "main/answer.py",
-          "main/opensearch_store.py",
-          "data/queries.jsonl",
-          "ext-filters/filters.py",
-          "ext-model-routing/router.py",
-          "ext-model-routing/routing_eval.py"
+          "src/bm25.py",
+          "src/vector.py",
+          "src/fusion.py",
+          "scripts/evaluate.py",
+          "src/answer.py",
+          "src/opensearch_store.py",
+          "evals/queries.jsonl",
+          "src/filters.py",
+          "src/router.py",
+          "scripts/routing_eval.py"
         ]
       },
       "validates": {
-        "command": "uv run pytest -q && uv run python -m main.run",
+        "command": "uv run pytest -q && uv run python scripts/run.py",
         "shows": "a table of recall@5 and MRR per method and query kind in which hybrid is at least as good as each single method, and an answer table of correct and grounded replies"
       },
       "commands": {
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python -m main.run --backend opensearch --embedder gateway --answers gateway",
-        "run_offline": "uv run python -m main.run",
-        "clean": "uv run python clean_up.py --yes"
+        "run": "uv run python scripts/run.py --backend opensearch --embedder gateway --answers gateway",
+        "run_offline": "uv run python scripts/run.py",
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
-      "cost_one_run": "gateway: 0.000246 CAD (measured, output/eval-gateway.txt); OpenSearch Serverless: 0.266 USD per OCU-hour for indexing and for search (AWS bulk price list, ca-central-1, published 2026-11-12), at most about 0.36 USD for a 10-minute run and the 10 idle minutes before scale to zero (4 OCU, an upper bound; run length assumed)",
+      "cost_one_run": "gateway: 0.000246 CAD (measured, evidence/eval-gateway.txt); OpenSearch Serverless: 0.266 USD per OCU-hour for indexing and for search (AWS bulk price list, ca-central-1, published 2026-11-12), at most about 0.36 USD for a 10-minute run and the 10 idle minutes before scale to zero (4 OCU, an upper bound; run length assumed)",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
@@ -755,30 +755,30 @@
       ],
       "instruments": {
         "files": [
-          "layout.py",
-          "experiment.py",
-          "backends.py",
-          "store.py",
-          "summary.sql",
-          "duckdb_fn/handler.py",
-          "function.py",
-          "report_lines.py",
+          "scripts/layout.py",
+          "scripts/experiment.py",
+          "scripts/backends.py",
+          "scripts/store.py",
+          "scripts/summary.sql",
+          "src/handler.py",
+          "scripts/function.py",
+          "scripts/report_lines.py",
           "experiments/lake-layout.md"
         ]
       },
       "validates": {
         "command": "uv run pytest -q && uv run behave",
-        "shows": "the growth rule and spend bound pick the sizes, the statements carry the layouts' properties, every run is stored with its billed MB and exclusion, and summary.sql gives medians, IQR overlap marks and costs"
+        "shows": "the growth rule and spend bound pick the sizes, the statements carry the layouts' properties, every run is stored with its billed MB and exclusion, and scripts/summary.sql gives medians, IQR overlap marks and costs"
       },
       "commands": {
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python experiment.py build && uv run python experiment.py run && uv run python experiment.py summary",
-        "run_offline": "uv run python experiment.py build --offline && uv run python experiment.py run --offline && uv run python experiment.py summary --offline",
-        "clean": "uv run python clean_up.py --yes"
+        "run": "uv run python scripts/experiment.py build && uv run python scripts/experiment.py run && uv run python scripts/experiment.py summary",
+        "run_offline": "uv run python scripts/experiment.py build --offline && uv run python scripts/experiment.py run --offline && uv run python scripts/experiment.py summary --offline",
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
-      "cost_one_run": "measured 2026-11-23 (sizes 1, 8 and 32 copies): Athena 0.33 USD and Lambda 0.0035 USD for the run that is the result, under 0.67 USD (0.97 CAD) for both runs with S3 (output/live.txt); before the run, computed from the course price sheet (ca-central-1, 2026-11-18) at the assumed sizes 1, 4 and 16 copies: about 0.52 USD (0.76 CAD) estimated, at most 2.19 USD (3.18 CAD); MAX_USD (default 2.00) bounds the Athena part before the final tables are built",
+      "cost_one_run": "measured 2026-11-23 (sizes 1, 8 and 32 copies): Athena 0.33 USD and Lambda 0.0035 USD for the run that is the result, under 0.67 USD (0.97 CAD) for both runs with S3 (evidence/live.txt); before the run, computed from the course price sheet (ca-central-1, 2026-11-18) at the assumed sizes 1, 4 and 16 copies: about 0.52 USD (0.76 CAD) estimated, at most 2.19 USD (3.18 CAD); MAX_USD (default 2.00) bounds the Athena part before the final tables are built",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
@@ -854,28 +854,28 @@
       ],
       "instruments": {
         "files": [
-          "main/handler.py",
-          "main/run.sh",
-          "lib.sh",
-          "clean_up.sh",
-          "clean_up.py",
-          "ext-redeploy/run.sh",
-          "ext-metrics/run.sh",
-          "ext-dashboard-page/page.py",
-          "ext-dashboard-page/page.html",
-          "ext-dashboard-page/refresh.py",
-          "ext-dashboard-page/deploy.py",
-          "ext-dashboard-page/run.sh",
-          "ext-dashboard-page/load_counts.py",
-          "ext-dashboard-page/serve_local.py",
-          "ext-dashboard-page/bench.py",
-          "ext-dashboard-page/slots.py",
-          "ext-read-path/read_path.py",
-          "ext-read-path/report_lines.py",
-          "ext-read-path/writer.py",
-          "ext-read-path/summary.sql",
-          "ext-read-path/variants.toml",
-          "ext-read-path/run.sh",
+          "src/handler.py",
+          "scripts/run.sh",
+          "scripts/lib.sh",
+          "scripts/clean_up.sh",
+          "scripts/clean_up.py",
+          "scripts/run_redeploy.sh",
+          "scripts/run_metrics.sh",
+          "src/page.py",
+          "src/page.html",
+          "src/refresh.py",
+          "scripts/deploy.py",
+          "scripts/run_dashboard_page.sh",
+          "sim/load_counts.py",
+          "sim/serve_local.py",
+          "scripts/bench.py",
+          "src/slots.py",
+          "scripts/read_path.py",
+          "scripts/report_lines.py",
+          "sim/writer.py",
+          "scripts/summary.sql",
+          "scripts/variants.toml",
+          "scripts/run_read_path.sh",
           "experiments/read-path.md"
         ]
       },
@@ -887,11 +887,11 @@
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "bash main/run.sh",
-        "dry_run": "DRY=1 bash main/run.sh",
-        "clean": "bash clean_up.sh"
+        "run": "bash scripts/run.sh",
+        "dry_run": "DRY=1 bash scripts/run.sh",
+        "clean": "bash scripts/clean_up.sh"
       },
-      "cost_one_run": "well under 0.01 USD (Lambda 0.20 USD per million requests and 0.0000133334 USD per GB-second, arm64, AWS price list ca-central-1; units measured in output/main.txt)",
+      "cost_one_run": "well under 0.01 USD (Lambda 0.20 USD per million requests and 0.0000133334 USD per GB-second, arm64, AWS price list ca-central-1; units measured in evidence/main.txt)",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
@@ -957,14 +957,14 @@
       ],
       "instruments": {
         "files": [
-          "main/emf.py",
-          "main/alarms.py",
-          "main/limits.py",
-          "main/dashboard.py",
-          "main/alarm_eval.py",
-          "main/fire.py",
-          "ext-runaway-loop/agent_loop.py",
-          "clean_up.py"
+          "src/emf.py",
+          "scripts/alarms.py",
+          "scripts/limits.py",
+          "scripts/dashboard.py",
+          "sim/alarm_eval.py",
+          "scripts/fire.py",
+          "src/agent_loop.py",
+          "scripts/clean_up.py"
         ]
       },
       "validates": {
@@ -975,11 +975,11 @@
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python main/run.py --target aws",
-        "run_offline": "uv run python main/run.py --target local",
-        "fire": "uv run python main/fire.py --target aws",
-        "fire_synthetic": "uv run python main/fire.py --target aws --synthetic",
-        "clean": "uv run python clean_up.py --yes"
+        "run": "uv run python scripts/run.py --target aws",
+        "run_offline": "uv run python scripts/run.py --target local",
+        "fire": "uv run python scripts/fire.py --target aws",
+        "fire_synthetic": "uv run python scripts/fire.py --target aws --synthetic",
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
       "cost_one_run": "cents when cleaned up the same day: 5 standard alarms at 0.10 USD per alarm metric month and up to 12 custom metrics at 0.30 USD per metric-month, both prorated by the hour (AWS bulk price list ca-central-1, published 2026-11-04, read 2026-11-13); EMF log ingestion 0.55 USD per GB; 12 Lambda requests; a budget without actions is free (AWS Budgets pricing page); one dashboard inside the free three of up to 50 metrics (AWS bulk price list, read 2026-11-13)",
       "region": "ca-central-1",
@@ -1030,10 +1030,10 @@
       ],
       "instruments": {
         "files": [
-          "main/call_gateway.py",
-          "ext-deploy/src/gateway/",
-          "ext-deploy/infra/template.yaml",
-          "ext-deploy/infra/iam/"
+          "scripts/call_gateway.py",
+          "src/model-gateway/src/gateway/",
+          "src/model-gateway/infra/template.yaml",
+          "src/model-gateway/infra/iam/"
         ]
       },
       "validates": {
@@ -1044,10 +1044,10 @@
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python main/call_gateway.py",
+        "run": "uv run python scripts/call_gateway.py",
         "clean": ""
       },
-      "cost_one_run": "the tokens of one short chat on your key's budget: 0.000002 CAD for 18 tokens in and 2 out (measured 2026-11-12, output/main.txt); no AWS resources",
+      "cost_one_run": "the tokens of one short chat on your key's budget: 0.000002 CAD for 18 tokens in and 2 out (measured 2026-11-12, evidence/main.txt); no AWS resources",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
@@ -1103,29 +1103,29 @@
       ],
       "instruments": {
         "files": [
-          "main/probe.py",
-          "main/endpoint.py",
-          "main/compare.py",
-          "ext-streaming/streaming.py",
-          "ext-reply-control/reply_control.py",
-          "ext-tool-calls/tool_calls.py",
-          "ext-structured-output/structured_output.py",
-          "ext-prompt-cache/prompt_cache.py",
-          "ext-embeddings/embeddings.py"
+          "scripts/probe.py",
+          "scripts/endpoint.py",
+          "scripts/compare.py",
+          "scripts/streaming.py",
+          "scripts/reply_control.py",
+          "scripts/tool_calls.py",
+          "scripts/structured_output.py",
+          "scripts/prompt_cache.py",
+          "scripts/embeddings.py"
         ]
       },
       "validates": {
         "command": "uv run pytest -q",
-        "shows": "against a fake endpoint: every probe says yes where the feature works and no where it does not, rows come in the order of output/, a wrong key stops the run with exit code 1, and the key never reaches the screen or the JSON file"
+        "shows": "against a fake endpoint: every probe says yes where the feature works and no where it does not, rows come in the order of evidence/, a wrong key stops the run with exit code 1, and the key never reaches the screen or the JSON file"
       },
       "commands": {
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python main/probe.py",
+        "run": "uv run python scripts/probe.py",
         "clean": ""
       },
-      "cost_one_run": "15,426 input and 707 output tokens for every group on two chat models and one embedding model through the course LLM gateway; about 0.0013 CAD (output/all-probes-gateway-2026-11-14.txt, and the gateway's spend report in output/main-gateway-2026-11-14.txt)",
+      "cost_one_run": "15,426 input and 707 output tokens for every group on two chat models and one embedding model through the course LLM gateway; about 0.0013 CAD (evidence/all-probes-gateway-2026-11-14.txt, and the gateway's spend report in evidence/main-gateway-2026-11-14.txt)",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
@@ -1183,11 +1183,11 @@
       ],
       "instruments": {
         "files": [
-          "main/history.py",
-          "main/tables.py",
-          "ext-answer-cache/answer_cache.py",
-          "ext-traces/trace_store.py",
-          "clean_up.py"
+          "src/history.py",
+          "scripts/tables.py",
+          "src/answer_cache.py",
+          "src/trace_store.py",
+          "scripts/clean_up.py"
         ]
       },
       "validates": {
@@ -1198,9 +1198,9 @@
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python main/run.py --target aws",
-        "run_offline": "uv run python main/run.py --target local",
-        "clean": "uv run python clean_up.py --yes"
+        "run": "uv run python scripts/run.py --target aws",
+        "run_offline": "uv run python scripts/run.py --target local",
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
       "cost_one_run": "far below one cent: a few dozen DynamoDB on-demand requests for all three scripts (unchecked: counted from the code); ca-central-1 on demand 0.6875 USD per million write request units, 0.1375 USD per million read request units, first 25 GB-months of storage free (AWS bulk price list https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/current/ca-central-1/index.csv, published 2026-11-11, read 2026-11-13)",
       "region": "ca-central-1",
@@ -1263,14 +1263,14 @@
       ],
       "instruments": {
         "files": [
-          "main/server.py",
-          "main/engine.py",
-          "main/auth.py",
-          "main/client.py",
-          "ext-confirmed-write/confirm.py",
-          "ext-confirmed-write/store.py",
-          "ext-confirmed-write/write_server.py",
-          "ext-confirmed-write/approve.py"
+          "src/server.py",
+          "src/engine.py",
+          "src/auth.py",
+          "scripts/client.py",
+          "src/confirm.py",
+          "src/store.py",
+          "src/write_server.py",
+          "scripts/approve.py"
         ]
       },
       "validates": {
@@ -1281,9 +1281,9 @@
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python -m main.server",
-        "run_client": "uv run python -m main.client",
-        "clean": "uv run python clean_up.py --yes"
+        "run": "uv run python src/server.py",
+        "run_client": "uv run python scripts/client.py",
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
       "cost_one_run": "0: runs on a laptop; no model calls and no AWS resources",
       "region": "ca-central-1",
@@ -1339,12 +1339,12 @@
       ],
       "instruments": {
         "files": [
-          "main/router.py",
-          "main/paths.py",
-          "main/app.py",
-          "main/model.py",
-          "ext-eval/routing_eval.py",
-          "ext-eval/labelled.jsonl"
+          "src/router.py",
+          "src/paths.py",
+          "src/app.py",
+          "src/model.py",
+          "evals/routing_eval.py",
+          "evals/labelled.jsonl"
         ]
       },
       "validates": {
@@ -1355,11 +1355,11 @@
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python -m main.run --model gateway",
-        "run_offline": "uv run python -m main.run",
-        "clean": "uv run python clean_up.py --yes"
+        "run": "uv run python scripts/run.py --model gateway",
+        "run_offline": "uv run python scripts/run.py",
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
-      "cost_one_run": "0.000304 CAD of gateway budget for the six main requests and 0.0035 CAD for the eval (measured 2026-11-12, output/main-gateway.txt and output/eval-gateway.md); no AWS resources",
+      "cost_one_run": "0.000304 CAD of gateway budget for the six main requests and 0.0035 CAD for the eval (measured 2026-11-12, evidence/main-gateway.txt and evidence/eval-gateway.md); no AWS resources",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
@@ -1412,7 +1412,7 @@
         "course LLM gateway"
       ],
       "secondary": [
-        "static HTML page (skeleton/page.py)",
+        "static HTML page (src/skeleton/page.py)",
         "DuckDB as the offline stand-in for Athena",
         "moto as the offline stand-in for AWS"
       ],
@@ -1444,39 +1444,39 @@
       ],
       "instruments": {
         "files": [
-          "skeleton/events.py",
-          "skeleton/number.py",
-          "skeleton/config.py",
-          "skeleton/aws.py",
-          "rep-lakehouse-first/lakehouse.py",
-          "rep-operational-first/handler.py",
-          "rep-operational-first/operational.py",
-          "rep-genai-first/genai.py",
-          "rep-genai-first/lake_example.py",
-          "clean_up.py",
-          "ext-backfill/backfill.py",
-          "ext-backfill/statements.py",
-          "ext-backfill/engines.py",
-          "ext-backfill/dynamo_load.py",
-          "ext-backfill/history.toml",
-          "ext-backfill/clean_up.py",
+          "src/skeleton/events.py",
+          "src/skeleton/number.py",
+          "src/skeleton/config.py",
+          "src/skeleton/aws.py",
+          "scripts/lakehouse.py",
+          "src/handler.py",
+          "scripts/operational.py",
+          "src/genai.py",
+          "scripts/lake_example.py",
+          "scripts/clean_up.py",
+          "scripts/backfill.py",
+          "scripts/statements.py",
+          "scripts/engines.py",
+          "scripts/dynamo_load.py",
+          "scripts/history.toml",
+          "scripts/clean_up_backfill.py",
           "scripts/tags.py",
           "scripts/lake.py"
         ]
       },
       "validates": {
         "command": "uv run pytest -q",
-        "shows": "every representative gives the same number as plain Python on the same updates; copies are not counted; the assistant's tool only reads; clean_up.py removes everything"
+        "shows": "every representative gives the same number as plain Python on the same updates; copies are not counted; the assistant's tool only reads; scripts/clean_up.py removes everything"
       },
       "commands": {
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python rep-lakehouse-first/run.py --target aws",
-        "run_offline": "uv run python rep-lakehouse-first/run.py",
-        "clean": "uv run python clean_up.py --yes"
+        "run": "uv run python scripts/run_lakehouse_first.py --target aws",
+        "run_offline": "uv run python scripts/run_lakehouse_first.py",
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
-      "cost_one_run": "under 0.05 USD for all three representatives (sum of AWS bulk price list rates, ca-central-1, read 2026-11-13; not measured); the Kinesis shard bills 0.0165 USD per hour until clean_up.py runs",
+      "cost_one_run": "under 0.05 USD for all three representatives (sum of AWS bulk price list rates, ca-central-1, read 2026-11-13; not measured); the Kinesis shard bills 0.0165 USD per hour until scripts/clean_up.py runs",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
@@ -1542,18 +1542,18 @@
       ],
       "instruments": {
         "files": [
-          "main/program.py",
-          "main/metric.py",
-          "main/optimize.py",
-          "main/report.py",
-          "main/models.py",
-          "main/data.py",
-          "ext-gepa-direct/optimize_direct.py",
-          "ext-eval-matrix/matrix.py",
-          "ext-eval-matrix/groups.py",
-          "ext-eval-matrix/score.py",
-          "ext-eval-matrix/templates.py",
-          "ext-eval-matrix/rides.py"
+          "src/program.py",
+          "scripts/metric.py",
+          "scripts/optimize.py",
+          "scripts/report.py",
+          "src/models.py",
+          "src/data.py",
+          "scripts/optimize_direct.py",
+          "scripts/matrix.py",
+          "scripts/groups.py",
+          "scripts/score.py",
+          "src/templates.py",
+          "src/rides.py"
         ]
       },
       "validates": {
@@ -1564,13 +1564,13 @@
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python -m main.run --target gateway",
-        "run_offline": "uv run python -m main.run",
-        "run_matrix_rides": "uv run python ext-eval-matrix/matrix.py --case rides",
-        "run_live_rides": "bash ext-eval-matrix/run_live.sh",
-        "clean": "uv run python clean_up.py --yes"
+        "run": "uv run python scripts/run.py --target gateway",
+        "run_offline": "uv run python scripts/run.py",
+        "run_matrix_rides": "uv run python scripts/matrix.py --case rides",
+        "run_live_rides": "bash scripts/run_live.sh",
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
-      "cost_one_run": "0 offline (stub); 0.0099 CAD through the course LLM gateway with the defaults and 0.0063 CAD for the matrix (measured 2026-11-12, output/main-gateway and output/ext-eval-matrix-gateway); the rides matrix 0.0141 CAD (measured 2026-11-23 on the gateway, 16,384 output tokens asked for each call, output/ext-eval-matrix-rides-gateway); capped by --max-cad",
+      "cost_one_run": "0 offline (stub); 0.0099 CAD through the course LLM gateway with the defaults and 0.0063 CAD for the matrix (measured 2026-11-12, evidence/main-gateway and evidence/ext-eval-matrix-gateway); the rides matrix 0.0141 CAD (measured 2026-11-23 on the gateway, 16,384 output tokens asked for each call, evidence/ext-eval-matrix-rides-gateway); capped by --max-cad",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
@@ -1581,10 +1581,10 @@
           "KB_MCP_TOKEN"
         ],
         "test_split_only_in": [
-          "main/report.py",
-          "main/run.py after optimize()",
-          "ext-gepa-direct/optimize_direct.py after optimize()",
-          "ext-eval-matrix/matrix.py"
+          "scripts/report.py",
+          "scripts/run.py after optimize()",
+          "scripts/optimize_direct.py after optimize()",
+          "scripts/matrix.py"
         ],
         "spend_cap_flags": [
           "--max-metric-calls",
@@ -1642,14 +1642,14 @@
       ],
       "instruments": {
         "files": [
-          "pipeline/check.py",
-          "pipeline/control.py",
-          "pipeline/sweep.py",
-          "pipeline/etl_job.py",
-          "pipeline/athena_load.py",
-          "pipeline/local_load.py",
+          "src/check.py",
+          "src/control.py",
+          "src/sweep.py",
+          "src/etl_job.py",
+          "src/athena_load.py",
+          "sim/local_load.py",
           "scripts/etl.py",
-          "clean_up.py",
+          "scripts/clean_up.py",
           "scripts/tags.py",
           "scripts/lake.py",
           "scripts/run_log.py"
@@ -1664,7 +1664,7 @@
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
         "run": "bash scripts/live_run.sh",
-        "clean": "uv run python clean_up.py --yes"
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
       "cost_one_run": "about 0.025 USD (0.036 CAD) for an hour of files checked and one Glue load (191 DPU-seconds, measured 2026-11-23); 3.47 USD for 30 days at 4 Glue runs a day, 1.06 with Athena",
       "region": "ca-central-1",
@@ -1750,7 +1750,7 @@
           "scripts/live_run.py",
           "features/steps/sim_steps.py",
           "experiments/latency.py",
-          "clean_up.py",
+          "scripts/clean_up.py",
           ".github/workflows/offline.yml"
         ]
       },
@@ -1766,9 +1766,9 @@
         "replay": "uv run python sim/replay.py SIM01 --speed 60 --run-id <id> --to kinesis",
         "run": "uv run python scripts/live_run.py run SIM01 --to s3 --run-id <id>",
         "check": "uv run python scripts/check.py up",
-        "clean": "uv run python clean_up.py --yes && uv run python scripts/lake.py down --yes"
+        "clean": "uv run python scripts/clean_up.py --yes && uv run python scripts/lake.py down --yes"
       },
-      "cost_one_run": "0.018 USD (0.026 CAD): SIM01 replayed into a 1-shard stream and into the lake bucket, read back, and the daily check deployed, called and removed; units measured in output/main.txt, priced from the course price sheet (the shard counted as one hour)",
+      "cost_one_run": "0.018 USD (0.026 CAD): SIM01 replayed into a 1-shard stream and into the lake bucket, read back, and the daily check deployed, called and removed; units measured in evidence/main.txt, priced from the course price sheet (the shard counted as one hour)",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
@@ -1781,7 +1781,7 @@
           "scripts/run_log.py"
         ],
         "function_needs_only_boto3": "scripts/live_check.py and sim/replay.py are zipped as they are",
-        "every_create_recorded": "scripts/tags.py record(); clean_up.py deletes what the ledger records created",
+        "every_create_recorded": "scripts/tags.py record(); scripts/clean_up.py deletes what the ledger records created",
         "offline_tests": "moto; a test clock in the replay scenarios"
       },
       "folder": "simulated-runs",
@@ -1853,41 +1853,41 @@
       ],
       "instruments": {
         "files": [
-          "main/producer.py",
-          "main/consumer.py",
-          "main/infra.py",
-          "main/lag.py",
-          "ext-windowed-aggregates/windows.py",
-          "ext-fan-out/fanout_consumer.py",
-          "ext-source-poller/poller.py",
-          "ext-source-poller/slots.py",
-          "ext-queue-ingest/queue_consumer.py",
-          "ext-queue-ingest/replay_dlq.py",
-          "clean_up.py"
+          "scripts/producer.py",
+          "src/consumer.py",
+          "scripts/infra.py",
+          "scripts/lag.py",
+          "src/windows.py",
+          "src/fanout_consumer.py",
+          "src/poller.py",
+          "src/slots.py",
+          "src/queue_consumer.py",
+          "scripts/replay_dlq.py",
+          "scripts/clean_up.py"
         ]
       },
       "validates": {
         "command": "uv run pytest -q",
-        "shows": "a feed's slot is loaded once, a late one is marked late and a missing one shown missing; a queued completion is stored once and a broken message reaches the dead-letter queue and is stored after the replay; every update is stored once even when redelivered; a bad record is reported and stops its batch; the lag summary matches the times stored; window counts plus late records equal the truth; a stopped fan-out consumer does not hold up the other; clean_up.py removes every resource with the prefix"
+        "shows": "a feed's slot is loaded once, a late one is marked late and a missing one shown missing; a queued completion is stored once and a broken message reaches the dead-letter queue and is stored after the replay; every update is stored once even when redelivered; a bad record is reported and stops its batch; the lag summary matches the times stored; window counts plus late records equal the truth; a stopped fan-out consumer does not hold up the other; scripts/clean_up.py removes every resource with the prefix"
       },
       "commands": {
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python main/run.py --target aws",
-        "run_local": "uv run python main/run.py --target local",
-        "clean": "uv run python clean_up.py --yes"
+        "run": "uv run python scripts/run.py --target aws",
+        "run_local": "uv run python scripts/run.py --target local",
+        "clean": "uv run python scripts/clean_up.py --yes"
       },
       "cost_one_run": "under 0.01 USD per scenario, from the price list (Kinesis shard-hour 0.0165 USD, AWS bulk price list published 2026-11-10; DynamoDB 0.6875 USD per million writes); not measured",
       "region": "ca-central-1",
       "constraints": {
         "no_keys_in_code": true,
         "name_prefix_env": "PREFIX",
-        "names_built_in": "main/infra.py names()",
+        "names_built_in": "scripts/infra.py names()",
         "handlers_stdlib_and_boto3_only": true,
         "writes_idempotent_by": "update_id",
         "lag_clock": "event_time from the update; arrival_ms from the consumer",
-        "offline_tests": "moto; local_poller.py, ext-fan-out/run.py poll_queue and ext-queue-ingest/run.py drain stand in for Lambda's pollers",
+        "offline_tests": "moto; sim/local_poller.py, scripts/run_fan_out.py poll_queue and scripts/run_queue_ingest.py drain stand in for Lambda's pollers",
         "data_stand_in": "sim/stand_in.py writes synthetic data sets with the simulator's counts until sim/generate.py output replaces them"
       },
       "folder": "streaming-ingestion",
@@ -1930,10 +1930,10 @@
       ],
       "instruments": {
         "files": [
-          "main/chain.py",
-          "main/parallel.py",
-          "main/evaluator.py",
-          "main/llm.py",
+          "src/chain.py",
+          "src/parallel.py",
+          "src/evaluator.py",
+          "src/llm.py",
           ".env.example"
         ]
       },
@@ -1945,10 +1945,10 @@
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python main/chain.py --model gateway",
-        "run_parallel": "uv run python main/parallel.py --model gateway",
-        "run_evaluator": "uv run python main/evaluator.py --model gateway --max-calls 4",
-        "run_offline": "uv run python main/chain.py"
+        "run": "uv run python src/chain.py --model gateway",
+        "run_parallel": "uv run python src/parallel.py --model gateway",
+        "run_evaluator": "uv run python src/evaluator.py --model gateway --max-calls 4",
+        "run_offline": "uv run python src/chain.py"
       },
       "cost_one_run": "less than 0.004 CAD of gateway budget for the three files together: at most 12 model calls of at most 1500 output tokens each at the price of qwen3.8-27b in model-routing (an upper bound, not measured); the recipe does not create AWS resources",
       "region": "ca-central-1",
@@ -2025,18 +2025,18 @@
       ],
       "instruments": {
         "files": [
-          "main/handler.py",
-          "main/infra.py",
-          "main/migrate.py",
-          "main/mappings.py",
-          "main/envs.py",
-          "main/standin.py",
+          "src/handler.py",
+          "scripts/infra.py",
+          "scripts/migrate.py",
+          "src/mappings.py",
+          "scripts/envs.py",
+          "sim/standin.py",
           "demo/search_demo.py",
-          "ext-embeddings/enqueue.py",
-          "ext-embeddings/worker.py",
-          "ext-zero-etl/pipeline.py",
-          "ext-zero-etl/pipeline.example.yaml",
-          "clean_up.py"
+          "src/enqueue.py",
+          "scripts/worker.py",
+          "scripts/pipeline.py",
+          "scripts/pipeline.example.yaml",
+          "scripts/clean_up.py"
         ]
       },
       "validates": {
@@ -2047,15 +2047,15 @@
         "setup": "uv sync",
         "test": "uv run pytest -q",
         "scenarios": "uv run behave",
-        "run": "uv run python -m main.run --target aws",
-        "run_offline": "uv run python -m main.run",
+        "run": "uv run python scripts/run.py --target aws",
+        "run_offline": "uv run python scripts/run.py",
         "demo": "uv run marimo edit demo/search_demo.py",
         "demo_aws": "uv run marimo edit demo/search_demo.py -- --target aws",
-        "clean": "uv run python clean_up.py --yes",
-        "migrate_backfill": "uv run python -m main.migrate backfill",
-        "migrate_check": "uv run python -m main.migrate check",
-        "migrate_drop": "uv run python -m main.migrate drop items-v1",
-        "migrate_drop_principal": "uv run python -m main.migrate drop-principal <role arn>"
+        "clean": "uv run python scripts/clean_up.py --yes",
+        "migrate_backfill": "uv run python scripts/migrate.py backfill",
+        "migrate_check": "uv run python scripts/migrate.py check",
+        "migrate_drop": "uv run python scripts/migrate.py drop items-v1",
+        "migrate_drop_principal": "uv run python scripts/migrate.py drop-principal <role arn>"
       },
       "cost_one_run": "at most about 0.24 USD for one run of about 14 minutes with the index move, create to clean-up (upper bound: 4 OCU at 0.266 USD per OCU-hour, AWS bulk price list, ca-central-1, read 2026-11-12; Lambda, DynamoDB and SQS under 0.01 USD); measured in a sandbox 2026-11-13, bill not read",
       "region": "ca-central-1",
@@ -2063,7 +2063,7 @@
         "no_keys_in_code": true,
         "name_prefix_env": "PREFIX",
         "model_calls_through": "course LLM gateway",
-        "roles_least_privilege": "main/infra.py indexer_statements and policies; ext-embeddings/worker.py setup_aws; ext-zero-etl/zero_etl.py pipeline_statements",
+        "roles_least_privilege": "scripts/infra.py indexer_statements and policies; scripts/worker.py setup_aws; scripts/zero_etl.py pipeline_statements",
         "app_writes_only_to_dynamodb": true,
         "document_id_is_item_key": true,
         "function_package_one_file": true,

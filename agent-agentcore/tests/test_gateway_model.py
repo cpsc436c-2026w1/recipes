@@ -2,10 +2,10 @@
 LLM gateway. Shows what leaves this machine in a model call, and that the caps hold for a real client too."""
 import pytest
 
-from main.agent import run_request
-from main.config import load_settings
-from main.contracts import TOOLS
-from main.model import gateway_model, sampling
+from agent import run_request
+from config import load_settings
+from contracts import TOOLS
+from model import gateway_model, sampling
 from tests.fake_gateway import FakeGateway, tool_call
 
 

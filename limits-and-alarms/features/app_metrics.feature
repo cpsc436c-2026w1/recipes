@@ -1,5 +1,5 @@
 Feature: One metric line per request, from the app's own code
-  The function $PREFIX-app (main/app.py, main/emf.py) after a run with --target aws, invoked through the Lambda API.
+  The function $PREFIX-app (src/app.py, src/emf.py) after a run with --target aws, invoked through the Lambda API.
   README, "Requirements": R10 to R15. Against moto; each Invoke runs the handler in-process with the function's
   environment variables, as Lambda would (features/support.py says where it differs).
 

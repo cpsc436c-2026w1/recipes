@@ -167,12 +167,12 @@ def spent(context, cad):
     assert 0 < context.result.cost_cad <= cad, context.result
 
 
-@when('ext-runaway-loop/loop_run.py runs with an EMF file in a temporary folder')
+@when('scripts/loop_run.py runs with an EMF file in a temporary folder')
 def loop_run(context):
     tmp = Path(tempfile.mkdtemp(prefix="limits-loop-"))
     context.undo.append(lambda: shutil.rmtree(tmp, ignore_errors=True))
     context.emf_file = tmp / "loop-emf.jsonl"
-    run_main(context, "ext-runaway-loop/loop_run.py", ["--emf", str(context.emf_file)])
+    run_main(context, "scripts/loop_run.py", ["--emf", str(context.emf_file)])
 
 
 @then('the printed lines are')
@@ -219,7 +219,7 @@ def slow_minutes(context, k):
                                              cost_cad=0.0, ts_ms=context.now - minute * 60_000 + i * 5000 + 1))
 
 
-@when('main/alarm_eval.py checks the p95 latency alarm against it')
+@when('sim/alarm_eval.py checks the p95 latency alarm against it')
 def check_p95(context):
     spec = [x for x in alarm_specs(Settings(), "topic") if x["MetricName"] == "LatencyMs"][0]
     context.state = evaluate(spec, context.docs, context.now)[0]

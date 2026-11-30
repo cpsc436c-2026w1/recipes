@@ -7,7 +7,7 @@ record when the function read it. The probe also writes `s3://<bucket>/freshness
 `change_time` in the lake, the "data last updated" value a dashboard shows beside its numbers.
 
 **What changes in the main scenario.** After step 6, the probe writes and removes one probe item. Its two rows stay in
-the change log, and `trips_current` leaves them out. The extension creates two alarms and one S3 object. `main/` is unchanged.
+the change log, and `trips_current` leaves them out. The extension creates two alarms and one S3 object. The main scenario's files are unchanged.
 
 | Decision | What we chose | Why | Constraint or best practice (source) |
 |---|---|---|---|
@@ -16,6 +16,21 @@ the change log, and `trips_current` leaves them out. The extension creates two a
 | Limit (R61) | 300 s (course default: five times the 60 s buffer) | Below the buffer interval the alarm would always be on. A higher threshold allows more lag before the alarm detects a stuck pipeline | Course choice; set it from what your dashboard promises |
 | Missing probe in a period (R63) | `INSUFFICIENT_DATA`, not `OK` | Without a probe, the lag is unknown, so the alarm cannot confirm that the lag is fine | CloudWatch docs, [alarms and missing data](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html) |
 | Freshness for the dashboard (R64) | A small JSON object in S3 | The dashboard reads one object instead of running an Athena query to show a date | Course choice |
+
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `scripts/lag.py` | the probe, from your terminal: offline with a simulated clock; with `--target aws` a probe trip, the metric, the two alarms and the freshness object |
+| `features/extensions.feature`, `features/steps/steps.py` | the scenarios of R60 to R64 and their steps (the files also hold those of rollback, schema change and maintenance) |
+| `tests/test_extensions.py`, `tests/test_clean_up.py` | the offline tests of the probe and the alarms, and that the clean-up deletes only these alarms (the files also hold other tests) |
+
+Its script also imports `src/handler.py`, `scripts/athena.py`, `scripts/config.py`, `scripts/infra.py` and
+`sim/local_lake.py` of the main scenario.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
 
 ## Requirements
 
@@ -36,7 +51,7 @@ The scenarios are in `features/extensions.feature`.
 
 ## Copy and test in your project
 
-1. Start with [cdc-to-lake/main/](../README.md). This extension builds on `main/` and `scripts/` and `ext-lag-alarm/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
+1. Start with the [main scenario of `cdc-to-lake`](../README.md). This extension builds on files in `scripts/`, `sim/` and `src/`: [Files of this extension](#files-of-this-extension) names them. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use).
 2. Use the deployed source table, consumer, Iceberg table and workgroup. The probe writes a sample item and a freshness JSON object and configures two CloudWatch alarms.
 3. Point `lag.py` at your current-state view and set your freshness threshold. Check that the probe becomes queryable and the JSON timestamp advances. Run the offline check below on the original fixture before changing your inputs.
 
@@ -45,11 +60,11 @@ The scenarios are in `features/extensions.feature`.
 Offline, on your laptop, in `cdc-to-lake` (a simulated clock, moto for CloudWatch):
 
 ```bash
-uv run python ext-lag-alarm/lag.py
+uv run python scripts/lag.py
 ```
 
-In a sandbox terminal (the recipe README says what that is), after `python -m main.run --target aws`. Run by us on
-2026-11-13 at 04:33 UTC (`../output/ext-lag-alarm.txt`). Sign in and check the account:
+In a sandbox terminal (the recipe README says what that is), after `python scripts/run.py --target aws`. Run by us on
+2026-11-13 at 04:33 UTC (`../evidence/ext-lag-alarm.txt`). Sign in and check the account:
 
 ```bash
 aws sso login                                 # or the sign-in your team uses; not needed in CloudShell
@@ -58,16 +73,16 @@ aws sts get-caller-identity                   # the account of your pipeline
 
 ```bash
 export PREFIX=recipe-yourname AWS_REGION=ca-central-1
-uv run python ext-lag-alarm/lag.py --target aws
+uv run python scripts/lag.py --target aws
 ```
 
 The probe runs when you run it. To keep the alarm meaningful, run it on a schedule of your own (for example every
-15 minutes from a team runner) and say so in your README. Clean-up: `uv run python clean_up.py` (it lists what it would delete), then `uv run python clean_up.py --yes` in `cdc-to-lake`
+15 minutes from a team runner) and say so in your README. Clean-up: `uv run python scripts/clean_up.py` (it lists what it would delete), then `uv run python scripts/clean_up.py --yes` in `cdc-to-lake`
 removes both alarms and the freshness object. Cost: see below.
 
-**What you should see** (`output/lag-local.txt`): a probe through a functioning pipeline at about the buffer interval (62 s: 2 s to the
+**What you should see** (`evidence/lag-local.txt`): a probe through a functioning pipeline at about the buffer interval (62 s: 2 s to the
 function, 60 s buffer) with the alarm `OK`, and a probe through a function that failed for 400 s at 462 s with the
-alarm `ALARM`. The times come from a simulated clock, not a measurement. On AWS (`output/ext-lag-alarm.txt`,
+alarm `ALARM`. The times come from a simulated clock, not a measurement. On AWS (`evidence/ext-lag-alarm.txt`,
 2026-11-13 04:33 UTC, 60 s buffer) the probe measured 91 s from change to queryable, under the 300 s limit.
 
 **Cost.** Two standard alarms at 0.10 USD each per month and one custom metric at 0.30 USD per month in

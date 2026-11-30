@@ -11,7 +11,22 @@ added twice. With one, the retry is recognised and the tip is added once.
 ).
 - **Idempotent write**: a write that leaves the same result whether it is applied once or several times.
 
-## What the idempotent retry extension changes in main/
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/tips.py` | the tip write, naive and with a request id, the requests table, the retry with its waits, and `ReplyLostOnce`, which loses the first reply |
+| `scripts/run_idempotent_retry.py` | the run, from your terminal: the same tap with the naive write and with the request id |
+| `features/idempotent_retry.feature`, `features/steps/steps.py` | the scenarios of R50 to R58 and their steps (the steps file also holds those of the race and the clean-up) |
+| `tests/test_idempotent_retry.py` | the offline tests of the tip write, the retry and the run |
+
+Its run also imports `src/trips.py` and `scripts/clean_up.py` of the main scenario.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
+## What the idempotent retry extension changes in the main scenario
 
 | Main scenario | This extension |
 |---|---|
@@ -62,7 +77,7 @@ The scenarios are in `features/idempotent_retry.feature`.
 
 ## Copy and test in your project
 
-Start with [concurrency-correctness](../README.md). This extension builds on `main/` and `ext-idempotent-retry/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `tips.py` and `run.py`.
+Start with the [main scenario of concurrency-correctness](../README.md). This extension builds on its trips table and on its own files: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.py`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are `tips.py` and `run.py`.
 
 Use the DynamoDB table from the scenario to store the tip and request ID together. Adapt the key to your write and send the same ID on retry. Check that the tip increased once after the lost reply.
 
@@ -71,7 +86,7 @@ Use the DynamoDB table from the scenario to store the tip and request ID togethe
 From your local device (laptop), in a terminal in `concurrency-correctness`, run the extension offline:
 
 ```bash
-uv run python ext-idempotent-retry/run.py --target local
+uv run python scripts/run_idempotent_retry.py --target local
 ```
 
 In a sandbox terminal (the recipe README says what that is), sign in and check that the account is the one you expect:
@@ -85,18 +100,18 @@ In the sandbox terminal, run the extension:
 
 ```bash
 export AWS_REGION=ca-central-1 PREFIX=recipe-yourname
-uv run python ext-idempotent-retry/run.py --target aws
+uv run python scripts/run_idempotent_retry.py --target aws
 ```
 
-Run by us on 2026-11-12 (`../output/ext-idempotent-retry.txt`).
+Run by us on 2026-11-12 (`../evidence/ext-idempotent-retry.txt`).
 
 Clean-up: after `--keep` or a run that stopped early, run
-`uv run python clean_up.py` (it lists what it would delete), then `uv run python clean_up.py --yes` with the same `PREFIX`. The run removes both tables itself. Cost: two tables, 2 plain writes and 2 transactions of 2 items:
+`uv run python scripts/clean_up.py` (it lists what it would delete), then `uv run python scripts/clean_up.py --yes` with the same `PREFIX`. The run removes both tables itself. Cost: two tables, 2 plain writes and 2 transactions of 2 items:
 far below 0.001 USD (0.6875 USD per million write request units in ca-central-1, AWS bulk price list).
 
 ## What you should see
 
-From `output/ext-idempotent-retry.txt` (a run on AWS, 2026-11-12):
+From `evidence/ext-idempotent-retry.txt` (a run on AWS, 2026-11-12):
 
 ```text
 naive: rider taps 'add 5 tip' on t-tip-naive, the app sends it with no request id

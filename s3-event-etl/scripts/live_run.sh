@@ -10,7 +10,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 : "${PREFIX:?set PREFIX to a short lowercase prefix no other resource in your lease uses}"
 ACCT=$(aws sts get-caller-identity --query Account --output text) || exit 1
-OUT=${OUT:-.local/main$([ "${ENGINE:-}" = athena ] && echo -athena).txt}   # output/ holds the recorded run: a new run goes to .local/ unless OUT says so
+OUT=${OUT:-.local/main$([ "${ENGINE:-}" = athena ] && echo -athena).txt}   # evidence/ holds the recorded run: a new run goes to .local/ unless OUT says so
 mkdir -p "$(dirname "$OUT")"
 B="$PREFIX-lake-$ACCT"; RUN=live$(date -u +%H%M%S); DB=${PREFIX//-/_}_lake; ENGINE=${ENGINE:-glue}; export ENGINE
 mask() { sed -E -e "s/$ACCT/111122223333/g" -e 's#assumed-role/[^[:space:]/]+(/[^[:space:]]+)?#assumed-role/<role>#g' \
@@ -43,7 +43,7 @@ query() {      # one Athena query in <PREFIX>-wg: its state, Data scanned and ro
   aws athena get-query-execution --query-execution-id "$Q" --query 'QueryExecution.[Status.State,Statistics.DataScannedInBytes]' --output text
   aws athena get-query-results --query-execution-id "$Q" --query 'ResultSet.Rows[].Data[].VarCharValue' --output text
 }
-mkdir -p output
+mkdir -p evidence
 {
   uv run python sim/generate.py SIM01 >/dev/null
   echo "\$ ENGINE=$ENGINE scripts/etl.py up";   uv run python scripts/etl.py up ${1:+--email "$1"}; echo "exit $?"
@@ -88,8 +88,8 @@ mkdir -p output
       --expression-attribute-values '{":j":{"S":"etl"}}' --query 'Items[].[run_id.S,run_state.S,failed_step.S]' --output text
   echo "\$ count: rows, event_ids, from the copy, source_key as a path"
   query "SELECT count(*), count(DISTINCT event_id), count_if(source_key LIKE '%-again-%'), count_if(source_key LIKE 's3://%') FROM $DB.trip_events_clean WHERE event_id LIKE '$RUN%'"
-  echo "\$ clean_up.py";         uv run python clean_up.py | tail -3
-  echo "\$ clean_up.py --yes";   uv run python clean_up.py --yes; echo "exit $?"
+  echo "\$ scripts/clean_up.py";         uv run python scripts/clean_up.py | tail -3
+  echo "\$ scripts/clean_up.py --yes";   uv run python scripts/clean_up.py --yes; echo "exit $?"
   echo "\$ what is left"
   aws lambda list-functions --query "Functions[?starts_with(FunctionName, '$PREFIX-etl')].FunctionName"
   aws glue list-jobs --query "JobNames[?starts_with(@, '$PREFIX-etl')]"; aws s3 ls "s3://$B/stage/"

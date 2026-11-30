@@ -1,5 +1,5 @@
 """What the live runs of ext-queue-ingest showed was missing or wrong, each fixed and tested here (offline, moto):
-the window-0 comparison run Lambda accepts, a second run into one table counted on its own, clean_up.py's dry run,
+the window-0 comparison run Lambda accepts, a second run into one table counted on its own, scripts/clean_up.py's dry run,
 the SQS requests counted from CloudTrail data events, and the cost computed from measured units only."""
 import importlib.util
 import json
@@ -23,9 +23,9 @@ def _load(name: str, rel: str):
     return module
 
 
-run = _load("queue_ingest_run", "ext-queue-ingest/run.py")
-latency = _load("queue_ingest_latency", "ext-queue-ingest/latency.py")
-request_count = _load("queue_request_count", "ext-queue-ingest/request_count.py")
+run = _load("queue_ingest_run", "scripts/run_queue_ingest.py")
+latency = _load("queue_ingest_latency", "scripts/latency_queue_ingest.py")
+request_count = _load("queue_request_count", "scripts/request_count.py")
 
 
 @pytest.fixture(autouse=True)
@@ -77,7 +77,7 @@ def test_a_second_run_counts_only_its_own_items():
     assert run.wait_stored(ddb, "t", 837, wait_s=0, run_id="run-b") == 12      # not "837 of 837" at once
 
 
-# ---------- clean_up.py --dry-run
+# ---------- scripts/clean_up.py --dry-run
 
 @mock_aws
 def test_the_dry_run_deletes_nothing_and_lists_what_is_there():
@@ -214,7 +214,7 @@ def test_trail_counts_that_miss_sends_are_not_used():
 
 
 def test_a_schedule_group_being_deleted_is_reported_absent():
-    """Seen live: after `run.py stop` the group stays DELETING for a while, and the dry run said it would remove it."""
+    """Seen live: after `run_source_poller.py stop` the group stays DELETING for a while, and the dry run said it would remove it."""
     class Sched:
         class exceptions:
             ResourceNotFoundException = KeyError

@@ -16,11 +16,11 @@ Feature: One number, the same in every representative
     And the output holds "<line>"
 
     Examples:
-      | script                          | line                                      |
-      | rep-lakehouse-first/run.py      | updates in the last hour: 2               |
-      | rep-operational-first/run.py    | updates in the last hour: API 2, lake 2   |
-      | rep-genai-first/run.py          | tool result 2                             |
-      | rep-genai-first/lake_example.py | updates in the last hour: lake 2, table 2 |
+      | script                           | line                                      |
+      | scripts/run_lakehouse_first.py   | updates in the last hour: 2               |
+      | scripts/run_operational_first.py | updates in the last hour: API 2, lake 2   |
+      | scripts/run_genai_first.py       | tool result 2                             |
+      | scripts/lake_example.py          | updates in the last hour: lake 2, table 2 |
 
   @R10
   Scenario: An update that is sent twice is counted once
@@ -29,18 +29,18 @@ Feature: One number, the same in every representative
       | a        | 2026-11-12T15:10:00.000Z |
       | b        | 2026-11-12T15:20:00.000Z |
       | a        | 2026-11-12T15:10:00.000Z |
-    When rep-lakehouse-first/run.py runs with that file and "--as-of 2026-11-12T16:00:30Z"
-    And rep-operational-first/run.py runs with that file and "--as-of 2026-11-12T16:00:30Z"
+    When scripts/run_lakehouse_first.py runs with that file and "--as-of 2026-11-12T16:00:30Z"
+    And scripts/run_operational_first.py runs with that file and "--as-of 2026-11-12T16:00:30Z"
     Then the output holds "updates in the last hour: 2 "
     And the output holds "stored 2, older 0, duplicates 1"
     And the output holds "updates in the last hour: API 2, lake 2"
 
   @R11
   Scenario: The three representatives agree on the synthetic updates
-    When rep-lakehouse-first/run.py runs with "--as-of 2026-11-12T16:00:30Z"
-    And rep-operational-first/run.py runs with "--as-of 2026-11-12T16:00:30Z"
-    And rep-genai-first/run.py runs with "--as-of 2026-11-12T16:00:30Z"
-    And rep-genai-first/lake_example.py runs with "--as-of 2026-11-12T16:00:30Z"
+    When scripts/run_lakehouse_first.py runs with "--as-of 2026-11-12T16:00:30Z"
+    And scripts/run_operational_first.py runs with "--as-of 2026-11-12T16:00:30Z"
+    And scripts/run_genai_first.py runs with "--as-of 2026-11-12T16:00:30Z"
+    And scripts/lake_example.py runs with "--as-of 2026-11-12T16:00:30Z"
     Then the output holds "1. 305 updates to send (keys: 20)"
     And the output holds "stored 300, older 0, duplicates 5"
     And the four runs print the same number of updates in the last hour, the one plain Python counts
@@ -51,15 +51,15 @@ Feature: One number, the same in every representative
     Then the page ".local/<page>" shows the number the run printed
 
     Examples:
-      | script                       | page                   |
-      | rep-lakehouse-first/run.py   | lakehouse-first.html   |
-      | rep-operational-first/run.py | operational-first.html |
-      | rep-genai-first/run.py       | genai-first.html       |
+      | script                           | page                   |
+      | scripts/run_lakehouse_first.py   | lakehouse-first.html   |
+      | scripts/run_operational_first.py | operational-first.html |
+      | scripts/run_genai_first.py       | genai-first.html       |
 
   @R13
   Scenario: Updates from a stream-sim file
     Given a stream-sim file of 3 updates in the window and 1 before it, with the payload field "bikes"
-    When rep-lakehouse-first/run.py runs with that stream-sim file and "--value-field bikes --as-of 2026-11-12T16:00:30Z"
+    When scripts/run_lakehouse_first.py runs with that stream-sim file and "--value-field bikes --as-of 2026-11-12T16:00:30Z"
     Then the exit code is 0
     And the output holds "1. 4 updates to send (keys: 2)"
     And the output holds "updates in the last hour: 3"
@@ -67,7 +67,7 @@ Feature: One number, the same in every representative
   @R14
   Scenario: A file whose update lacks a field
     Given a file of updates where one has no entity_id
-    When rep-operational-first/run.py runs with that file and "--as-of 2026-11-12T16:00:30Z"
+    When scripts/run_operational_first.py runs with that file and "--as-of 2026-11-12T16:00:30Z"
     Then the run stops with the error "lacks ['entity_id']"
     And no table was created
 
@@ -79,19 +79,19 @@ Feature: One number, the same in every representative
     And no gateway client was made
 
     Examples:
-      | script                          |
-      | rep-lakehouse-first/run.py      |
-      | rep-operational-first/run.py    |
-      | rep-genai-first/run.py          |
-      | rep-genai-first/lake_example.py |
+      | script                           |
+      | scripts/run_lakehouse_first.py   |
+      | scripts/run_operational_first.py |
+      | scripts/run_genai_first.py       |
+      | scripts/lake_example.py          |
 
   @R20
   Scenario Outline: Every name starts with PREFIX
     Given the setting PREFIX is "<prefix>"
     And Firehose has written 2 Parquet files
     And Athena answers the count with 143, after scanning 6967 bytes
-    When rep-lakehouse-first/run.py runs with "--target aws"
-    And rep-operational-first/run.py runs with "--target aws --skip-export"
+    When scripts/run_lakehouse_first.py runs with "--target aws"
+    And scripts/run_operational_first.py runs with "--target aws --skip-export"
     Then the exit code is 0
     And every stream, Firehose stream, table, function, log group, bucket, workgroup and role of the account starts with "<start>"
     And the bucket is "<start>lake-123456789012" and the Glue database "<database>"
@@ -104,7 +104,7 @@ Feature: One number, the same in every representative
   @R21
   Scenario Outline: A PREFIX that cannot be a name
     Given the setting PREFIX is "<prefix>"
-    When rep-operational-first/run.py runs with "--target aws --skip-export"
+    When scripts/run_operational_first.py runs with "--target aws --skip-export"
     Then the exit code is 1
     And the output holds "use letters, digits and hyphens, at most 30 characters"
     And the account has nothing of the recipe
@@ -120,10 +120,10 @@ Feature: One number, the same in every representative
     And the setting AWS_DEFAULT_REGION is "us-west-2"
     And Firehose has written 2 Parquet files
     And Athena answers the count with 143, after scanning 6967 bytes
-    When rep-lakehouse-first/run.py runs with "--target aws"
-    And rep-operational-first/run.py runs with "--target aws"
-    And rep-genai-first/run.py runs with "--target aws --llm stub"
-    And rep-genai-first/lake_example.py runs with "--target aws"
+    When scripts/run_lakehouse_first.py runs with "--target aws"
+    And scripts/run_operational_first.py runs with "--target aws"
+    And scripts/run_genai_first.py runs with "--target aws --llm stub"
+    And scripts/lake_example.py runs with "--target aws"
     Then the exit code is 0
     And every call went to the Region "ca-central-1"
 
@@ -136,13 +136,13 @@ Feature: One number, the same in every representative
     And the bucket has no other lifecycle rule
 
     Examples:
-      | script                       |
-      | rep-lakehouse-first/run.py   |
-      | rep-operational-first/run.py |
+      | script                           |
+      | scripts/run_lakehouse_first.py   |
+      | scripts/run_operational_first.py |
 
   @R23
   Scenario: The bucket name belongs to another account
     Given S3 answers "BucketAlreadyExists" when the bucket is created
-    When rep-lakehouse-first/run.py runs with "--target aws"
+    When scripts/run_lakehouse_first.py runs with "--target aws"
     Then the run stops with the error "BucketAlreadyExists"
     And no stream and no Firehose stream was created

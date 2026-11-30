@@ -12,7 +12,7 @@ lease stops two runs from overlapping, and a manifest per arrival day records wh
 
 **What changes in the main scenario.** Nothing in steps 1 to 6: this extension reads the lake bucket
 `<PREFIX>-lake-<account>`, made by `scripts/lake.py up`, and the replayer's `s3` target (`sim/replay.py`), not the
-change stream. Both are copies of the `simulated-runs` recipe's files in this folder: you need nothing from the
+change stream. Both are copies of the `simulated-runs` recipe's files in this recipe: you need nothing from the
 `simulated-runs` folder itself. Its tables are in the Glue database `<prefix>_lake`, beside the main scenario's `<prefix>_cdc`.
 `ext-maintenance` compacts `trips` and reads this extension's manifests before it moves a raw file.
 
@@ -33,6 +33,27 @@ simulated data alone, kept under the data set's `_truth/` folder, which the chec
 *Partition projection*: an Athena table setting that works out the day folders from a pattern instead of reading
 registered partitions from the Glue Data Catalog.
 
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/merge_run.py` | the hourly function: Lambda runs it as `$PREFIX-merge-run` |
+| `src/sql/trips_source.sql`, `src/sql/merge_trips.sql`, `src/sql/rebuild_counts.sql`, `src/sql/athena_tables.sql` | the SQL of the merge, of the rebuild and of the tables; zipped with the function |
+| `scripts/merge.py` | the commands, from your terminal: the offline run, `up`, `run-now`, `rebuild`, `status`, `pause`, `resume` |
+| `scripts/live_run.py`, `scripts/r100_live.py` | the live run, and the check of R100 after it |
+| `scripts/clean_up_scheduled_merge.py` | the clean-up of this extension; `scripts/clean_up.py` runs it first |
+| `sim/sim_data.py` | the data sets SIM01, SIM02 and SIM03 and their truth |
+| `features/scheduled_merge.feature`, `features/steps/merge_steps.py` | the scenarios of R80 to R104 and their steps |
+| `tests/test_scheduled_merge.py` | the offline tests |
+
+Its scripts also import `scripts/config.py` and `scripts/jobs.py` of the main scenario and the shared helpers
+`scripts/lake.py`, `scripts/run_log.py`, `scripts/tags.py`, `sim/generate.py`, `sim/replay.py`, `sim/truth.py` and
+`src/rides/events.py`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
 ## Decisions
 
 Q010 and the other Q ids are rows of the Assumptions table under Targets and assumptions.
@@ -40,7 +61,7 @@ Q010 and the other Q ids are rows of the Assumptions table under Targets and ass
 | Decision | What we chose | Why | Constraint or best practice (source) |
 |---|---|---|---|
 | Which event sets a trip's state (R81, R82) | The furthest kind (requested, accepted, completed), then the later `event_time`, then the larger `event_id`; the zone and request time from the newest request | A corrected request carries a later `event_time` than the trip's completion can, and ordering by time first would take the trip back to `requested`. Only the request carries the zone. The order is fixed, so two runs give the same row | L13 (the latest state derived from a change log); the course event model of `simulated-runs` |
-| One source row per trip (R81) | The kinds folded into one row per `trip_id` (`sql/trips_source.sql`) | Athena raises an error "when a single target table row matches more than one source row", and the newest event alone would drop the zone | Athena docs, [MERGE INTO](https://docs.aws.amazon.com/athena/latest/ug/merge-into-statement.html) |
+| One source row per trip (R81) | The kinds folded into one row per `trip_id` (`src/sql/trips_source.sql`) | Athena raises an error "when a single target table row matches more than one source row", and the newest event alone would drop the zone | Athena docs, [MERGE INTO](https://docs.aws.amazon.com/athena/latest/ug/merge-into-statement.html) |
 | How a late event updates a row (R82) | `WHEN MATCHED AND` newer `THEN UPDATE`, then a second clause that only fills missing fields and takes a newer request | Only the first matching clause runs: an older late event must not overwrite a newer state, but a late request is the only event with the zone | Athena docs, [MERGE INTO](https://docs.aws.amazon.com/athena/latest/ug/merge-into-statement.html) |
 | Which objects a run takes (R81, R100) | Keys that no manifest of their arrival day holds, settled 5 minutes, ordered by `LastModified` then key, at most `MAX_OBJECTS` (500) | A time window misses an object stamped before its end but listed after it, however long its overlap; 600 objects with one timestamp are taken 500 and 100. A list after a write is strongly consistent in S3, so a key no manifest holds is not merged yet. The manifests also tell `ext-maintenance` which raw files it may move | S3 docs, [consistency model](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html#ConsistencyModel) |
 | How the raw table finds its days (R80, R81) | Partition projection on `trip_events` | No day can be missed by a failed registration step. This table is read one or two days a run, so it is not compacted, and `ext-maintenance` refuses a table with projection on | Athena docs, [partition projection](https://docs.aws.amazon.com/athena/latest/ug/partition-projection.html) |
@@ -54,7 +75,7 @@ Q010 and the other Q ids are rows of the Assumptions table under Targets and ass
 | Engine | Athena `MERGE INTO` from a scheduled function | A Glue 6.0 Spark job of 2 data processing units (DPU) bills at least 1 minute: 2 DPU × 1/60 hour × 0.308 USD per DPU-hour = 0.0103 USD a run, 7.39 USD for 720 runs, against about 0.30 USD here. A team that merges in Glue ports the source query, the clauses and the rebuild rule to Spark SQL, which has the same `WHEN MATCHED AND`, and keeps the lease, the manifests and the quarantine | Course price sheet `436c-student/prices.md` on the course server, ca-central-1 |
 | Trigger | A schedule | An S3 event trigger per object: 1,440 objects a day start 43,200 runs a month, at least 43,200 × 2 × 10 MB × 5.50 USD per TB scanned = 4.53 USD, with their commits on one table at once, and a trigger that writes under the prefix it watches can loop | Lambda docs, S3 event notifications (recursive invocation) |
 | Table deletes | Glue `DeleteTable` and `DeleteDatabase` by name, only for the tables and database the ledger records `created` by `merge.py up`, then the S3 prefixes of those tables | Tables made by Athena DDL carry no tags, so the ledger (`state/ledger.jsonl`) is what says a table is ours: a table that was there before `up` is recorded `borrowed` and kept, with its data; the same calls run offline under moto | Course convention: untaggable resources found by name prefix and the creation ledger |
-| Engine offline | DuckDB runs the same `sql/trips_source.sql`, `sql/merge_trips.sql` and `sql/rebuild_counts.sql`; only the raw read differs | Offline green then says the clauses and the rebuild rule are right; whether Athena accepts each text is checked by the first live run | ours: one SQL text for both engines, as `main/sql/` |
+| Engine offline | DuckDB runs the same `src/sql/trips_source.sql`, `src/sql/merge_trips.sql` and `src/sql/rebuild_counts.sql`; only the raw read differs | Offline green then says the clauses and the rebuild rule are right; whether Athena accepts each text is checked by the first live run | ours: one SQL text for both engines, as `scripts/sql/` |
 
 Which research question (RQ) of the case this answers. *When is Glue or an S3 event trigger the better choice?* The Engine and Trigger rows: Glue
 when the team already runs Spark jobs or the merge outgrows Athena's per-query limits; an event trigger when each
@@ -137,7 +158,7 @@ Tables. `trips`: `trip_id`, `trip_state` (`requested`, `accepted`, `completed`),
 
 ## Copy and test in your project
 
-1. Start with [cdc-to-lake/main/](../README.md). This extension builds on `main/`, `scripts/`, `sim/`, `src/` and `ext-scheduled-merge/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
+1. Start with the [main scenario of `cdc-to-lake`](../README.md). This extension builds on files in `scripts/`, `sim/` and `src/`: [Files of this extension](#files-of-this-extension) names them. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use).
 2. Provide the raw JSON Lines feed from [simulated-runs](../../simulated-runs/README.md) and the shared lake bucket and workgroup. The extension creates its merge tables, quarantine, run log and lease.
 3. Set the source mapping in the extension SQL and keep the trip ID and affected periods in `merge.py`. Check that a late record rebuilds its own periods without counting a repeat twice. Run the offline check below on the original fixture before changing your inputs.
 
@@ -147,7 +168,7 @@ From your laptop, in a terminal in the `cdc-to-lake` folder: these two commands 
 and DynamoDB, DuckDB for Athena) and use no AWS account.
 
 ```bash
-uv run python ext-scheduled-merge/merge.py
+uv run python scripts/merge.py
 uv run behave features/scheduled_merge.feature
 ```
 
@@ -165,9 +186,9 @@ aws sso login                                              # or the sign-in your
 aws sts get-caller-identity                                # "Account": your lease's account
 export PREFIX=recipe-yourname
 uv run python scripts/lake.py up                           # the lake bucket (scripts/ in this folder)
-uv run python ext-scheduled-merge/merge.py --target aws up # tables, workgroup, run log, function, hourly schedule
-uv run python ext-scheduled-merge/live_run.py --out live-run.txt   # SIM01 into S3, one run now; about 8 minutes
-uv run python ext-scheduled-merge/merge.py --target aws status
+uv run python scripts/merge.py --target aws up # tables, workgroup, run log, function, hourly schedule
+uv run python scripts/live_run.py --out live-run.txt   # SIM01 into S3, one run now; about 8 minutes
+uv run python scripts/merge.py --target aws status
 ```
 
 `status` prints the run log's last runs, newest first, one line each: the run's start time, its state, and
@@ -182,8 +203,8 @@ Until you clean up, the schedule runs every hour. To keep the tables for your pr
 cost), pause the schedule; resume it when the pipeline should merge again. Neither deletes anything:
 
 ```bash
-uv run python ext-scheduled-merge/merge.py --target aws pause    # "DISABLED schedule ..."
-uv run python ext-scheduled-merge/merge.py --target aws resume   # "ENABLED schedule ..."
+uv run python scripts/merge.py --target aws pause    # "DISABLED schedule ..."
+uv run python scripts/merge.py --target aws resume   # "ENABLED schedule ..."
 ```
 
 When you are done, clean up as Cost and clean-up says: list first, then delete with `--yes`.
@@ -198,7 +219,7 @@ whole object aside (R103). To write lines that pass, build them with the models 
 `to_line()`, as the replayer does.
 
 `live_run.py` writes what it prints to the file `--out` names (`live-run.txt` here; without `--out`,
-`.local/ext-scheduled-merge.txt`, so the recorded capture in `output/` stays). It replays SIM01 through the replayer's `s3` target, waits the 5-minute settle, invokes the function once,
+`.local/ext-scheduled-merge.txt`, so the recorded capture in `evidence/` stays). It replays SIM01 through the replayer's `s3` target, waits the 5-minute settle, invokes the function once,
 reads `trips` and `zone_counts` through Athena and compares both with the answer from `_truth/`, and prints each statement's Data
 scanned, the bytes of the objects the run took and how long the run took. The run worked when the function run
 says `finished` and the last line says `result: trips and zone_counts match truth`. The schedule fires once when
@@ -225,13 +246,13 @@ creating the function's role (Assignment 1) and EventBridge Scheduler schedules 
 steps you have done before. `up` also needs `scheduler:CreateScheduleGroup` and `scheduler:TagResource` (a tagged
 schedule group of its own) and `lambda:PutFunctionEventInvokeConfig` (asynchronous retries set to 0). If your role
 refuses one, `up` stops with an `AccessDeniedException` that names the action, and what it made before that step
-stays. Run the bare `clean_up.py` to list it, delete it with `--yes`, and ask the course staff for the action. The
+stays. Run the bare `scripts/clean_up_scheduled_merge.py` to list it, delete it with `--yes`, and ask the course staff for the action. The
 recipe has no fallback: with Lambda's default of two asynchronous retries, a timed-out try could leave a second
 `MERGE` running on the same table (Decisions, Retries).
 
 ## What you should see
 
-Offline (`../output/scheduled-merge-local.txt`; the data and the run times are fixed, so a correct run prints
+Offline (`../evidence/scheduled-merge-local.txt`; the data and the run times are fixed, so a correct run prints
 these lines):
 
 ```
@@ -246,7 +267,7 @@ the same objects merged again leave trips unchanged: True
 The 10:00 run takes the objects that had settled 5 minutes before it; the last two completions land after 11:00. The
 counts equal the answer from `_truth/` although 4 requests came twice and 2 came late.
 
-On AWS, one run's output, for example (*measured*, `../output/ext-scheduled-merge.txt`; the replay's times moved
+On AWS, one run's output, for example (*measured*, `../evidence/ext-scheduled-merge.txt`; the replay's times moved
 to the run's day). Your object count, bytes and times differ; the check is that `trips` and `zone_counts` match the
 truth, the last line:
 
@@ -261,14 +282,14 @@ objects in the day folder: 109, 695906 B; taken by the run: 109, 695906 B
 result: trips and zone_counts match truth
 ```
 
-The `MERGE` scanned the objects' bytes once (695,906 B): `sql/trips_source.sql` names the run's events once (one
+The `MERGE` scanned the objects' bytes once (695,906 B): `src/sql/trips_source.sql` names the run's events once (one
 pass of window functions and one `GROUP BY`). Athena does not keep the result of a `WITH` query, so a source that
 referred to the events four times would read the objects four times (*measured* in an earlier run: 2,783,624 B,
 4 × 695,906 B).
-`"$path" IN (...)` does limit the read to the objects named (`../output/athena-probes.txt`: 263 B for one small
+`"$path" IN (...)` does limit the read to the objects named (`../evidence/athena-probes.txt`: 263 B for one small
 object of a folder of 7.1 MB). Merging the same 109 objects again, after deleting the day's manifest, left every row
-of `trips` and the sums of `zone_counts` unchanged (R100, `ext-scheduled-merge/r100_live.py`,
-`../output/ext-scheduled-merge-one-read.txt`); that `MERGE` scanned 713,308 B: the objects once and the one day of
+of `trips` and the sums of `zone_counts` unchanged (R100, `scripts/r100_live.py`,
+`../evidence/ext-scheduled-merge-one-read.txt`); that `MERGE` scanned 713,308 B: the objects once and the one day of
 `trips`.
 
 ## Cost and clean-up
@@ -276,11 +297,11 @@ of `trips` and the sums of `zone_counts` unchanged (R100, `ext-scheduled-merge/r
 Prices: the course price sheet (`436c-student/prices.md` on the course server), ca-central-1. USD,
 with CAD at 1.45, the course's planning rate; the free tier is left out. 1 GB = 2^30 bytes, 1 MB = 2^20 bytes. A Lambda GB-second is the
 memory in MB divided by 1,024, times the seconds.
-A cost marked *measured* is read from a run's capture in `output/`, *computed* from measured units and the
+A cost marked *measured* is read from a run's capture in `evidence/`, *computed* from measured units and the
 prices, and *assumed* is an estimate no run measured. This estimate leaves out the ingestion that lands the objects and `ext-maintenance`'s nightly run: budget those from
 their own READMEs. Traffic: SIM01's rate every hour (2,515 deliveries,
 one object a minute), `trips` compacted nightly by `ext-maintenance`. The units are *measured* in one live run
-(`../output/ext-scheduled-merge.txt`): 695,906 B of objects an hour (277 B a JSON line), 21 B a `trips` row
+(`../evidence/ext-scheduled-merge.txt`): 695,906 B of objects an hour (277 B a JSON line), 21 B a `trips` row
 (17,918 B for 837 trips), the `MERGE` reads the run's objects once and `trips` (one day of it in that run; all of it
 assumed as it grows), the rebuild 6.4 KB, a run of 110 objects 12.8 to 16.1 s of Lambda at 256 MB (priced at 16.1). The rows below are *computed* from those units and the prices; the
 S3 requests Athena makes are not reported by AWS, so their row is *computed* from file counts.
@@ -308,7 +329,7 @@ bring the S3 GET line down. Pausing the schedule (`merge.py --target aws pause`)
 stops new runs; the objects and tables stay, and their S3
 storage bills until clean-up deletes them.
 
-*Measured*, one live run of 2026-11-23 (`../output/cost-live.txt`): the extension's Athena statements in the
+*Measured*, one live run of 2026-11-23 (`../evidence/cost-live.txt`): the extension's Athena statements in the
 workgroup `<PREFIX>-wg` (DDL, the four runs' `MERGE` and rebuild statements, the checks of `live_run.py` and of R100)
 billed about 0.002 USD, its five function runs 30.3 s of Lambda (0.0001 USD), its 110 objects and manifests about
 0.001 USD of S3 requests (*computed*): under 0.01 USD (0.015 CAD), 0.03% of the 30 USD lease. Every live example
@@ -320,9 +341,9 @@ deletes nothing; read the list, then run it with `--yes`; `--check` then lists w
 
 ```bash
 export PREFIX=recipe-yourname
-uv run python ext-scheduled-merge/clean_up.py          # what it would delete; deletes nothing
-uv run python ext-scheduled-merge/clean_up.py --yes    # delete it
-uv run python ext-scheduled-merge/clean_up.py --check  # "nothing of ext-scheduled-merge is left"
+uv run python scripts/clean_up_scheduled_merge.py          # what it would delete; deletes nothing
+uv run python scripts/clean_up_scheduled_merge.py --yes    # delete it
+uv run python scripts/clean_up_scheduled_merge.py --check  # "nothing of ext-scheduled-merge is left"
 ```
 
 It deletes the schedule group (and with it the schedule), the function, its log group and its two roles, the run
@@ -346,8 +367,8 @@ their keys: those belong to something not yet cleaned up.
 
 ## Adapt it
 
-- Your own events: the columns of `sql/athena_tables.sql` `trip_events`, the kinds and their ranks in
-  `sql/trips_source.sql`, and the delivery model in `src/rides/events.py` (a copy; change every copy or none).
+- Your own events: the columns of `src/sql/athena_tables.sql` `trip_events`, the kinds and their ranks in
+  `src/sql/trips_source.sql`, and the delivery model in `src/rides/events.py` (a copy; change every copy or none).
 - Your lateness: `K_DAYS`; your summary: `PERIOD` (day, week or month); a backlog: `MAX_OBJECTS`.
 - Your own consumer: write every batch to a new S3 key and never overwrite a key a run has taken. The manifests
   record keys, not object versions, so an overwritten object is not merged again.
@@ -360,5 +381,5 @@ their keys: those belong to something not yet cleaned up.
 
   ```bash
   FIRST_DAY=2026-11-16
-  uv run python ext-scheduled-merge/merge.py --target aws rebuild --period "$FIRST_DAY"
+  uv run python scripts/merge.py --target aws rebuild --period "$FIRST_DAY"
   ```

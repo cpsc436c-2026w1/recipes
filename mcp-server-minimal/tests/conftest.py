@@ -1,6 +1,6 @@
 """Shared fixtures: sample data in a temporary folder, and a real server on a free localhost port.
 
-The tests talk to the server over HTTP with the same client code as main/client.py, so a passing test means the
+The tests talk to the server over HTTP with the same client code as scripts/client.py, so a passing test means the
 transport, the token check and the tools work together, not only the functions one by one.
 """
 
@@ -13,9 +13,9 @@ import time
 import pytest
 import uvicorn
 
-from main.config import Settings
-from main.data import ensure_data
-from main.engine import ReadOnlyEngine
+from config import Settings
+from data import ensure_data
+from engine import ReadOnlyEngine
 
 TOKEN = "test-token-not-a-secret-0123456789"
 
@@ -61,7 +61,7 @@ def settings(tmp_path):
 @pytest.fixture
 def running(settings, engine):
     """URL of a running main server."""
-    from main.server import build_app, build_server
+    from server import build_app, build_server
 
     url, server, thread = serve(build_app(settings, build_server(engine)))
     yield url

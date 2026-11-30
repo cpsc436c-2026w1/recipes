@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "features", ROOT / "tests", ROOT / "ext-idempotent-retry", ROOT / "main", ROOT):
+for folder in (ROOT / "features", ROOT / "tests", ROOT / "sim", ROOT / "scripts", ROOT / "src", ROOT):
     sys.path.insert(0, str(folder))
 
 OFFLINE = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",

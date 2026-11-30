@@ -1,9 +1,9 @@
 Feature: The retrieval eval and the answer eval, reported apart
-  README, "Requirements": R20 to R25. The scenarios run main/run.py, the command of "Run it".
+  README, "Requirements": R20 to R25. The scenarios run scripts/run.py, the command of "Run it".
 
   @R20 @R24
   Scenario: The stub run prints both tables
-    When main/run.py runs with no options
+    When scripts/run.py runs with no options
     Then the exit code is 0
     And the retrieval table is
       | method    | recall@5 | MRR  | exact code | other words | plain words | typo |
@@ -17,7 +17,7 @@ Feature: The retrieval eval and the answer eval, reported apart
   @R20
   Scenario Outline: Recall@5 counts the top 5 only
     Given a labelled query "coffee" whose relevant product is <product>
-    When main/run.py runs with that query
+    When scripts/run.py runs with that query
     Then the embedding row has recall@5 <recall> and the hybrid row has recall@5 <recall>
 
     Examples:
@@ -28,7 +28,7 @@ Feature: The retrieval eval and the answer eval, reported apart
   @R21
   Scenario Outline: A relevant product below rank 10 counts 0 in MRR
     Given a labelled query "coffee" whose relevant product is <product>
-    When main/run.py runs with that query
+    When scripts/run.py runs with that query
     Then the embedding row has MRR <mrr> and the hybrid row has MRR <mrr>
 
     Examples:
@@ -40,7 +40,7 @@ Feature: The retrieval eval and the answer eval, reported apart
   Scenario: The answering model is shown the hybrid top 5, with ids
     Given GATEWAY_URL and COURSE_MCP_TOKEN are set to made-up values
     And the gateway is a stand-in
-    When main/run.py runs with "--embedder gateway --answers gateway"
+    When scripts/run.py runs with "--embedder gateway --answers gateway"
     Then the exit code is 0
     And 16 chat calls were sent, each listing 5 products with their ids in square brackets
 
@@ -48,7 +48,7 @@ Feature: The retrieval eval and the answer eval, reported apart
   Scenario Outline: A reply is correct when it cites a relevant id, grounded when it cites only ids it was shown
     Given GATEWAY_URL and COURSE_MCP_TOKEN are set to made-up values
     And the gateway is a stand-in whose answers say "<reply>"
-    When main/run.py runs with "--answers gateway"
+    When scripts/run.py runs with "--answers gateway"
     Then the answer table shows correct <correct> and grounded <grounded>
 
     Examples:
@@ -60,7 +60,7 @@ Feature: The retrieval eval and the answer eval, reported apart
 
   @R25
   Scenario: The rows per query go to the output folder
-    When main/run.py runs with no options and the output folder in a temporary folder
+    When scripts/run.py runs with no options and the output folder in a temporary folder
     Then the file "eval-local-stub-stub.json" there has 48 retrieval rows and 16 answer rows
     And nothing was written to the recipe's own output folder
 
@@ -68,18 +68,18 @@ Feature: The retrieval eval and the answer eval, reported apart
   Scenario: A gateway run prints what it sent and what it cost
     Given GATEWAY_URL and COURSE_MCP_TOKEN are set to made-up values
     And the gateway is a stand-in
-    When main/run.py runs with "--embedder gateway --answers gateway"
+    When scripts/run.py runs with "--embedder gateway --answers gateway"
     Then it printed "gateway: 2 embedding requests, 230 tokens; 16 chat calls, 6400 input and 320 output tokens; 0.000354 CAD at the gateway's prices"
 
   @R26
   Scenario: An offline run prints no spend line
-    When main/run.py runs with no options
+    When scripts/run.py runs with no options
     Then no printed line starts with "gateway:"
 
   @R27
   Scenario Outline: The recall gate
     Given a labelled query "coffee" whose relevant product is <product>
-    When main/run.py runs with that query and "--min-recall <min>"
+    When scripts/run.py runs with that query and "--min-recall <min>"
     Then the exit code is <code>
     And the retrieval table was printed and the rows were written
 
@@ -92,7 +92,7 @@ Feature: The retrieval eval and the answer eval, reported apart
   @R27
   Scenario Outline: The gate compares recall as the table prints it
     Given a labelled query "coffee" whose relevant products are P20, P19 and P13
-    When main/run.py runs with that query and "--min-recall <min>"
+    When scripts/run.py runs with that query and "--min-recall <min>"
     Then the hybrid row has recall@5 0.67
     And the exit code is <code>
 
@@ -103,7 +103,7 @@ Feature: The retrieval eval and the answer eval, reported apart
 
   @R27
   Scenario Outline: A threshold outside 0 to 1 is refused before the run
-    When main/run.py runs with "--min-recall <min>"
+    When scripts/run.py runs with "--min-recall <min>"
     Then the exit code is 2
     And no table was printed
 
@@ -117,7 +117,7 @@ Feature: The retrieval eval and the answer eval, reported apart
     Given GATEWAY_URL and COURSE_MCP_TOKEN are set to made-up values
     And the gateway is a stand-in
     And the labelled queries <lines>
-    When main/run.py runs with "--embedder gateway --answers gateway" and those queries
+    When scripts/run.py runs with "--embedder gateway --answers gateway" and those queries
     Then the exit code is 1
     And the run stopped with "<says>"
     And the gateway received 0 requests
@@ -132,6 +132,6 @@ Feature: The retrieval eval and the answer eval, reported apart
   @R29
   Scenario: The rows file says what produced its numbers
     Given a labelled query "coffee" whose relevant product is P26
-    When main/run.py runs with that query
+    When scripts/run.py runs with that query
     Then the rows file's run record names the SHA-256 of "products.jsonl" and of "queries.jsonl" as they are on disk
     And the rows file's run record has embedder "stub", answers "stub", k 5, rrf_k 60, pool 20, bm25_k1 1.2 and bm25_b 0.75

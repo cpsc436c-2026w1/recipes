@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 
-FARGATE = Path(__file__).resolve().parents[1] / "ext-shiny-app" / "fargate"
+FARGATE = Path(__file__).resolve().parents[1] / "scripts"
 
 
 @pytest.fixture
@@ -67,7 +67,7 @@ esac
     "ecs list-tasks",
 ])
 def test_teardown_reports_refused_lookups_and_keeps_cleaning(fargate, lookup):
-    result, calls = fargate("teardown.sh", "--yes", refused=lookup)
+    result, calls = fargate("fargate_teardown.sh", "--yes", refused=lookup)
 
     assert result.returncode == 1
     assert "FAILED look-up:" in result.stderr
@@ -77,7 +77,7 @@ def test_teardown_reports_refused_lookups_and_keeps_cleaning(fargate, lookup):
     assert "secretsmanager delete-secret" in calls
 
 
-@pytest.mark.parametrize("script", ["stop.sh", "start.sh", "url.sh"])
+@pytest.mark.parametrize("script", ["fargate_stop.sh", "fargate_start.sh", "fargate_url.sh"])
 def test_task_commands_report_a_refused_list_tasks(fargate, script):
     result, calls = fargate(script, refused="ecs list-tasks")
 
@@ -89,7 +89,7 @@ def test_task_commands_report_a_refused_list_tasks(fargate, script):
 
 
 def test_teardown_accepts_an_already_removed_cluster(fargate):
-    result, calls = fargate("teardown.sh", "--yes", missing=True)
+    result, calls = fargate("fargate_teardown.sh", "--yes", missing=True)
 
     assert result.returncode == 0, result.stderr
     assert "tasks still running: 0" in result.stdout

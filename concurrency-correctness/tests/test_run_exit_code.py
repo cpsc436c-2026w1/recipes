@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent.parent
 
 
 def load(name, rel):
-    # by path: main/run.py and ext-idempotent-retry/run.py are both "run"
+    # by path, under a name of the caller's choice
     spec = importlib.util.spec_from_file_location(name, HERE / rel)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -31,7 +31,7 @@ def fake_clean_up(failed):
 
 
 def race_run(monkeypatch, broken=False):
-    mod = load("cc_main_run", "main/run.py")
+    mod = load("cc_main_run", "scripts/run.py")
     rounds = {"rounds": 1, "one_winner": 1, "both_told_yes": 0, "winner_is_stored": 1}
     monkeypatch.setattr(mod, "run_both", MagicMock(return_value={"unsafe": rounds, "safe": rounds}))
     monkeypatch.setattr(mod, "show_one", lambda make, table: "example")
@@ -41,7 +41,7 @@ def race_run(monkeypatch, broken=False):
 
 
 def retry_run(monkeypatch, broken=False):
-    mod = load("cc_retry_run", "ext-idempotent-retry/run.py")
+    mod = load("cc_retry_run", "scripts/run_idempotent_retry.py")
     monkeypatch.setattr(mod, "scenario", MagicMock(return_value={"naive": 2, "request id": 1}))
     if broken:
         mod.scenario.side_effect = RuntimeError("table refused")

@@ -1,8 +1,23 @@
 # Tool calls and tool results
 
-Extend the [llm-probes recipe](../README.md) with group `tool-calls`, in [tool_calls.py](tool_calls.py).
+Extend the [llm-probes recipe](../README.md) with group `tool-calls`, in [`scripts/tool_calls.py`](../scripts/tool_calls.py).
 
-## What it adds to main/
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `scripts/tool_calls.py` | the group's probe `probe_tools`, which gives the rows `tool call` and `tool result used`, and the tool it offers the model |
+| `features/extensions.feature`, `features/steps/probe_steps.py` | the scenarios of R60 to R62 and their steps (both files also hold those of the other groups) |
+| `tests/test_probes.py` | the offline tests of every group's probes, against the stand-in endpoint `tests/fake_endpoint.py` |
+
+`scripts/tool_calls.py` is not run on its own: `scripts/probe.py` loads it for the group `tool-calls` (`CHAT_GROUPS`). It also
+imports `scripts/endpoint.py` of the main scenario.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
+## What it adds to the main scenario
 
 For each chat model that answered the main scenario's chat, the group supplies one tool (`run_sql`, one string argument) and a user
 message that needs it. Two rows:
@@ -34,16 +49,16 @@ The form of these sentences and the six EARS forms are explained in the recipe R
 
 ## Copy and test in your project
 
-Start with [llm-probes](../README.md). This extension builds on `main/` and `ext-tool-calls/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The file to adapt is `tool_calls.py`.
+Start with [llm-probes](../README.md). This extension builds on files in `scripts/`: [Files of this extension](#files-of-this-extension) names them. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The file to adapt is `tool_calls.py`.
 
 Use the existing gateway and model list, or the offline stub. The probe creates no AWS resources. Replace the example tool schema and check that the gateway returns arguments and accepts a matching result.
 
 ## Run it
 
-From your local device, run `main/probe.py` against the endpoint in `LLM_BASE_URL`. The recipe does not run anything in AWS
+From your local device, run `scripts/probe.py` against the endpoint in `LLM_BASE_URL`. The recipe does not run anything in AWS
 (the recipe README, [Where each part runs](../README.md#where-each-part-runs)). In `llm-probes`, with the two
 variables set:
 
 ```bash
-uv run python main/probe.py --groups main,tool-calls
+uv run python scripts/probe.py --groups main,tool-calls
 ```

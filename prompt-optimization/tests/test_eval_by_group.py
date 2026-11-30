@@ -8,12 +8,12 @@ import sys
 import pytest
 from conftest import ROOT, load_script
 
-matrix = load_script("ext-eval-matrix/matrix.py")
-import rides  # noqa: E402  ext-eval-matrix/, on the path once matrix.py is loaded
+matrix = load_script("scripts/matrix.py")
+import rides  # noqa: E402  src/, on the path once matrix.py is loaded
 import score  # noqa: E402
 import templates  # noqa: E402
 
-AFTER = str(ROOT / "ext-eval-matrix" / "data" / "after-example.txt")
+AFTER = str(ROOT / "evals" / "after-example.txt")
 
 
 def test_every_rides_case_has_a_group_and_a_reference_or_none():
@@ -95,7 +95,7 @@ def test_a_case_without_a_group_exits_2_before_any_call(tmp_path):
     bad.write_text("- id: q01\n  group: one-zone\n  question: How many trips were requested in zone 161?\n"
                    "- id: q02\n  question: How many trips were requested before 08:00?\n")
     env = {k: v for k, v in os.environ.items() if k not in ("COURSE_GATEWAY_URL", "KB_MCP_TOKEN")}
-    done = subprocess.run([sys.executable, "ext-eval-matrix/matrix.py", "--case", "rides", "--target", "gateway",
+    done = subprocess.run([sys.executable, "scripts/matrix.py", "--case", "rides", "--target", "gateway",
                            "--cases", str(bad), "--out", str(tmp_path / "out")], cwd=ROOT, env=env,
                           capture_output=True, text=True)
     # exit 2 and the case named, before the gateway check that would ask for COURSE_GATEWAY_URL
@@ -130,10 +130,10 @@ def test_the_day_builder_runs_on_a_sample_of_ds01_columns(tmp_path):
          230, 48, 1.0, 600, 9.0, 7.0))
         AS t(hvfhs_license_num, request_datetime, pickup_datetime, dropoff_datetime, PULocationID, DOLocationID,
              trip_miles, trip_time, base_passenger_fare, driver_pay)) TO '{src}' (FORMAT parquet)""")
-    sql = (ROOT / "ext-eval-matrix" / "data" / "make_trips_day.sql").read_text()
+    sql = (ROOT / "sim" / "make_trips_day.sql").read_text()
     url = "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-03.parquet"
-    assert url in sql and "'ext-eval-matrix/data/trips.parquet'" in sql
-    duckdb.execute(sql.replace(url, str(src)).replace("'ext-eval-matrix/data/trips.parquet'", f"'{out}'"))
+    assert url in sql and "'sim/trips.parquet'" in sql
+    duckdb.execute(sql.replace(url, str(src)).replace("'sim/trips.parquet'", f"'{out}'"))
     trips = rides.Trips(out)
     assert trips.rows == 3                                         # Lyft's row (HV0005) left out
     cols = trips.con.execute("SELECT * FROM trips LIMIT 0").description

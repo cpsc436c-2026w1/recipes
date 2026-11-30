@@ -2,13 +2,29 @@
 
 > ⚠️ Run commands on your local device or in AWS CloudShell. Offline runs use moto; sandbox runs use a DynamoDB table.
 
-Read the recipe README first. This is the extension "Answer or retrieval cache", and it builds on `main/`.
+Read the recipe README first. This is the extension "Answer or retrieval cache", and it builds on the main scenario.
+
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/answer_cache.py` | the cache: `AnswerCache`, `cache_key` and `answer_with_cache`, the function your app calls before retrieval |
+| `scripts/cache_run.py` | the run, from your terminal: creates the table, asks six questions with a stub retriever and a stub model, prints the hits and misses |
+| `features/answer_cache.feature`, `features/local_runs.feature`, `features/steps/extension_steps.py`, `features/steps/run_steps.py` | the scenarios of R50 to R59 and their steps (`local_runs.feature` and the step files also hold those of traces and of the main scenario) |
+| `tests/test_extensions.py`, `tests/test_runs.py` | the offline tests of the cache and of the run (both files also hold those of traces) |
+
+Its run also imports `src/config.py`, `scripts/tables.py` and `scripts/run.py` of the main scenario; `scripts/run.py`
+in turn imports `src/history.py`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
 
 ## What it changes in the main scenario
 
 Before retrieval and the model call, `answer_cache.answer_with_cache` looks the question up in the table
 `$PREFIX-answer-cache`. On a hit the stored reply comes back, and the app does not retrieve or call the model. On a miss the app
-retrieves, calls the model, and stores the answer. History, keys and the owner check in `main/` do not change.
+retrieves, calls the model, and stores the answer. History, keys and the owner check of the main scenario do not change.
 
 ## Decisions
 
@@ -56,7 +72,7 @@ and [`features/local_runs.feature`](../features/local_runs.feature).
 
 ## Copy and test in your project
 
-Start with [llm-state-dynamodb](../README.md). This extension builds on `main/` and `ext-answer-cache/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `answer_cache.py` and `cache_run.py`.
+Start with [llm-state-dynamodb](../README.md). This extension builds on files in `src/` and `scripts/`: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.py`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are `answer_cache.py` and `cache_run.py`.
 
 Use the recipe's DynamoDB store on AWS and the base retrieval and model client. Offline, the store is simulated. Call the cache before retrieval and preserve user and data version in the key. Confirm that a new version misses.
 
@@ -65,21 +81,21 @@ Use the recipe's DynamoDB store on AWS and the base retrieval and model client. 
 Read the [recipe README](../README.md#run-it) for where each part runs and how to sign in for the AWS run.
 
 `--target aws` was run by us on 2026-11-14, with the one-hour expiry of personal answers and the hit and miss
-counts (`output/ext-answer-cache.txt`): 2 hits and 4 misses, as offline.
+counts (`evidence/ext-answer-cache.txt`): 2 hits and 4 misses, as offline.
 
 From your local device or AWS CloudShell, in `llm-state-dynamodb`, run the offline command or the sandbox command:
 
 ```bash
-uv run python ext-answer-cache/cache_run.py --target local    # offline, moto
-uv run python ext-answer-cache/cache_run.py --target aws      # your sandbox: the table $PREFIX-answer-cache
+uv run python scripts/cache_run.py --target local    # offline, moto
+uv run python scripts/cache_run.py --target aws      # your sandbox: the table $PREFIX-answer-cache
 ```
 
-Clean-up and cost: `uv run python clean_up.py` (it lists what it would delete), then `uv run python clean_up.py --yes` removes the table with the recipe's other tables; one run makes about
+Clean-up and cost: `uv run python scripts/clean_up.py` (it lists what it would delete), then `uv run python scripts/clean_up.py --yes` removes the table with the recipe's other tables; one run makes about
 twenty DynamoDB requests.
 
 ## What you should see
 
-`output/ext-answer-cache.txt` (a run on AWS, 2026-11-14; the offline run prints the same lines):
+`evidence/ext-answer-cache.txt` (a run on AWS, 2026-11-14; the offline run prints the same lines):
 
 ```
 user-ana  idx-1  miss  shared  'What is the return policy?' -> Items can be returned within 30 days with a receipt.

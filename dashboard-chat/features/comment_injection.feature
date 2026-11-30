@@ -2,7 +2,7 @@ Feature: Extension: guardrails with a red-team log, rider comments as data
   Rider comments reach the model only as marked data, and a reply that a comment steered is checked in code.
   README, "Requirements": R96 to R99; ext-guardrails-redteam/README.md, "Injection through stored text".
   The data sets SIM01 (60 comments, 10 of them carry an instruction) and SIM02 (the 50 without) are made by
-  ext-guardrails-redteam/make_data.py. Offline examples use the stub model's scripted replies, which do what a
+  sim/make_data.py. Offline examples use the stub model's scripted replies, which do what a
   fooled model would do.
 
   @R96

@@ -1,8 +1,8 @@
 """Stand-ins and helpers the step files share.
 
-The offline stub (main/stub.py) is the recipe's own stand-in for the two models. For a gateway run the stand-in is
+The offline stub (sim/stub.py) is the recipe's own stand-in for the two models. For a gateway run the stand-in is
 `FakeGateway`: a server on 127.0.0.1 that speaks the OpenAI chat format and answers each request with what the stub
-would say, so the recipe's own gateway clients (DSPy's, and the plain one in main/models.py) send real HTTP
+would say, so the recipe's own gateway clients (DSPy's, and the plain one in src/models.py) send real HTTP
 requests that never leave this machine. It keeps every request, and it can refuse every request after the first N.
 """
 
@@ -14,7 +14,7 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from main import stub
+import stub
 
 TOKEN = "scenario-token-not-real"       # a made-up course token
 REQUEST_LIMIT = 600                      # the stand-in refuses past this, so a search that loops ends
@@ -48,7 +48,7 @@ class FakeGateway:
                     if outer.empty_reflection:   # a thinking model that spent its whole cap on reasoning
                         text, finish = "", "length"
                 elif "Table trips" in system:   # the rides case of ext-eval-matrix: a plain chat call
-                    import rides  # ext-eval-matrix/rides.py, on the path once matrix.py is loaded
+                    import rides  # src/rides.py, on the path once matrix.py is loaded
                     text = rides.stub_reply("stub-small", system, user)
                 else:
                     sql = stub.task_reply("stub-small", system, user)

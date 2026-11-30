@@ -87,5 +87,5 @@ Feature: The three extensions
   @R114
   Scenario: How long snapshots are kept
     Given Athena shows the changes of the scenario at its 1st look at trips_current
-    When main.run runs with "--target aws"
+    When scripts/run.py runs with "--target aws"
     Then the table is created with snapshots kept for 604800 seconds and at least 5 of them

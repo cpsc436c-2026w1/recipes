@@ -277,8 +277,8 @@ def step_sandbox(context):
     deploy.build_zip(site, trips_file(context.tmp), context.zip)
 
 
-@when("ext-sdk-lambda/deploy.py up runs")
-@given("ext-sdk-lambda/deploy.py up has run")
+@when("scripts/deploy.py up runs")
+@given("scripts/deploy.py up has run")
 def step_deploy(context):
     deploy = load("deploy", "sdk_deploy")
     context.url = deploy.up(_ext(context), context.zip)
@@ -330,9 +330,9 @@ def step_ledger(context, state):
     assert {"lambda-function", "lambda-function-url", "iam-role", "log-group", "ssm-parameter"} <= types, types
 
 
-@when("ext-sdk-lambda/clean_up.py --yes runs")
+@when("scripts/clean_up_sdk_lambda.py --yes runs")
 def step_clean(context):
-    clean = load("clean_up", "sdk_clean_up")
+    clean = load("clean_up_sdk_lambda", "sdk_clean_up")
     context.clean = clean.clean(_ext(context), yes=True)
 
 
@@ -362,7 +362,7 @@ def step_bucket_kept(context, prefix):
 
 @then('a second clean-up reports every resource "{word}" and exits with code {code:d}')
 def step_second_clean(context, word, code):
-    clean = load("clean_up", "sdk_clean_up")
+    clean = load("clean_up_sdk_lambda", "sdk_clean_up")
     st = clean.clean(_ext(context), yes=True)
     out = io.StringIO()
     with redirect_stdout(out):
@@ -445,7 +445,7 @@ def step_live_cases(context):
 def step_live_eval(context):
     te, s = context.trip_eval, load("settings").load_settings()
     trips = ROOT / "build" / "trips.parquet"          # SIM01 from DS01 (run.sh), never the synthetic stand-in
-    assert trips.exists(), f"{trips} is missing: run ext-sdk-lambda/run.sh first"
+    assert trips.exists(), f"{trips} is missing: run scripts/run.sh first"
     eng = load("engine").Engine(trips)
     cases = te.load_cases()
     refs = te.references(cases, eng)

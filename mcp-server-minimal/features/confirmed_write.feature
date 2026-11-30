@@ -18,7 +18,7 @@ Feature: A write behind a person's confirmation
     Then the tool result is not an error
     And the result has status "needs_confirmation" and changed false
     And the result's change is request "req-0001", order 1042, amount "12.50", reason "arrived two days late"
-    And the result names the command "uv run python ext-confirmed-write/approve.py --request-id req-0001 --order-id 1042 --amount 12.50 --reason 'arrived two days late'"
+    And the result names the command "uv run python scripts/approve.py --request-id req-0001 --order-id 1042 --amount 12.50 --reason 'arrived two days late'"
     And the refunds table has 0 rows
 
   @R82
@@ -110,7 +110,7 @@ Feature: A write behind a person's confirmation
   Scenario Outline: The write server does not start without an approval secret of 16 characters
     Given MCP_SERVER_TOKEN is "sixteen-chars-12"
     And APPROVAL_SECRET is <secret>
-    When ext-confirmed-write/write_server.py is started
+    When src/write_server.py is started
     Then the exit code is 1
     And the error output holds "APPROVAL_SECRET"
     And the server was not started
@@ -123,7 +123,7 @@ Feature: A write behind a person's confirmation
   @R89
   Scenario: The approval secret is in no tool result and in no log line
     Given a person approved request "req-0001", order 1042, 12.50 CAD, reason "arrived two days late" as "ana"
-    When ext-confirmed-write/walk.py runs against the server
+    When scripts/walk.py runs against the server
     Then the exit code is 0
     And 5 lines are printed, with the steps "no code, made-up code, code for a larger amount, with code, same call again"
     And the approval secret is in no log line and in no printed line

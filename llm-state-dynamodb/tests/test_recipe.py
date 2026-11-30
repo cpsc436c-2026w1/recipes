@@ -36,7 +36,7 @@ def readme_commands(heading: str) -> list[str]:
 
 
 def script_of(command: str) -> Path:
-    """`uv run python main/run.py --target aws` -> main/run.py; `uv run python -m main.run` -> main/run.py."""
+    """`uv run python scripts/run.py --target aws` -> scripts/run.py; `uv run python -m scripts.run` -> scripts/run.py."""
     words = command.split()
     assert words[:3] == ["uv", "run", "python"], command
     return ROOT / (words[4].replace(".", "/") + ".py" if words[3] == "-m" else words[3])

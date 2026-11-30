@@ -21,9 +21,9 @@ your app verifies the user before it calls `ChatHistory`.
 
 ## Main scenario
 
-1. `main/tables.py` creates two on-demand tables, `$PREFIX-chat-conversations` and `$PREFIX-chat-history`, and turns
+1. `scripts/tables.py` creates two on-demand tables, `$PREFIX-chat-conversations` and `$PREFIX-chat-history`, and turns
    on time to live (TTL) on the attribute `expires_at`.
-2. Your sign-in layer verifies the user and passes their user id to `ChatHistory.start` in `main/history.py`, which
+2. Your sign-in layer verifies the user and passes their user id to `ChatHistory.start` in `src/history.py`, which
    writes one conversation item with that user as `owner`.
 3. Store each turn as one item in `$PREFIX-chat-history`. The partition key is `conversation_id`, and the sort key
    is `at` (UTC time with milliseconds and a short random suffix). The item also stores `role`, `text` and `expires_at`.
@@ -73,7 +73,7 @@ runs them offline. The requirements of an extension are in its own README, and t
 60. When you change what the recipe does, change the requirement and its scenario with it:
 `python3 tools/check_requirements.py` (repo root) fails when they do not match.
 
-**Chat history** (`ChatHistory` in `main/history.py`)
+**Chat history** (`ChatHistory` in `src/history.py`)
 
 - **R10** (event) When a signed-in user starts a conversation, the recipe shall store it with that user as its
   owner and an expiry 30 days later.
@@ -97,7 +97,7 @@ runs them offline. The requirements of an extension are in its own README, and t
 
 **Run and its tables**
 
-- **R20** (event) When `main/run.py --target local` runs, the recipe shall print `user-ana`'s newest 3 turns,
+- **R20** (event) When `scripts/run.py --target local` runs, the recipe shall print `user-ana`'s newest 3 turns,
   newest first, and `refused` for `user-ben`'s read and write on her conversation.
 - **R21** (event) When a run with `--target aws` starts and a table of the run is missing, the recipe shall create
   it with on-demand capacity and time to live on `expires_at`.
@@ -115,14 +115,14 @@ runs them offline. The requirements of an extension are in its own README, and t
 
 **Clean-up**
 
-- **R40** (event) When `clean_up.py --yes` runs, the recipe shall delete the four tables of this `PREFIX` that exist.
-- **R41** (event) When `clean_up.py` runs without `--yes` (or with `--dry-run`), the recipe shall print the tables it would delete and delete
+- **R40** (event) When `scripts/clean_up.py --yes` runs, the recipe shall delete the four tables of this `PREFIX` that exist.
+- **R41** (event) When `scripts/clean_up.py` runs without `--yes` (or with `--dry-run`), the recipe shall print the tables it would delete and delete
   none.
 - **R42** (state) While a table is in the `DELETING` state, the recipe shall report it as `absent` in a clean-up and
   delete the other tables.
-- **R43** (unwanted) If AWS refuses a step of `clean_up.py`, then the recipe shall exit with code 1 after it has
+- **R43** (unwanted) If AWS refuses a step of `scripts/clean_up.py`, then the recipe shall exit with code 1 after it has
   tried every other table and printed `FAILED` for the refused one.
-- **R44** (event) When `clean_up.py --yes` runs and a table is already gone, the recipe shall report it as `absent` and
+- **R44** (event) When `scripts/clean_up.py --yes` runs and a table is already gone, the recipe shall report it as `absent` and
   exit with code 0.
 - **R45** (ubiquitous) The recipe shall leave in place every table other than its own four, also one whose name
   starts with the name of one of them.
@@ -143,11 +143,11 @@ on your laptop create and use.
 
 | Part | Files | Laptop, offline | Laptop, against your team sandbox | In AWS (Lambda, Fargate or EC2) |
 |---|---|---|---|---|
-| Chat history | `main/history.py`, `main/tables.py`, `main/run.py` | yes, `--target local` | yes, `--target aws`: two tables | no; in your project it runs wherever your app runs |
-| Answer cache | `ext-answer-cache/` | yes, `--target local` | yes, `--target aws`: one table | no |
-| Traces | `ext-traces/` | yes, `--target local` | yes, `--target aws`: one table | no |
-| Model and retriever | stubs in `ext-answer-cache/cache_run.py`, `ext-traces/trace_run.py` | stubs | the same stubs: no model call, no gateway | no |
-| Clean-up | `clean_up.py` | no: there is nothing to remove | yes | no |
+| Chat history | `src/history.py`, `scripts/tables.py`, `scripts/run.py` | yes, `--target local` | yes, `--target aws`: two tables | no; in your project it runs wherever your app runs |
+| Answer cache | `src/answer_cache.py`, `scripts/cache_run.py` | yes, `--target local` | yes, `--target aws`: one table | no |
+| Traces | `src/trace_store.py`, `scripts/trace_run.py` | yes, `--target local` | yes, `--target aws`: one table | no |
+| Model and retriever | stubs in `scripts/cache_run.py`, `scripts/trace_run.py` | stubs | the same stubs: no model call, no gateway | no |
+| Clean-up | `scripts/clean_up.py` (`scripts/teardown.sh` starts it) | no: there is nothing to remove | yes | no |
 | Tests and scenarios | `tests/`, `features/` | yes, and in CI | never against AWS | no |
 
 
@@ -170,15 +170,15 @@ cd llm-state-dynamodb
 uv sync
 uv run pytest -q
 uv run behave
-uv run python main/run.py --target local
-uv run python ext-answer-cache/cache_run.py --target local
-uv run python ext-traces/trace_run.py --target local
+uv run python scripts/run.py --target local
+uv run python scripts/cache_run.py --target local
+uv run python scripts/trace_run.py --target local
 ```
 
 What you should see:
 
 1. `uv sync` installs the packages.
-2. `pytest` ends with a line like `27 passed`.
+2. `pytest` ends with a line like `29 passed`.
 3. `behave` ends with `0 failed`.
 4. The three runs print the lines under [What you should see](#what-you-should-see) and in the two extension
    READMEs. The request id of the traces run changes every run.
@@ -187,7 +187,7 @@ Clean-up and cost: the offline run does not create or spend anything.
 
 ### 2. Laptop, against your team sandbox
 
-Run on 2026-11-14 in a course sandbox (`output/`): the main run, the two extensions and the clean-up, each with
+Run on 2026-11-14 in a course sandbox (`evidence/`): the main run, the two extensions and the clean-up, each with
 exit code 0. The main run printed the same lines as the run of 2026-11-12.
 
 1. Sign in to your team sandbox: on your laptop, `aws sso login --profile <your sandbox profile>` and
@@ -199,9 +199,9 @@ exit code 0. The main run printed the same lines as the run of 2026-11-12.
 ```bash
 aws sts get-caller-identity                           # stop if this is not your team sandbox's account
 export PREFIX=recipe-ana AWS_REGION=ca-central-1      # a prefix nobody else in the account uses
-uv run python main/run.py --target aws
-uv run python ext-answer-cache/cache_run.py --target aws
-uv run python ext-traces/trace_run.py --target aws
+uv run python scripts/run.py --target aws
+uv run python scripts/cache_run.py --target aws
+uv run python scripts/trace_run.py --target aws
 ```
 
 What you should see: the same lines as offline, after a first line `target aws  prefix recipe-ana  region
@@ -213,7 +213,7 @@ cent; the tables cost nothing while they hold almost no data, and clean-up remov
 
 ## What you should see
 
-`output/main.txt` (a run on AWS, 2026-11-14; the offline run prints the same lines):
+`evidence/main.txt` (a run on AWS, 2026-11-14; the offline run prints the same lines):
 
 ```
 tables created: recipe-chat-conversations, recipe-chat-history
@@ -256,18 +256,21 @@ From your local device or AWS CloudShell, in the terminal of the AWS run, with t
 starts with your prefix, then delete them:
 
 ```bash
-uv run python clean_up.py    # lists the tables it would delete
-uv run python clean_up.py --yes              # deletes the tables of this PREFIX: main and both extensions, up to four
+uv run python scripts/clean_up.py    # lists the tables it would delete
+uv run python scripts/clean_up.py --yes              # deletes the tables of this PREFIX: main and both extensions, up to four
 ```
+
+`bash scripts/teardown.sh` starts the same script with the same options (`teardown.sh` is the name a team repository
+gives its teardown).
 
 ## Adapt it
 
 1. Pass the user id from your sign-in layer into `ChatHistory` calls. Do not read it from the request body.
-2. Set `HISTORY_TTL_DAYS`, `CACHE_TTL_HOURS` and `TRACE_TTL_DAYS` in `main/config.py` to what your users need.
-3. Set `HISTORY_MAX_CHARS` in `main/config.py` to the share of your model's context you want history to take.
+2. Set `HISTORY_TTL_DAYS`, `CACHE_TTL_HOURS` and `TRACE_TTL_DAYS` in `src/config.py` to what your users need.
+3. Set `HISTORY_MAX_CHARS` in `src/config.py` to the share of your model's context you want history to take.
    To build the next model call, take `recent(user, conversation, n)`, reverse it to oldest first and send each turn
    as a user message or a reply in your request to the course LLM gateway.
 4. To list a user's conversations, add a global secondary index on `owner` to `$PREFIX-chat-conversations` in
-   `main/tables.py`.
+   `scripts/tables.py`.
 5. Keep `_check_owner`, the transaction in `append` and the `expires_at` filter in `recent` as they are. The tests in
    `tests/test_history.py` fail when one of them is removed.

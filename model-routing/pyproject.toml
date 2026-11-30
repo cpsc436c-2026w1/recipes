@@ -17,5 +17,5 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-pythonpath = [".", "ext-eval"]
+pythonpath = ["src", "scripts", "evals", "."]
 testpaths = ["tests"]

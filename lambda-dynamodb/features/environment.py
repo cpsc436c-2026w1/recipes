@@ -1,7 +1,7 @@
 """behave set-up for the scenarios in this folder. Run them from the recipe folder: `uv run behave`.
 
 Every scenario runs offline, with made-up credentials and in temporary folders:
-- the handler (main/handler.py) is loaded inside moto, a local stand-in for AWS, and called the way a function URL
+- the handler (src/handler.py) is loaded inside moto, a local stand-in for AWS, and called the way a function URL
   calls it;
 - a script runs dry (DRY=1, with an `aws` and a `curl` that fail the scenario when called) or for real against a
   stand-in `aws` that logs each call and answers what the scenario tells it to (tests/harness.py);

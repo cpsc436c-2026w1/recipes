@@ -5,6 +5,6 @@ __pycache__/
 warehouse/
 # What a run writes: the creation ledger (ARNs with the account number), replay evidence, generated data sets.
 state/
-evidence/
+evidence/*/
 sim/data/
 .local/

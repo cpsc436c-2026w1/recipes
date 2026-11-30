@@ -112,11 +112,11 @@ def run_function_in_process(context) -> None:
     Like Lambda: the handler `app.handler` of the deployed function runs with the function's environment variables
     and a context with a request id; what it prints becomes log events in /aws/lambda/<function>, a log group made
     on the first run; its return value is the Payload; an exception is a 200 with FunctionError "Unhandled".
-    Unlike Lambda: it runs the files of main/, not the zip; the timeout, the memory size and reserved concurrency
+    Unlike Lambda: it runs the files of src/, not the zip; the timeout, the memory size and reserved concurrency
     are not enforced (no throttles); the module is imported again for every Invoke, so nothing stays warm between
     requests as it would in a reused execution environment; InvocationType is ignored (every call is answered as a
     synchronous RequestResponse); an error payload has no stackTrace; the log stream has no START, END or REPORT
-    lines; CloudWatch does not turn the log lines into metrics (main/alarm_eval.py checks the alarms against the
+    lines; CloudWatch does not turn the log lines into metrics (sim/alarm_eval.py checks the alarms against the
     same lines offline)."""
     context.invocations = []
 
@@ -129,7 +129,7 @@ def run_function_in_process(context) -> None:
         out = io.StringIO()
         error = None
         try:
-            spec = importlib.util.spec_from_file_location("app_in_lambda", ROOT / "main" / "app.py")
+            spec = importlib.util.spec_from_file_location("app_in_lambda", ROOT / "src" / "app.py")
             app = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(app)
             with contextlib.redirect_stdout(out):

@@ -3,7 +3,7 @@
 import datetime as dt
 import json
 
-from main.handler import change_row, handler, to_micros
+from handler import change_row, handler, to_micros
 
 
 def record(name, seq, new=None, old=None, at=1_800_000_000):

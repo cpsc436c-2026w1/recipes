@@ -1,6 +1,6 @@
 """Cold starts of recipe-dashcold-page: memory x where the client is made, N forced cold starts each.
 
-    python matrix.py <recipe ext-dashboard-page dir> <lazy page.py> <out.jsonl> [--n 5] [--mem 128,512,1024]
+    python matrix.py <recipe src dir> <lazy page.py> <out.jsonl> [--n 5] [--mem 128,512,1024]
 
 Each cell: the cell's page.py in the zip (with page.html, slots.py), MemorySize set; then for each sample a new value of
 DASHCOLD_ROUND in the environment (other variables kept), LastUpdateStatus Successful, one invoke of

@@ -435,7 +435,7 @@ def _dry_lines(step: str) -> str:
     import subprocess
 
     env = {**os.environ, "DRY": "1", "STEP": step}
-    return subprocess.run(["bash", str(Path(__file__).resolve().parent.parent / "run.sh")], env=env,
+    return subprocess.run(["bash", str(Path(__file__).resolve().parent.parent / "scripts/run.sh")], env=env,
                           capture_output=True, text=True, check=True).stdout
 
 
@@ -444,9 +444,9 @@ def _dry(step: str) -> list[str]:
     import subprocess
 
     env = {**os.environ, "DRY": "1", "STEP": step}
-    out = subprocess.run(["bash", str(Path(__file__).resolve().parent.parent / "run.sh")], env=env,
+    out = subprocess.run(["bash", str(Path(__file__).resolve().parent.parent / "scripts/run.sh")], env=env,
                          capture_output=True, text=True, check=True).stdout
-    return [line.split("experiment.py ")[-1].split()[0] for line in out.splitlines() if "experiment.py" in line]
+    return [line.split("scripts/experiment.py ")[-1].split()[0] for line in out.splitlines() if "scripts/experiment.py" in line]
 
 
 def test_run_sh_build_then_run_does_not_build_twice_and_plans_the_clean_up_first():
@@ -456,7 +456,7 @@ def test_run_sh_build_then_run_does_not_build_twice_and_plans_the_clean_up_first
     # the @live scenario counts DS01's rows in the tables of 1 copy, so it runs before late adds its row (the live run
     # had them the other way round, and the scenario failed on 6,045,944 rows)
     out = _dry_lines("run")
-    assert out.index("behave -t @live") < out.index("experiment.py late")
+    assert out.index("behave -t @live") < out.index("scripts/experiment.py late")
     assert _dry("run") == ["run", "summary", "late", "clean", "clean"]
     assert _dry("")[0] == "build"
 
@@ -505,7 +505,7 @@ def test_function_counts_object_gets_and_listings_from_the_http_log():
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("fn_handler", Path(__file__).resolve().parent.parent
-                                                  / "duckdb_fn" / "handler.py")
+                                                  / "src" / "handler.py")
     h = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(h)
     host = "https://b.s3.ca-central-1.amazonaws.com"

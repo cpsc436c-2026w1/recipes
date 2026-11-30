@@ -29,7 +29,7 @@ name = "A cap on model calls that the model cannot remove"
 source = "L17, L18 (limits outside the model)"
 
 [instruments]
-files = ["main/chain.py", "main/parallel.py", "main/evaluator.py", "main/llm.py", ".env.example"]
+files = ["src/chain.py", "src/parallel.py", "src/evaluator.py", "src/llm.py", ".env.example"]
 
 [validates]
 command = "uv run pytest -q"
@@ -39,10 +39,10 @@ shows = "The chain makes its three calls in order and each reads the reply befor
 setup = "uv sync"
 test = "uv run pytest -q"          # offline, no key
 scenarios = "uv run behave"
-run = "uv run python main/chain.py --model gateway"
-run_parallel = "uv run python main/parallel.py --model gateway"
-run_evaluator = "uv run python main/evaluator.py --model gateway --max-calls 4"
-run_offline = "uv run python main/chain.py"
+run = "uv run python src/chain.py --model gateway"
+run_parallel = "uv run python src/parallel.py --model gateway"
+run_evaluator = "uv run python src/evaluator.py --model gateway --max-calls 4"
+run_offline = "uv run python src/chain.py"
 
 [env]
 COURSE_GATEWAY_URL = "base URL of the course LLM gateway, ending in /v1; GATEWAY_URL still works"

@@ -52,7 +52,7 @@ class Calls:
                 if rule:
                     rule["left"] -= 1
             if rule is None:
-                # One call at a time, as main/local.py does for --target local: DynamoDB checks a condition and
+                # One call at a time, as sim/local.py does for --target local: DynamoDB checks a condition and
                 # writes in one step, moto does not. Without this, a run with --target aws inside moto told both
                 # drivers yes in safe mode about once in five runs.
                 with calls._one_at_a_time:
@@ -106,7 +106,7 @@ class Calls:
 
 
 def load(name: str, rel: str):
-    """A module by its path: main/run.py and ext-idempotent-retry/run.py are both called run."""
+    """A module by its path, under a name of the caller's choice."""
     spec = importlib.util.spec_from_file_location(name, ROOT / rel)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -138,15 +138,15 @@ def run_main(context, rel: str, args: list[str], prefix: str | None = PREFIX):
 
 
 def run_clean_up(context, prefix: str | None = PREFIX):
-    """clean_up.py as the command line runs it."""
+    """scripts/clean_up.py as the command line runs it."""
     if prefix is None:
         os.environ.pop("PREFIX", None)
     else:
         os.environ["PREFIX"] = prefix
     sys.modules.pop("clean_up", None)
-    saved, sys.argv = sys.argv, [str(ROOT / "clean_up.py"), "--yes"]    # a bare run only lists (the contract)
+    saved, sys.argv = sys.argv, [str(ROOT / "scripts/clean_up.py"), "--yes"]    # a bare run only lists (the contract)
     try:
-        return run(context, runpy.run_path, str(ROOT / "clean_up.py"), run_name="__main__")
+        return run(context, runpy.run_path, str(ROOT / "scripts/clean_up.py"), run_name="__main__")
     finally:
         sys.argv = saved
 
@@ -162,7 +162,7 @@ def tables() -> list[str]:
 
 
 def report_rows(printed: str) -> dict[str, dict]:
-    """The table main/run.py prints: mode -> its four counts."""
+    """The table scripts/run.py prints: mode -> its four counts."""
     rows = {}
     for line in printed.splitlines():
         parts = line.split()

@@ -53,7 +53,7 @@ Feature: Outcomes per group, and a paired test of the difference between two cel
 
   @R81 @R86
   Scenario: The rides matrix on the stub writes a group table per cell and a line per run
-    When the rides matrix runs with "--prompt after=ext-eval-matrix/data/after-example.txt"
+    When the rides matrix runs with "--prompt after=evals/after-example.txt"
     Then the exit code is 0
     And the matrix has 5 rows
     And the group row "all" of cell "qwen3.6-35b-a3b/seed" is "8 | 0 | 12 | 0 | 8 of 20"
@@ -122,7 +122,7 @@ Feature: Outcomes per group, and a paired test of the difference between two cel
 
   @R84
   Scenario: The matrix's own comparison and a comparison of its saved runs give the same table
-    When the rides matrix runs with "--models qwen3.6-35b-a3b --prompt after=ext-eval-matrix/data/after-example.txt --compare qwen3.6-35b-a3b/seed,qwen3.6-35b-a3b/after"
+    When the rides matrix runs with "--models qwen3.6-35b-a3b --prompt after=evals/after-example.txt --compare qwen3.6-35b-a3b/seed,qwen3.6-35b-a3b/after"
     And the run's cases.jsonl is compared with "--compare qwen3.6-35b-a3b/seed,qwen3.6-35b-a3b/after"
     Then the report holds the printed comparison, line for line
 
@@ -150,7 +150,7 @@ Feature: Outcomes per group, and a paired test of the difference between two cel
 
   @R86
   Scenario: The eval gate of trip-sql passes the stub's tuned cells only
-    When the rides matrix runs with "--prompt after=ext-eval-matrix/data/after-example.txt"
+    When the rides matrix runs with "--prompt after=evals/after-example.txt"
     Then the eval row "qwen3.6-35b-a3b/after" is "57 of 60 (need 48) | 19 of 20 (need 16) | none | passes"
     And the eval row "qwen3.8-27b/seed" is "48 of 60 (need 48) | 16 of 20 (need 16) | time-window 2 of 5 | fails"
     And the eval row "no-model/templates" is "33 of 60 (need 48) | 11 of 20 (need 16) | zone-compare 1 of 5 | fails"

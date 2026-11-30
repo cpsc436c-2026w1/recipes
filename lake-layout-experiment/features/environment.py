@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "duckdb_fn", ROOT / "scripts", ROOT):
+for folder in (ROOT / "src", ROOT / "scripts", ROOT / "sim", ROOT):
     sys.path.insert(0, str(folder))
 
 REAL_ENV = dict(os.environ)  # the shell's environment, given back to @live scenarios

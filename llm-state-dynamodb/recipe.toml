@@ -33,7 +33,7 @@ name = "Owner check and write in one transaction"
 source = "L12 (all or nothing: TransactWriteItems)"
 
 [instruments]
-files = ["main/history.py", "main/tables.py", "ext-answer-cache/answer_cache.py", "ext-traces/trace_store.py", "clean_up.py"]
+files = ["src/history.py", "scripts/tables.py", "src/answer_cache.py", "src/trace_store.py", "scripts/clean_up.py"]
 
 [validates]
 command = "uv run pytest -q"
@@ -43,19 +43,19 @@ shows = "a user reads their own newest turns; another user's read and write are 
 setup = "uv sync"
 test = "uv run pytest -q"
 scenarios = "uv run behave"
-run = "uv run python main/run.py --target aws"
-run_offline = "uv run python main/run.py --target local"
-clean = "uv run python clean_up.py --yes"   # run it first without --yes: it lists what it would delete
+run = "uv run python scripts/run.py --target aws"
+run_offline = "uv run python scripts/run.py --target local"
+clean = "uv run python scripts/clean_up.py --yes"   # run it first without --yes: it lists what it would delete
 
 [extension_commands]
-ext-answer-cache = "uv run python ext-answer-cache/cache_run.py --target aws"
-ext-traces = "uv run python ext-traces/trace_run.py --target aws"
+ext-answer-cache = "uv run python scripts/cache_run.py --target aws"
+ext-traces = "uv run python scripts/trace_run.py --target aws"
 
 [env]
 PREFIX = "first part of every AWS resource name; default recipe"
 AWS_REGION = "ca-central-1"
 
-[resources]                         # what a real run creates; clean_up.py removes all of it
+[resources]                         # what a real run creates; scripts/clean_up.py removes all of it
 dynamodb_tables = ["$PREFIX-chat-conversations", "$PREFIX-chat-history", "$PREFIX-answer-cache", "$PREFIX-llm-traces"]
 
 [constraints]

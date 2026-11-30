@@ -30,14 +30,14 @@ source = "L12-L13 (conditional writes); L17"
 
 [instruments]
 files = [
-    "main/server.py",
-    "main/engine.py",
-    "main/auth.py",
-    "main/client.py",
-    "ext-confirmed-write/confirm.py",
-    "ext-confirmed-write/store.py",
-    "ext-confirmed-write/write_server.py",
-    "ext-confirmed-write/approve.py",
+    "src/server.py",
+    "src/engine.py",
+    "src/auth.py",
+    "scripts/client.py",
+    "src/confirm.py",
+    "src/store.py",
+    "src/write_server.py",
+    "scripts/approve.py",
 ]
 
 [validates]
@@ -48,33 +48,33 @@ shows = "A client lists two read-only tools and gets query rows over HTTP; a DEL
 setup = "uv sync"
 test = "uv run pytest -q"
 scenarios = "uv run behave"
-run = "uv run python -m main.server"
-run_client = "uv run python -m main.client"
-clean = "uv run python clean_up.py --yes"   # run it first without --yes: it lists what it would delete
+run = "uv run python src/server.py"
+run_client = "uv run python scripts/client.py"
+clean = "uv run python scripts/clean_up.py --yes"   # run it first without --yes: it lists what it would delete
 
 [extension_commands]
-ext-confirmed-write = "uv run python ext-confirmed-write/write_server.py"
-ext-confirmed-write-walk = "uv run python ext-confirmed-write/walk.py --approver ana"
-ext-confirmed-write-approve = "uv run python ext-confirmed-write/approve.py --request-id ID --order-id N --amount X --reason TEXT --approver NAME"
+ext-confirmed-write = "uv run python src/write_server.py"
+ext-confirmed-write-walk = "uv run python scripts/walk.py --approver ana"
+ext-confirmed-write-approve = "uv run python scripts/approve.py --request-id ID --order-id N --amount X --reason TEXT --approver NAME"
 
 [env]
 MCP_SERVER_TOKEN = "bearer token clients must send; at least 16 characters; read from the environment only"
 APPROVAL_SECRET = "ext-confirmed-write only: the secret approve.py and the server share; the model never sees it"
 MCP_HOST = "default 127.0.0.1"
 MCP_PORT = "default 8765"
-DATA_DIR = "default data/: Parquet files, one per table in main/data.py TABLES"
+DATA_DIR = "default data/: Parquet files, one per table in src/data.py TABLES"
 MAX_ROWS = "default 50: rows per query result"
 MCP_ALLOWED_ORIGINS = "only when MCP_HOST is not this machine: the sites the server answers, comma-separated"
 QUERY_TIMEOUT_S = "default 5: seconds one query may run before it is stopped"
 
-[resources]                         # what a run creates; clean_up.py removes it
-local_files = ["data/*.parquet", "output/refunds.duckdb"]
+[resources]                         # what a run creates; scripts/clean_up.py removes it
+local_files = ["data/*.parquet", "evidence/refunds.duckdb"]
 aws = []
 
 [constraints]
 no_keys_in_code = true
 name_prefix_env = "PREFIX"          # not used: the recipe creates no AWS resources
-read_tools_are_read_only = true     # main/engine.py: one SELECT per call, external access off, configuration locked
+read_tools_are_read_only = true     # src/engine.py: one SELECT per call, external access off, configuration locked
 no_write_tool_in_main = true        # writes only in ext-confirmed-write, behind a confirmation code
 write_needs_person_code = true      # never let the model make or skip the confirmation code
 write_idempotent_by_request_id = true

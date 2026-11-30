@@ -57,8 +57,8 @@ per day listing the staged objects a finished run has loaded.
 | What the function writes (R10) | only under `stage/`, `quarantine/` and `lake/`, never under `raw/trip-events/` | a function that writes into the prefix that calls it can call itself in a loop ([Lambda destination](https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-event-types-and-destinations.html#lambda-function)) | S3 docs |
 | The roles (R70, R80) | one inline policy each, nothing attached; the job's names its own prefixes, the Glue catalog entries of `<prefix>_lake` and the log groups `/aws-glue/*` | an account that lets you create roles may refuse `iam:AttachRolePolicy` (a live run was refused it), and the managed `AWSGlueServiceRole` reaches every Glue resource of the account | least privilege |
 | Who starts a load (R50, R80) | the check function with Glue; only the sweep with Athena | the check function has no Athena actions and 60 s; with Athena its start was refused and recorded as a failed run (live run), which counts towards the hold of R61 | ours |
-| Lost events (R10, R50) | the hourly sweep checks every raw object of the open days (the run's arrival day and the 2 days before it, `OPEN_DAYS = 3` in `pipeline/control.py`) with no `etl-object` item, or none finished for 15 minutes; a file that lands more than 48 hours late is outside the window and is not loaded automatically | an event lost or failed three times would otherwise leave an object unchecked | reconcile what the events missed |
-| Offline | the Glue job's load replaced by `pipeline/local_load.py`: the same steps with DuckDB, no PySpark | the job itself (`pipeline/etl_job.py`) runs only in Glue; its helpers (the manifests, the waiting keys, the `MERGE`) are the ones the stand-in and the Athena path call | offline first |
+| Lost events (R10, R50) | the hourly sweep checks every raw object of the open days (the run's arrival day and the 2 days before it, `OPEN_DAYS = 3` in `src/control.py`) with no `etl-object` item, or none finished for 15 minutes; a file that lands more than 48 hours late is outside the window and is not loaded automatically | an event lost or failed three times would otherwise leave an object unchecked | reconcile what the events missed |
+| Offline | the Glue job's load replaced by `sim/local_load.py`: the same steps with DuckDB, no PySpark | the job itself (`src/etl_job.py`) runs only in Glue; its helpers (the manifests, the waiting keys, the `MERGE`) are the ones the stand-in and the Athena path call | offline first |
 
 ## Requirements
 
@@ -105,7 +105,7 @@ A team keeps 2 to 5 of these per story, with its own numbers.
   retries, at most 1 run at a time and run queuing off.
 - **R80** (optional) Where `ENGINE=athena` is set, the recipe shall load with one Athena `MERGE INTO` in
   `<PREFIX>-wg` from the sweep, with the same manifest, run log and limits.
-- **R90** (event) When `clean_up.py --yes` runs, the recipe shall remove only its own entry (its `Id`) from the
+- **R90** (event) When `scripts/clean_up.py --yes` runs, the recipe shall remove only its own entry (its `Id`) from the
   bucket's notification configuration, keep every other entry, and delete what it owns.
 
 ## Run it
@@ -138,7 +138,7 @@ export ALERT_EMAIL=you@example.com
 ```
 
 The whole run, end to end, with the Glue path or the Athena path. Each ends with the clean-up: it lists, then deletes
-with `--yes`, and prints what is left; the output goes to `output/main.txt` or `output/main-athena.txt`:
+with `--yes`, and prints what is left; the output goes to `evidence/main.txt` or `evidence/main-athena.txt`:
 
 ```bash
 bash scripts/live_run.sh "$ALERT_EMAIL"           # Glue: SIM01, repeats, 3 failures, resume
@@ -186,7 +186,7 @@ SIM01 with SIM02's three broken lines, and with `--again` SIM03's copy.
 |---|---|
 | `etl.py up` | `s3:GetBucketNotification`, `PutBucketNotification`, `PutObject`; `lambda:CreateFunction`, `GetFunction`, `UpdateFunctionCode`, `UpdateFunctionConfiguration`, `PutFunctionEventInvokeConfig`, `AddPermission`, `TagResource`; `iam:CreateRole`, `PutRolePolicy`, `PassRole`, `TagRole`, `GetRole`; `logs:CreateLogGroup`, `PutRetentionPolicy`; `glue:CreateJob`, `UpdateJob`, `CreateDatabase`, `CreateTable`, `GetTable`, `TagResource`; with Athena, `athena:StartQueryExecution`, `GetQueryExecution` (the table's DDL); `scheduler:CreateScheduleGroup`, `CreateSchedule`, `TagResource`; `sns:CreateTopic`, `Subscribe`, `TagResource`; `dynamodb:CreateTable`, `DescribeTable`, `TagResource`; `sts:GetCallerIdentity` |
 | `etl.py sweep`, `resume` (as you) | `glue:GetJobRun`, `StartJobRun`; `dynamodb:Query`, `GetItem`, `PutItem`, `UpdateItem`; `s3:ListBucket`, `GetObject`, `PutObject`; `sns:Publish`; with Athena, `athena:StartQueryExecution`, `GetQueryExecution` |
-| `clean_up.py` | the deletes of each of the above, `dynamodb:DeleteItem`, `s3:DeleteObject` |
+| `scripts/clean_up.py` | the deletes of each of the above, `dynamodb:DeleteItem`, `s3:DeleteObject` |
 
 The functions' and the job's own roles are made by `etl.py up`, each with only its prefixes, the run log and its
 one job or topic. You have used the S3 trigger and `lambda:AddPermission` (A3's optional task A), and Glue jobs with
@@ -208,8 +208,8 @@ event_id)`); a copy of an object adds 0 rows; a failed run is recorded with its 
 loads the same objects. Object counts, seconds and DPU-seconds differ from run to run (`--shift-to now` moves the
 minute slots, so SIM01 lands as 110 or 111 objects).
 
-One live run's output, for example (`output/main.txt`, `output/main-athena.txt`, and the step-by-step run in
-`output/session-2026-11-23.txt`), with SIM01 and SIM02's three broken lines: the three lines quarantined with "extra
+One live run's output, for example (`evidence/main.txt`, `evidence/main-athena.txt`, and the step-by-step run in
+`evidence/session-2026-11-23.txt`), with SIM01 and SIM02's three broken lines: the three lines quarantined with "extra
 field tip", "event_time has no time zone" and "trip_id missing", and 2,508 rows in `trip_events_clean` by either
 path. With Athena, the sweep function's one `MERGE` loaded 111 objects (687,641 bytes scanned). With Glue, the first
 check started a run that loaded the objects staged by then (80 of 110 in the step-by-step run); the rest waited for
@@ -300,9 +300,12 @@ list, and delete:
 
 ```bash
 export PREFIX=etl-yourname
-uv run python clean_up.py            # lists what it would remove; ends "Nothing deleted. Run again with --yes"
-uv run python clean_up.py --yes      # deletes; exit 1 if a step was refused
+uv run python scripts/clean_up.py            # lists what it would remove; ends "Nothing deleted. Run again with --yes"
+uv run python scripts/clean_up.py --yes      # deletes; exit 1 if a step was refused
 ```
+
+`bash scripts/teardown.sh` starts the same script with the same options (`teardown.sh` is the name a team repository
+gives its teardown).
 
 It removes the notification entry first (the bucket's other entries kept), then the schedule group, both functions
 and their log groups, the Glue job, the roles, the topic, the run log's `etl`, `etl-object` and `etl-lock` items, the
@@ -324,8 +327,8 @@ included. If another recipe still keeps data in them, do not run it: keep the bu
 ## Adapt it
 
 1. **Your rows.** The delivery model in `src/rides/events.py` is what a line must match; give your own model the
-   same `validate_line` and `LineError`, and `reason()` in `pipeline/check.py` its words.
-2. **Your table.** `COLUMNS` in `pipeline/etl_job.py` (and the casts in `pipeline/athena_load.py`).
+   same `validate_line` and `LineError`, and `reason()` in `src/check.py` its words.
+2. **Your table.** `COLUMNS` in `src/etl_job.py` (and the casts in `src/athena_load.py`).
 3. **Your limits.** `ETL_MIN_GAP_MIN` and `MAX_RUNS_PER_DAY` in the functions' environment; the open days
-   (`OPEN_DAYS` in `pipeline/control.py`) for how late a file may land.
-4. **Your prefix.** The filter of the entry in `scripts/etl.py` and `RAW` in `pipeline/check.py`, together.
+   (`OPEN_DAYS` in `src/control.py`) for how late a file may land.
+4. **Your prefix.** The filter of the entry in `scripts/etl.py` and `RAW` in `src/check.py`, together.

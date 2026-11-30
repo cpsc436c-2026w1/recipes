@@ -10,8 +10,9 @@ you are an assistant, follow these rules when you use a recipe or change one.
 - Start from the two lists in `index.json` (also tables in the README): `problems` when the need is a behaviour ("data
   arrives twice"), `design_items` when the team's design names a part ("a compaction job"). Each row names the
   folders that show it.
-- Many needs are answered by an extension: a folder `ext-*/` inside a recipe, with its own `README.md`. `llms.txt`
-  lists every extension with one line on what it shows.
+- Many needs are answered by an extension: a folder `ext-*/` inside a recipe that holds the extension's `README.md`.
+  The README lists the extension's files; its code is in the recipe's `src/`, `scripts/` and `sim/`. `llms.txt` lists
+  every extension with one line on what it shows.
 - If nothing fits, say so. `llms.txt` lists what this repository does not show; do not present the nearest recipe as
   covering a need it does not.
 - The folder `README.md` is the recipe. Read its **Decisions** table before changing code: each row says what was
@@ -34,9 +35,12 @@ The README section "Using more than one recipe" says what to check. In short:
   one bucket on purpose, and `lambda-dynamodb` uses the tables of `dynamodb`.
 - Try a recipe in its own folder of the clone, unchanged. Put what the team takes into the team's existing repository
   structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in
-  `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move: fix the imports and paths
-  that pointed at the recipe's layout, tag the copied scenarios with the team's requirement IDs, add the packages to
-  the team's `pyproject.toml`, and rerun the copied tests. The README section "Where recipe parts go in your
+  `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move: give pytest the recipe's
+  `pythonpath` (`src`, `scripts`, `sim`, `.`), and the imports then work unchanged; rename a file whose name the team
+  already uses, with everything that names it (imports, a Lambda zip entry and its `Handler` setting, paths in
+  `features/support.py`); tag the copied scenarios with the team's requirement IDs; add the packages to the team's
+  `pyproject.toml`; rerun the copied tests. A run that ends by calling the recipe's whole clean-up deletes every name
+  of the recipe under `$PREFIX`: pass `--keep` in the team's project. The README section "Where recipe parts go in your
   repository" has the table ("Copy and test in your project" in an extension README says which files a part needs,
   "Adapt it" in a recipe README where the team's fields and data go).
 - Each recipe was tested on its own. Before joining two parts, check what each relied on. A write that is safe to
@@ -47,7 +51,7 @@ The README section "Using more than one recipe" says what to check. In short:
 
 ## Keep the course constraints
 
-- Region `ca-central-1`. Every resource name starts with `$PREFIX`. Every recipe has a clean-up step; run it after a
+- Region `ca-central-1`. Every resource name starts with `$PREFIX`. Every recipe that creates AWS resources has a clean-up step; run it after a
   real run, so nothing keeps billing in the team's sandbox. Every clean-up keeps one contract: a bare run (or
   `--dry-run`) lists what it would delete, deletes nothing and ends with "Nothing deleted. Run again with --yes to
   delete these."; only `--yes` deletes. Read the list, then run it again with `--yes`. A new clean-up keeps the same
@@ -69,7 +73,7 @@ The README section "Using more than one recipe" says what to check. In short:
 
 - Explain changes in terms of the decision and the practice behind it, not only the code.
 - Do not present a recipe's example values (limits, prices, thresholds) as rules. Some README values are marked
-  "measured" with the captured run in `output/`, an AWS documentation link, "course default", or "assumed"; others
+  "measured" with the captured run in `evidence/`, an AWS documentation link, "course default", or "assumed"; others
   carry no mark.
 - Students are graded on their own decisions and their process. Show your reasoning so they can check it; do not
   make design choices for them silently.

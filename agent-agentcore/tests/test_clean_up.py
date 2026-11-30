@@ -4,8 +4,8 @@ import json
 import pytest
 
 import clean_up
-from main.config import load_settings
-from main.infra import deploy
+from config import load_settings
+from infra import deploy
 from tests.conftest import no_wait
 from tests.fakes import ACCOUNT
 
@@ -15,7 +15,7 @@ def deployed(aws, monkeypatch, tmp_path):
     monkeypatch.setenv("KB_MCP_TOKEN", "made-up-course-token")
     monkeypatch.setenv("LOGFIRE_TOKEN", "made-up-logfire-token")
     monkeypatch.setenv("COURSE_GATEWAY_URL", "https://llm.test.invalid/v1")
-    monkeypatch.setattr("main.infra.BUILD", tmp_path)
+    monkeypatch.setattr("infra.BUILD", tmp_path)
     s = load_settings()
     deploy(s, aws, log=lambda line: None, wait=no_wait, with_dependencies=False)
     runtime_id = next(iter(aws.agentcore.runtimes))
@@ -97,7 +97,7 @@ def test_a_role_you_named_is_left_alone(aws, monkeypatch, tmp_path):
     monkeypatch.setenv("LAMBDA_ROLE_ARN", arn)
     monkeypatch.setenv("KB_MCP_TOKEN", "made-up-course-token")
     monkeypatch.setenv("COURSE_GATEWAY_URL", "https://llm.test.invalid/v1")
-    monkeypatch.setattr("main.infra.BUILD", tmp_path)
+    monkeypatch.setattr("infra.BUILD", tmp_path)
     s = load_settings()
     deploy(s, aws, log=lambda line: None, wait=no_wait, with_dependencies=False)
     steps = clean_up.clean_up(s, aws, wait=no_wait)

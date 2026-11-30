@@ -26,4 +26,4 @@ packages = ["src/rides"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["sim", "scripts", "."]
+pythonpath = ["src", "scripts", "sim", "."]

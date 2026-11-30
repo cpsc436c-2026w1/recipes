@@ -1,4 +1,4 @@
-"""clean_up.py leaves nothing, attempts every step and reports what failed; a run that stops half-way cleans up.
+"""scripts/clean_up.py leaves nothing, attempts every step and reports what failed; a run that stops half-way cleans up.
 Offline: moto, with the answers moto does not give (a resource still being deleted, a refused call) put in by hand."""
 
 import boto3
@@ -60,8 +60,8 @@ def inventory(s) -> dict:
 
 def deploy_all(s):
     made = infra.deploy_main(s, PREFIX)
-    load("windowed_run", "ext-windowed-aggregates/run.py").deploy(s, PREFIX, "drop", 120, 25)
-    load("fanout_run", "ext-fan-out/run.py").make_topic_and_queues(s, PREFIX)
+    load("windowed_run", "scripts/run_windowed_aggregates.py").deploy(s, PREFIX, "drop", 120, 25)
+    load("fanout_run", "scripts/run_fan_out.py").make_topic_and_queues(s, PREFIX)
     return made
 
 

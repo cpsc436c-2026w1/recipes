@@ -1,4 +1,4 @@
-"""Inspect task: a few member requests, each run by the agent of main/agent.py and scored in code (scoring.py).
+"""Inspect task: a few member requests, each run by the agent of src/agent.py and scored in code (scoring.py).
 
     uv run --env-file .env.example inspect eval evals/task.py                      offline, on the stub model
     uv run --env-file .env inspect eval evals/task.py -T backend=gateway           live, on the course LLM gateway
@@ -20,7 +20,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))      # `inspect eval evals/task.py` loads this file by path: make main/ importable
+for folder in (HERE.parent, HERE.parent / "src"):      # `inspect eval evals/task.py` loads this file by path: make evals/ and src/ importable
+    sys.path.insert(0, str(folder))
 
 from inspect_ai import Task, task  # noqa: E402
 from inspect_ai.dataset import MemoryDataset, Sample
@@ -29,10 +30,11 @@ from inspect_ai.scorer import Score, Target, accuracy, mean, scorer
 from inspect_ai.solver import Generate, TaskState, solver
 
 from evals import scoring
-from main.agent import run_request
-from main.config import Settings, load_settings
-from main.store import MemoryStore
-from main.tools import LibraryTools
+from agent import run_request
+from config import Settings, load_settings
+from model import StubModel, gateway_model
+from store import MemoryStore
+from tools import LibraryTools
 
 BACKENDS = ("stub", "gateway")
 
@@ -47,12 +49,8 @@ def samples(backend: str) -> list[Sample]:
 def one_request(s: Settings, backend: str, row: dict) -> tuple[dict, dict]:
     """Run one request on a fresh store. Returns (the run's report, {member: [book ids on hold]})."""
     if backend == "stub":
-        from main.model import StubModel
-
         model = StubModel(row.get("stub", "careful"))
     else:
-        from main.model import gateway_model
-
         model = gateway_model(s)
     library = LibraryTools(MemoryStore())
     report = run_request(s, row["input"], row["member"], model, library, lambda approval: row["answer"] == "y",

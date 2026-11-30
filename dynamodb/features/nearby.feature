@@ -1,7 +1,7 @@
 Feature: ext-nearby: drivers near a pickup point, and the nearest weather stations
   The requirements are in ext-nearby/README.md. Offline, moto stands in for DynamoDB inside the test process. Distances
   are great-circle distances with an Earth radius of 6,371,008.8 m, rounded to the metre. Cells are geohashes,
-  computed by ext-nearby/nearby.py. The data sets are described in ext-nearby/README.md, section Data.
+  computed by scripts/nearby.py. The data sets are described in ext-nearby/README.md, section Data.
 
   Background:
     Given a local stand-in for DynamoDB with the table "recipe-drivers" of ext-riders-and-drivers
@@ -212,14 +212,14 @@ Feature: ext-nearby: drivers near a pickup point, and the nearest weather statio
     Example: ext-riders-and-drivers was not run first
       Given a local stand-in for DynamoDB without the table "recipe-drivers"
       When "nearby.py tables" runs
-      Then it exits with code 1 and names the command to run first, "KEEP=1 bash ext-riders-and-drivers/run.sh"
+      Then it exits with code 1 and names the command to run first, "KEEP=1 bash scripts/run_riders_and_drivers.sh"
       And the stand-in has no table "recipe-drivers-by-cell"
 
   @R112
   Rule: A dry run prints its commands and runs none
 
     Example: DRY=1
-      When "ext-nearby/run.sh" runs with DRY=1 and KEEP=1
+      When "scripts/run_nearby.sh" runs with DRY=1 and KEEP=1
       Then aws was not called
       And the output holds "nearby.py replay --speed 5"
       And the output holds "nearby.py bench"
@@ -263,21 +263,21 @@ Feature: ext-nearby: drivers near a pickup point, and the nearest weather statio
   @R114
   Rule: The whole recipe's clean-up runs the extension's first
 
-    Example: clean_up.sh with a ledger of ext-nearby
+    Example: scripts/clean_up.sh with a ledger of ext-nearby
       Given the ledger of ext-nearby has a line
-      When "clean_up.sh" runs with DRY=1
-      Then the output holds "ext-nearby/clean_up.py --yes"
+      When "scripts/clean_up.sh" runs with DRY=1
+      Then the output holds "scripts/clean_up.py --yes"
       And aws was not called
 
   @R115
   Rule: A run without KEEP=1 ends with the whole recipe's clean-up
 
     Example: The end of a run
-      When "ext-nearby/run.sh" runs with DRY=1
+      When "scripts/run_nearby.sh" runs with DRY=1
       Then the output holds "== Clean up"
       And the output holds "delete-table --table-name recipe-drivers"
 
     Example: KEEP=1
-      When "ext-nearby/run.sh" runs with DRY=1 and KEEP=1
+      When "scripts/run_nearby.sh" runs with DRY=1 and KEEP=1
       Then the output holds "Done. KEEP=1"
       And the output does not hold "delete-table"

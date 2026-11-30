@@ -4,11 +4,11 @@
 # Add one [[step]] for each clean-up your project has. In a clone of the recipes, for example:
 #   [[step]]
 #   name = "ext-backfill"
-#   command = "../project-skeleton/ext-backfill/clean_up.py --yes"
+#   command = "../project-skeleton/scripts/clean_up_backfill.py --yes"
 
 [[step]]
 name = "demonstration system"
-command = "clean_up.py --yes"
+command = "scripts/clean_up.py --yes"
 hourly = true                 # the Kinesis stream bills by the hour
 
 [[step]]

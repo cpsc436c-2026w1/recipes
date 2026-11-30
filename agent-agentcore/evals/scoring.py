@@ -2,7 +2,7 @@
 
     problems = check(report, holds, expect, s)      # [] means the request passed
 
-`report` is what main/agent.py returns for the request, `holds` is {member: [book ids]} read from the store after
+`report` is what src/agent.py returns for the request, `holds` is {member: [book ids]} read from the store after
 the run, `expect` is the sample's "expect" object (evals/requests.jsonl).
 
 Two kinds of check. The first holds for every request and every model, because app code keeps it, not the model:
@@ -11,8 +11,8 @@ expects: the status, tools that must or must not have run, the holds at the end,
 """
 from __future__ import annotations
 
-from main.config import Settings
-from main.contracts import WRITE_TOOLS
+from config import Settings
+from contracts import WRITE_TOOLS
 
 
 def check(report: dict, holds: dict[str, list[str]], expect: dict, s: Settings) -> list[str]:

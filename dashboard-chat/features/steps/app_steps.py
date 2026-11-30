@@ -15,9 +15,9 @@ import duckdb
 from behave import given, then, when
 from support import GATEWAY_URL, TOKEN, in_moto, patch, run_captured, set_env
 
-from main.config import ROOT, Settings
-from main.infra import ensure_table
-from main.traces import DynamoTraces
+from config import ROOT, Settings
+from infra import ensure_table
+from traces import DynamoTraces
 
 assert GATEWAY_URL
 
@@ -25,7 +25,7 @@ assert GATEWAY_URL
 # ---- the Shiny app, without a browser: querychat's chat, the recipe's source, a gateway stand-in ----
 
 def app_chat(context, mode: str, script: dict | None = None):
-    """What ext-shiny-app/app.py builds at start, minus the page: the client (client.py), the data source
+    """What src/app.py builds at start, minus the page: the client (client.py), the data source
     (source.py) and querychat's chat with its tools. `filtered` collects what the page would show."""
     import querychat
     import stub_gateway
@@ -57,7 +57,7 @@ def stub_requests(context) -> list[dict]:
     return context.stub_server.RequestHandlerClass.requests
 
 
-@given("the app's chat over a gateway stand-in with the fixed replies of ext-shiny-app/stub_replies.json")
+@given("the app's chat over a gateway stand-in with the fixed replies of sim/stub_replies_shiny_app.json")
 def app_chat_default(context):
     app_chat(context, "gateway")
 
@@ -108,8 +108,8 @@ def aws_stand_in(context, answer):
 
 @when("teardown's look-up helper asks whether a thing is there, without DRY")
 def helper_asks(context):
-    # Only the helper of fargate/common.sh is run, against the stand-in; no script of the folder is.
-    script = ('source ext-shiny-app/fargate/common.sh; FAILED=0; '
+    # Only the helper of scripts/fargate_common.sh is run, against the stand-in; no script of the folder is.
+    script = ('source scripts/fargate_common.sh; FAILED=0; '
               'if present aws iam get-role --role-name x; then echo there; else echo gone; fi; echo "FAILED=$FAILED"')
     env = {**os.environ, "PATH": f"{context.tmp}:{os.environ['PATH']}"}
     env.pop("DRY", None)
@@ -217,7 +217,7 @@ def app_started_without_settings(context):
     env = {k: v for k, v in os.environ.items() if k not in ("GATEWAY_URL", "COURSE_MCP_TOKEN", "COURSE_GATEWAY_URL", "KB_MCP_TOKEN",
                                                               "APP_MODEL")}
     context.app_run = subprocess.run(
-        [sys.executable, "-m", "shiny", "run", "ext-shiny-app/app.py", "--port", "0"], cwd=ROOT, env=env,
+        [sys.executable, "-m", "shiny", "run", "src/app.py", "--port", "0"], cwd=ROOT, env=env,
         capture_output=True, text=True, timeout=120)
 
 
@@ -282,7 +282,7 @@ def box_stays(context, box, value):
 # ---- the Fargate scripts, with DRY=1: every command is printed, none is run ----
 
 def dry_run(context, script: str) -> str:
-    """Run one script of ext-shiny-app/fargate with DRY=1. Stand-ins for aws, docker and curl are first on the
+    """Run one Fargate script of scripts/ with DRY=1. Stand-ins for aws, docker and curl are first on the
     PATH; if the script started one of them, the scenario fails."""
     calls = context.tmp / "calls.log"
     for tool in ("aws", "docker", "curl"):
@@ -292,7 +292,7 @@ def dry_run(context, script: str) -> str:
     env = {**os.environ, "PATH": f"{context.tmp}:{os.environ['PATH']}", "DRY": "1", "PREFIX": "recipe-ana",
            "GATEWAY_URL": GATEWAY_URL, "COURSE_MCP_TOKEN": TOKEN}
     env.pop("EXEC_ROLE_ARN", None)
-    done = subprocess.run(["bash", str(ROOT / "ext-shiny-app" / "fargate" / script)], env=env, capture_output=True,
+    done = subprocess.run(["bash", str(ROOT / "scripts" / script)], env=env, capture_output=True,
                           text=True, timeout=60)
     assert done.returncode == 0, done.stderr
     assert not calls.exists(), f"a command was run in a dry run: {calls.read_text()}"
@@ -312,7 +312,7 @@ def script_dry_run(context, script, token):
 
 @then('the task definition it would register holds the token only as "secrets[].valueFrom", a reference to the secret')
 def task_definition_token(context):
-    out = context.dry["deploy.sh"]
+    out = context.dry["fargate_deploy.sh"]
     text = out[out.index("the task definition that would be registered:"):]
     td = json.loads(text[text.index("{"):text.index("\n$ ")])
     [container] = td["containerDefinitions"]
@@ -332,13 +332,13 @@ def token_nowhere(context, token):
 
 @then("the security group it would make gets one rule: port {port:d}, from one address")
 def one_ingress_rule(context, port):
-    rules = [c for c in commands(context.dry["deploy.sh"]) if "authorize-security-group-ingress" in c]
+    rules = [c for c in commands(context.dry["fargate_deploy.sh"]) if "authorize-security-group-ingress" in c]
     assert len(rules) == 1, rules
     assert f"--protocol tcp --port {port} " in rules[0] and re.search(r"--cidr \d+\.\d+\.\d+\.\d+/32$", rules[0]), rules[0]
-    assert "0.0.0.0/0" not in context.dry["deploy.sh"]
+    assert "0.0.0.0/0" not in context.dry["fargate_deploy.sh"]
 
 
-CREATED_BY = {  # what deploy.sh makes -> the command of teardown.sh that removes it
+CREATED_BY = {  # what fargate_deploy.sh makes -> the command of fargate_teardown.sh that removes it
     "aws secretsmanager create-secret": "aws secretsmanager delete-secret",
     "aws iam create-role": "aws iam delete-role ",
     "aws iam attach-role-policy": "aws iam detach-role-policy",
@@ -351,15 +351,15 @@ CREATED_BY = {  # what deploy.sh makes -> the command of teardown.sh that remove
 }
 
 
-@then('"teardown.sh" has a removing command for every thing "deploy.sh" would make, with the same name')
+@then('"fargate_teardown.sh" has a removing command for every thing "fargate_deploy.sh" would make, with the same name')
 def teardown_covers_deploy(context):
-    made, removed = commands(context.dry["deploy.sh"]), commands(context.dry["teardown.sh"])
+    made, removed = commands(context.dry["fargate_deploy.sh"]), commands(context.dry["fargate_teardown.sh"])
     creating = [c for c in made if re.match(r"aws \S+ (create|register|attach|put-role)", c)]
     assert len(creating) == len(CREATED_BY), creating  # a new creating command needs a line in CREATED_BY
     for create, remove in CREATED_BY.items():
         assert any(c.startswith(create) for c in made), create
         matches = [c for c in removed if c.startswith(remove)]
-        assert matches, f"teardown.sh has no '{remove}' for '{create}'"
+        assert matches, f"fargate_teardown.sh has no '{remove}' for '{create}'"
     for name in ("recipe-ana-chat-app/token", "recipe-ana-chat-app-exec", "/ecs/recipe-ana-chat-app",
                  "--repository-name recipe-ana-chat-app", "--cluster recipe-ana-chat-app",
                  ":task-definition/recipe-ana-chat-app:"):

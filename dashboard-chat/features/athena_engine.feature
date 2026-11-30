@@ -4,7 +4,7 @@ Feature: ext-athena-engine: chat questions answered by Athena, within limits set
   stand-in for Athena (the same SELECT in DuckDB over the same Parquet files) and moto's DynamoDB; SIM01 is a
   synthetic table with SIM01's counts. The model's tool calls are scripted; "the model's tool calls are" is one
   reply of the model with these calls, after which it replies with the first row's last value. @live examples run
-  in AWS after ext-athena-engine/deploy.py (LIVE=1 uv run behave -t @live), and are skipped otherwise.
+  in AWS after scripts/deploy.py (LIVE=1 uv run behave -t @live), and are skipped otherwise.
 
   @R130
   Rule: A question the model answers with a query is answered from the rows Athena returns
@@ -232,6 +232,6 @@ Feature: ext-athena-engine: chat questions answered by Athena, within limits set
 
     Scenario: The bucket and a borrowed workgroup stay
       Given the extension's resources exist, the workgroup "<PREFIX>-chat-wg" recorded borrowed
-      When ext-athena-engine/clean_up.py --yes runs
+      When scripts/clean_up_athena_engine.py --yes runs
       Then the function, its log group, the role, the usage table, the database and the prefix chat/ are gone
       And the bucket, the prefix raw/trip-events/ and the workgroup "<PREFIX>-chat-wg" are still there

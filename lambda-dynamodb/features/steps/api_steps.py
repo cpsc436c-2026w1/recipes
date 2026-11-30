@@ -1,4 +1,4 @@
-"""Steps that call main/handler.py inside moto, the way a function URL calls it."""
+"""Steps that call src/handler.py inside moto, the way a function URL calls it."""
 
 from __future__ import annotations
 

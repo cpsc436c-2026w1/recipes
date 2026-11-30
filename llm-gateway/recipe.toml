@@ -9,7 +9,7 @@ lectures = ["L15", "L16", "L17"]
 core = ["course LLM gateway"]      # ext-deploy: Lambda function URLs, DynamoDB, SNS, Secrets Manager, AWS SAM
 secondary = []
 region = "ca-central-1"
-cost_one_run = "the tokens of one short chat on your key's budget: 0.000002 CAD for 18 tokens in and 2 out (measured 2026-11-12, output/main.txt); no AWS resources"
+cost_one_run = "the tokens of one short chat on your key's budget: 0.000002 CAD for 18 tokens in and 2 out (measured 2026-11-12, evidence/main.txt); no AWS resources"
 summary = "A plain-httpx client for the course LLM gateway that lists models, chats with max_tokens set, waits once on a rate limit and stops on a spent budget; ext-deploy is a model gateway's source and deploy (the course LLM gateway runs the course's own version, which can differ)"
 
 [[practices]]
@@ -25,26 +25,26 @@ name = "start with the cheaper model"
 source = "L16-L17; AWS Well-Architected Agentic AI Lens AGENTCOST02-BP01"
 
 [instruments]
-files = ["main/call_gateway.py", "ext-deploy/src/gateway/", "ext-deploy/infra/template.yaml", "ext-deploy/infra/iam/"]
+files = ["scripts/call_gateway.py", "src/model-gateway/src/gateway/", "src/model-gateway/infra/template.yaml", "src/model-gateway/infra/iam/"]
 
 [validates]
 command = "uv run pytest -q"
 shows = "the client against the gateway's own code in process: models listed, a chat answered, 401 invalid_api_key and 403 model_not_allowed not retried, 429 budget_exhausted when max_tokens does not fit and success when it does, 429 rate_limit_exceeded waited once for Retry-After, the token never printed"
 
 [scenarios]
-main = "main/call_gateway.py"
+main = "scripts/call_gateway.py"
 ext-deploy = "ext-deploy/README.md"
 
 [commands]
 setup = "uv sync"
 test = "uv run pytest -q"          # offline: no token, no AWS account
 scenarios = "uv run behave"        # the README's requirements, as behave scenarios; offline
-run = "uv run python main/call_gateway.py"
+run = "uv run python scripts/call_gateway.py"
 clean = ""                          # main creates nothing; ext-deploy: see its README, "Clean up"
 
 [extension_commands]
-ext-deploy-test = "cd ext-deploy && uv sync && uv run pytest -q"
-ext-deploy-local = "cd ext-deploy && uv run python tests/local_run.py"
+ext-deploy-test = "cd src/model-gateway && uv sync && uv run pytest -q"
+ext-deploy-local = "uv run python scripts/local_run.py"
 
 [env]
 COURSE_GATEWAY_URL = "base URL of the course LLM gateway, ending in /v1 (on the course page, or a repository variable in the team repo on github.students); never hard-coded"

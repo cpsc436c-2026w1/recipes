@@ -83,7 +83,7 @@ def test_env_example_names_the_settings_and_holds_no_value_that_could_be_a_key()
 
 def run_file(name: str, *args: str, cwd: Path) -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items() if k not in NAMES}
-    return subprocess.run([sys.executable, str(ROOT / "main" / name), *args], cwd=cwd, env=env, capture_output=True, text=True, timeout=60)
+    return subprocess.run([sys.executable, str(ROOT / "src" / name), *args], cwd=cwd, env=env, capture_output=True, text=True, timeout=60)
 
 
 @pytest.mark.parametrize("name, calls", [("chain.py", 3), ("parallel.py", 5), ("evaluator.py", 6)])
@@ -92,7 +92,7 @@ def test_each_file_runs_offline_and_prints_what_the_captured_stub_run_has(name, 
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.splitlines()[0].startswith("model: stub") and done.stdout.splitlines()[-1] == f"model calls: {calls}"
     steady = lambda text: [line for line in text.splitlines() if not line.startswith("  seconds:")]   # timing can differ
-    assert steady(done.stdout) == steady((ROOT / "output" / f"{name[:-3]}-stub.txt").read_text())
+    assert steady(done.stdout) == steady((ROOT / "evidence" / f"{name[:-3]}-stub.txt").read_text())
 
 
 @pytest.mark.parametrize("name", ["chain.py", "parallel.py", "evaluator.py"])
@@ -106,7 +106,7 @@ def test_a_low_cap_stops_the_run_cleanly_and_a_gateway_run_without_settings_make
 
 def test_each_pattern_file_is_short_and_recipe_toml_names_files_that_exist():
     for name in ("chain.py", "parallel.py", "evaluator.py"):
-        assert len((ROOT / "main" / name).read_text().splitlines()) <= 80, name
+        assert len((ROOT / "src" / name).read_text().splitlines()) <= 80, name
     r = tomllib.loads((ROOT / "recipe.toml").read_text())
     assert r["name"] == ROOT.name and r["region"] == "ca-central-1" and r["constraints"]["no_keys_in_code"] is True
     assert all((ROOT / f).exists() for f in r["instruments"]["files"])

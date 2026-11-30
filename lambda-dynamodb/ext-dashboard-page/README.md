@@ -18,42 +18,54 @@ schedule** runs once, at the time of its `at(...)` expression; a **universal tar
 any AWS API action, named `arn:aws:scheduler:::aws-sdk:<service>:<action>`. **Reserved concurrency** is a number of
 concurrent executions set aside for one function, which also caps it.
 
-## What it changes in main/
+## Files of this extension
 
-Nothing. It makes its own function `$PREFIX-page` with its own role, so the API of `main/` and its URL stay as
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/page.py`, `src/page.html`, `src/slots.py` | the page function: routes, freshness, the page, the slot states |
+| `src/refresh.py` | the lake job |
+| `sim/load_counts.py` | counts a simulated data set into the table (replayer target `load_counts:handle`) |
+| `sim/serve_local.py` | the same handler on localhost |
+| `scripts/bench.py` | one read after a forced cold start, then 100 reads; each against the SLO |
+| `scripts/deploy.py`, `scripts/run_dashboard_page.sh` | deploy, `url-on`, `url-off`; `DRY=1` prints every call |
+| `features/dashboard_page.feature`, `features/steps/dashboard_steps.py` | the scenarios of R100 to R210 and their steps |
+| `tests/test_dashboard_page.py` | the offline tests |
+
+Its scripts also import `scripts/tags.py`, `scripts/lake.py` and `scripts/run_log.py`, and through `sim/load_counts.py`
+the generator and the replayer (`sim/generate.py`, `sim/replay.py`, `sim/truth.py`) and the event models
+`src/rides/events.py`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
+## What it changes in the main scenario
+
+Nothing. It makes its own function `$PREFIX-page` with its own role, so the API of the main scenario and its URL stay as
 they are. It uses the shared helpers copied into this recipe: `scripts/tags.py` (tags and the ledger),
 `scripts/run_log.py` (`$PREFIX-runs`), `scripts/lake.py` (`ensure_workgroup` for `$PREFIX-wg`) and the replayer
 `sim/replay.py`; nothing is needed from another recipe's folder.
 
 ## Steps
 
-1. `run.sh` creates the counts table `$PREFIX-zone-counts` if it is missing (a table your counting function already
+1. `run_dashboard_page.sh` creates the counts table `$PREFIX-zone-counts` if it is missing (a table your counting function already
    writes is used as it is), the page's role (`dynamodb:Query` on that table, and on `SLOTS_TABLE` when that is set
    at deploy time, and its own log group), the log
    group kept 7 days, the function (Python 3.12, arm64, 512 MB unless `MEMORY_MB` says otherwise, 10 s), the tagged
    schedule group
    `$PREFIX-dashboard-page` and the role the URL's deletion runs as. No public URL yet.
-2. `run.sh load rush-hour` counts the simulated hour into the table through the course replayer, moved so that the
+2. `run_dashboard_page.sh load rush-hour` counts the simulated hour into the table through the course replayer, moved so that the
    hour ends now: the page is fresh in a video.
-3. `run.sh serve` shows the page on `http://localhost:8080` with your own sign-in. Nothing is public.
-4. `run.sh url-on 3` first makes a one-time schedule that deletes the function URL 3 hours later, and only then
+3. `run_dashboard_page.sh serve` shows the page on `http://localhost:8080` with your own sign-in. Nothing is public.
+4. `run_dashboard_page.sh url-on 3` first makes a one-time schedule that deletes the function URL 3 hours later, and only then
    the URL (auth type `NONE`: anyone with the address can call it, and each call bills your lease) with its two
-   permission statements. `run.sh url-off` deletes both at once. The schedule deletes the URL only: the two
+   permission statements. `run_dashboard_page.sh url-off` deletes both at once. The schedule deletes the URL only: the two
    permission statements stay on the function, harmless without a URL, until `url-off` or the clean-up removes
    them.
-5. Lake variant: `run.sh --lake` also makes the job `$PREFIX-dash-refresh` (128 MB, 120 s, no asynchronous retries),
+5. Lake variant: `run_dashboard_page.sh --lake` also makes the job `$PREFIX-dash-refresh` (128 MB, 120 s, no asynchronous retries),
    its role, and the hourly schedule. Each run takes a lock in `$PREFIX-runs`, runs one query in `$PREFIX-wg`, writes
    each count and each zone's newest time with a conditional `UpdateItem`, and records `finished`, `failed` or
    `skipped`.
-
-| File | What it is |
-|---|---|
-| `page.py`, `page.html`, `slots.py` | the page function: routes, freshness, the page, the slot states |
-| `refresh.py` | the lake job |
-| `load_counts.py` | counts a simulated data set into the table (replayer target `load_counts:handle`) |
-| `serve_local.py` | the same handler on localhost |
-| `bench.py` | one read after a forced cold start, then 100 reads; each against the SLO |
-| `deploy.py`, `run.sh` | deploy, `url-on`, `url-off`; `DRY=1` prints every call |
 
 ## Data
 
@@ -91,13 +103,13 @@ zone in either variant (the lake job takes it from `requested_time` in `trips`):
 | where freshness is computed (R120, R130) | in the JSON | the tests read the JSON with an exact answer; the page's script only draws | ours |
 | reads (R160, R210) | one Query per zone, eventually consistent; the slot list one strongly consistent Query | a Query reads one zone's items by key; an eventually consistent read costs half a strong one, and a count a few seconds late is within the stale limit. The slot list follows source-poller's design (a slot just loaded is shown at once) | L12 |
 | cold read (R110, R111) | boto3 imported and the DynamoDB client made at module scope, in the Init phase; the function at 512 MB (`MEMORY_MB`) | measured (Response time): with the client made on the first read, that read took 5.4 s at 128 MB and 1.2 s at 512 MB, because importing boto3 (3.4 s at 128 MB) and making the client (1.6 s) ran in the handler at 128 MB's share of CPU. Made in the Init phase, the same work took about 0.3 s at each memory size measured (the Lambda pages cited here do not say why Init ran faster than the handler at 128 MB). Init is billed. At 128 MB the cold read was 0.74 s inside Lambda and up to 1.0 s at the caller, no margin; at 512 MB 0.41 s and at most 0.62 s, and a warm read is billed 16 ms instead of 100 ms, so 512 MB also costs less (Cost); 1024 MB was no faster cold and costs more | [execution environment lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html) (the Init phase runs the static code, at most 10 s; init time is billed; SDK clients made in static initialization); [memory](https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html) (CPU in proportion to memory, one vCPU at 1,769 MB; 128 MB only for simple functions); [Python handler](https://docs.aws.amazon.com/lambda/latest/dg/python-handler.html) (initialize SDK clients outside the handler) |
-| refused requests (R150) | 404 for an unknown path, 405 for a method other than GET, both before any DynamoDB call | the URL is public: a request the page does not know costs no read | `main/` keeps the same rule (R17); Serverless Applications Lens SEC 3 |
+| refused requests (R150) | 404 for an unknown path, 405 for a method other than GET, both before any DynamoDB call | the URL is public: a request the page does not know costs no read | the main scenario keeps the same rule (R17); Serverless Applications Lens SEC 3 |
 | writes of the lake job (R170) | each count and each `latest` item with a conditional `UpdateItem` (`generation < :g`, `newest_event_time < :t`) | `BatchWriteItem` takes no condition, so a job that started earlier and finished later would put back older counts beside a newer time; with the conditions it leaves both, and counts each as `kept` | [condition expressions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html); conditional writes, L12 |
 | the job's run check (R180) | a lock item in `$PREFIX-runs` (a conditional write that holds only when `lock_until` is past), timeout 120 s, asynchronous retries 0 and none in the schedule | a run still waiting for Athena is not started twice, and a failed run is not repeated by Lambda's retries | course convention for scheduled jobs; L3, L11, L12 |
 | stale limit (R130) | 10 minutes, set in `STALE_MINUTES` | two 5-minute periods with nothing counted; a lake chart sets its own, for example 1560 minutes (26 hours) for a daily summary | assumed: ask your analyst (Assumptions) |
 | refresh (R190) | the page reads the JSON again every 60 s | a 5-minute period fills in within a minute of its end; Q010's 8 hours a day are 480 reads | ours |
 | chart library (R100) | Chart.js 4.4.1 from cdnjs, pinned, with its integrity hash | the page in the video and at the final hand-in must draw the same way; the browser refuses a file that changed | [cdnjs](https://cdnjs.com/libraries/Chart.js/4.4.1) |
-| deploy code (R200) | Python with boto3 (`deploy.py`), not the AWS CLI of `main/run.sh` | every create gets the course tags and a ledger line from the shared `scripts/tags.py` | course convention: tags and the creation ledger |
+| deploy code (R200) | Python with boto3 (`deploy.py`), not the AWS CLI of `scripts/run.sh` | every create gets the course tags and a ledger line from the shared `scripts/tags.py` | course convention: tags and the creation ledger |
 | the slot list (R210) | a route of this page in either variant, on when `SLOTS_TABLE` is set | the team shows one page in its video; the route only reads, by key | ours |
 | the page and the agent | the page never calls an agent | an agent behind an `AWS_IAM` URL needs signed calls, which a public page cannot make without a key in the browser; a chat page is `dashboard-chat/ext-shiny-app` | ours |
 
@@ -133,10 +145,10 @@ to 5 per story.
 - **R180** (complex) Where the lake variant is used, if the previous run of the job still holds its lock, then the
   recipe shall record the run as `skipped` without starting a query.
 - **R190** (state) While the page is open, the recipe shall read `/api/zone-counts` again every 60 seconds.
-- **R200** (event) When `run.sh url-on <hours>` runs, the recipe shall create the one-time schedule that deletes the
+- **R200** (event) When `run_dashboard_page.sh url-on <hours>` runs, the recipe shall create the one-time schedule that deletes the
   public function URL after that many hours before it creates the URL, and create no URL when the schedule cannot be
   made.
-- **R201** (event) When `run.sh url-off` runs, the recipe shall delete the URL and its schedule at once.
+- **R201** (event) When `run_dashboard_page.sh url-off` runs, the recipe shall delete the URL and its schedule at once.
 - **R210** (complex) Where `SLOTS_TABLE` is set, when a caller sends GET `/api/slots?day=` with a UTC date, the recipe
   shall return each of the day's 96 slots in slot order with its state from one Query of the slot table (`missing`
   more than 30 minutes after a slot without an item ended, else `not due`), and 400 for a day that is not a date.
@@ -146,16 +158,16 @@ to 5 per story.
 
 **Response time (SLO of R110 and R111):** under 1 s at p95 for GET `/api/zone-counts`, and under 1 s for the
 first read after a cold start on its own, from the request leaving to the last byte of the answer. Load and
-measurement: `bench.py` from CloudShell in ca-central-1 after `run.sh load rush-hour`: first a forced cold start (a
+measurement: `bench.py` from CloudShell in ca-central-1 after `run_dashboard_page.sh load rush-hour`: first a forced cold start (a
 new value of `BENCH_COLD_START` in the function's environment) and one read, then 100 reads, one a second, the next
 only after the answer; a non-200 answer counts as a failure and as over 1 s; DuckDB's `quantile_cont` at 0.95 over the
 100 reads; it passes when the cold read and the p95 are both under 1,000 ms. One run's result, for example
 (*measured* on 2026-11-23 from an EC2 instance in ca-central-1, at 512 MB): `cold read: 548.6 ms (HTTP 200): PASS`
-and `100 reads, 0 failed; p50 30.5 ms, p95 40.4 ms: PASS` (`../output/ext-dashboard-page-cold-start.txt`). The first live run, at
+and `100 reads, 0 failed; p50 30.5 ms, p95 40.4 ms: PASS` (`../evidence/ext-dashboard-page-cold-start.txt`). The first live run, at
 128 MB with the client made on the first read, passed only warm (p95 113.6 ms): its one cold call took 5,354 ms
-(`../output/ext-dashboard-page.txt`). Where that time went:
+(`../evidence/ext-dashboard-page.txt`). Where that time went:
 
-*measured* (2026-11-23, `../output/ext-dashboard-page-cold-start.txt`): 5 forced cold starts a row, each a call of
+*measured* (2026-11-23, `../evidence/ext-dashboard-page-cold-start.txt`): 5 forced cold starts a row, each a call of
 GET `/api/zone-counts` through the Lambda Invoke API (no URL), timed in ms from the `REPORT` lines, as median (max).
 "At the caller" is the Invoke call timed on the calling EC2 instance; billed warm is the median of 15 warm reads.
 
@@ -182,7 +194,7 @@ row: the cheapest that meets the SLO cold with a margin (Decisions: cold read; C
 
 ## Copy and test in your project
 
-Start with [lambda-dynamodb](../README.md). This extension builds on `main/`, `scripts/` and `lib.sh` and `ext-dashboard-page/`. Its clean-up is the recipe's `clean_up.py` and `clean_up.sh`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `page.py`, `page.html`, `deploy.py` and the local and lake helpers.
+Start with [lambda-dynamodb](../README.md). This extension builds on the shared helpers in `scripts/` and `sim/` and on its own files: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.py` and `scripts/clean_up.sh`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are `src/page.py`, `src/page.html`, `scripts/deploy.py` and the local and lake helpers.
 
 The page uses DynamoDB counts. The lake variant also uses a workgroup and lake data to refresh those counts on a schedule. Map the zone, count and freshness fields to your data. Check the page for both a quiet zone and a fresh one.
 
@@ -196,8 +208,8 @@ From your laptop, in a terminal in the `lambda-dynamodb` folder; nothing here ca
 uv sync
 uv run pytest -q tests/test_dashboard_page.py
 uv run behave features/dashboard_page.feature        # @browser examples need: uv run playwright install chromium
-DRY=1 bash ext-dashboard-page/run.sh --lake          # every call the deploy would make; nothing is called
-DRY=1 bash ext-dashboard-page/run.sh url-on 3
+DRY=1 bash scripts/run_dashboard_page.sh --lake      # every call the deploy would make; nothing is called
+DRY=1 bash scripts/run_dashboard_page.sh url-on 3
 ```
 
 `uv sync` installs the dependencies and `pytest` reports no failures. Both `DRY=1` commands print the AWS calls
@@ -206,9 +218,9 @@ page in headless Chromium against the same handler, with a stand-in for the char
 
 ### Run it live
 
-The captures of the live examples are `../output/ext-dashboard-page.txt` (stream variant: `run.sh`, `load
-rush-hour`, `serve`, `url-on 0.1`, `bench.py`, clean-up), `../output/ext-dashboard-page-cold-start.txt` (the cold
-starts at 128, 512 and 1024 MB) and `../output/clean-up-ext-dashboard-page.txt` (the clean-up and its check).
+The captures of the live examples are `../evidence/ext-dashboard-page.txt` (stream variant: `run_dashboard_page.sh`, `load
+rush-hour`, `serve`, `url-on 0.1`, `bench.py`, clean-up), `../evidence/ext-dashboard-page-cold-start.txt` (the cold
+starts at 128, 512 and 1024 MB) and `../evidence/clean-up-ext-dashboard-page.txt` (the clean-up and its check).
 
 From your laptop, in a terminal in the `lambda-dynamodb` folder, signed in with your lease's credentials. Check the
 account first:
@@ -222,14 +234,14 @@ aws lambda get-account-settings --query AccountLimit.ConcurrentExecutions   # yo
 The last command prints your account's limit of concurrent executions in ca-central-1. The page and your stream
 consumer share it, so during a demonstration watch `Throttles` of the consumer in CloudWatch.
 
-Choose one variant per `PREFIX`. The stream variant, step by step (`PY=python3` makes `run.sh` use your own Python
+Choose one variant per `PREFIX`. The stream variant, step by step (`PY=python3` makes `run_dashboard_page.sh` use your own Python
 if boto3 and pydantic are installed and uv is not):
 
 ```bash
 export PREFIX=recipe-yourname AWS_REGION=ca-central-1   # your own prefix; the same for every step and the clean-up
-bash ext-dashboard-page/run.sh                     # the table, the page function, its role; no public URL
-bash ext-dashboard-page/run.sh load rush-hour      # the simulated hour, ending now
-bash ext-dashboard-page/run.sh serve               # http://localhost:8080 in your laptop's browser; Ctrl-C ends it
+bash scripts/run_dashboard_page.sh                     # the table, the page function, its role; no public URL
+bash scripts/run_dashboard_page.sh load rush-hour      # the simulated hour, ending now
+bash scripts/run_dashboard_page.sh serve               # http://localhost:8080 in your laptop's browser; Ctrl-C ends it
 ```
 
 `serve` runs the page on your laptop; open `http://localhost:8080` in the laptop's browser. In CloudShell,
@@ -239,18 +251,18 @@ The public URL, for a demonstration. `url-on` prints the page's address as its l
 ... UTC: https://...`); copy it into `PAGE_URL`:
 
 ```bash
-bash ext-dashboard-page/run.sh url-on 3            # public for 3 hours; prints the URL
-PAGE_URL=https://YOUR_PAGE_ADDRESS/                # the address url-on printed
-bash ext-dashboard-page/run.sh bench "$PAGE_URL"   # the cold read, then 100 reads, against the SLO
-bash ext-dashboard-page/run.sh url-off             # when the video is done
+bash scripts/run_dashboard_page.sh url-on 3            # public for 3 hours; prints the URL
+PAGE_URL=https://YOUR_PAGE_ADDRESS/                    # the address url-on printed
+bash scripts/run_dashboard_page.sh bench "$PAGE_URL"   # the cold read, then 100 reads, against the SLO
+bash scripts/run_dashboard_page.sh url-off             # when the video is done
 ```
 
 `url-on` needs `lambda:CreateFunctionUrlConfig`, `lambda:AddPermission` and `scheduler:CreateSchedule`. If your role
 refuses one, `url-on` prints a `FAILED` line, makes no URL (it deletes the schedule again if the URL fails), and you
 keep using `serve` on your laptop. Before a demonstration, check that the scheduled deletion works in your lease:
-run `bash ext-dashboard-page/run.sh url-on 0.1`, wait seven minutes, then run
+run `bash scripts/run_dashboard_page.sh url-on 0.1`, wait seven minutes, then run
 `aws lambda get-function-url-config --function-name "$PREFIX-page"`. It should answer `ResourceNotFoundException`;
-if it prints the URL, the schedule could not delete it: run `bash ext-dashboard-page/run.sh url-off` and use
+if it prints the URL, the schedule could not delete it: run `bash scripts/run_dashboard_page.sh url-off` and use
 `url-off` by hand after every demonstration.
 
 The lake variant reads the lake of `cdc-to-lake/ext-scheduled-merge` (`<prefix>_lake.trips` and `zone_counts` in the
@@ -260,29 +272,29 @@ rush-hour`:
 
 ```bash
 export PREFIX=recipe-yourname AWS_REGION=ca-central-1   # the PREFIX of the scheduled merge
-PERIOD=1d STALE_MINUTES=1560 bash ext-dashboard-page/run.sh --lake
+PERIOD=1d STALE_MINUTES=1560 bash scripts/run_dashboard_page.sh --lake
 ```
 
 The job `$PREFIX-dash-refresh` runs once an hour (`rate(1 hour)`), so its first run comes within the hour after
-`run.sh --lake`. Before you open the page, check that run in the run log:
+`run_dashboard_page.sh --lake`. Before you open the page, check that run in the run log:
 in the DynamoDB console, table `$PREFIX-runs`, the newest item of job `dash-refresh` should have `run_state`
 `finished`. A `failed` run names its `failed_step` and `error_text`; an `AccessDeniedException` there means the
 job's role may not query Athena in your lease, and the lake variant cannot run until that is allowed.
 
 The slot list, in either variant: export `SLOTS_TABLE` with the name of your `ext-source-poller` table before
-`run.sh`, so the page's role may query it too. Then GET `/api/slots?day=YYYY-MM-DD` (a UTC date) answers 200 with the
+`run_dashboard_page.sh`, so the page's role may query it too. Then GET `/api/slots?day=YYYY-MM-DD` (a UTC date) answers 200 with the
 day's 96 slots.
 
 ## What you should see
 
-Offline: the scenarios as above. Live, one run's output, for example (*measured*, `../output/ext-dashboard-page.txt`;
+Offline: the scenarios as above. Live, one run's output, for example (*measured*, `../evidence/ext-dashboard-page.txt`;
 your times and durations differ): step 1 prints each create as
 `$ aws <service> <action> ...` (a new role can take two retries before Lambda accepts it), and `(there already:
 kept)` for what a second run finds; `load` prints `"requests": 837, "count_items": 36, "latest_items": 3`; the page
 shows three series, a freshness line such as `data as of 00:59:58 UTC, read at 01:05:02 UTC`, and a table of the 12 periods
 with "no data" where nothing was counted (in the run, the newest period, after the simulated hour ended); POST
 answers 405 and an unknown path 404; `bench.py` prints `100 reads, 0 failed; p50 89.4 ms, p95 113.6 ms: PASS` (at
-128 MB, before the cold read was added). At 512 MB (`../output/ext-dashboard-page-cold-start.txt`) it prints
+128 MB, before the cold read was added). At 512 MB (`../evidence/ext-dashboard-page-cold-start.txt`) it prints
 `cold read: 548.6 ms (HTTP 200): PASS (under 1,000 ms)`, then `100 reads, 0 failed; p50 30.5 ms, p95 40.4 ms: PASS`.
 The checks are HTTP 200, `0 failed`, and `PASS` for the cold read and for the p95. Six minutes after `url-on 0.1` the schedule had deleted the URL (`get-function-url-config` answered
 `ResourceNotFoundException` within 21 s of the schedule's time), the old address answered 403, and the schedule had
@@ -301,7 +313,7 @@ JSON reads, 300 page loads, 30 cold calls.
 | DynamoDB writes, 39 items under 1 KB (0.6875 USD per million write request units) | 0.00003 | 0 (your counting function writes them) | 0 |
 | DynamoDB reads, 3 Queries of 0.5 read units a JSON read (0.1375 USD per million read request units) | 0.000004 | 0.0030 | 0.036 |
 | Lambda requests (0.20 USD per million) | 0.000008 | 0.0029 | 0.036 |
-| Lambda duration, 512 MB: 16 ms a warm JSON read and a cold call billed 412 ms (measured, `../output/ext-dashboard-page-cold-start.txt`), 0.02 s a page (assumed) | 0.000008 | 0.0017 | 0.020 |
+| Lambda duration, 512 MB: 16 ms a warm JSON read and a cold call billed 412 ms (measured, `../evidence/ext-dashboard-page-cold-start.txt`), 0.02 s a page (assumed) | 0.000008 | 0.0017 | 0.020 |
 | Data transfer out, 12 KB a page and 2.5 KB a JSON read (assumed; 0.09 USD per GB) | 0.00002 | 0.0034 | 0.041 |
 | CloudWatch Logs ingestion, 800 bytes a request (assumed; 0.55 USD per GB) | 0.00002 | 0.0060 | 0.073 |
 | **Stream variant** | **0.00009 USD (0.0001 CAD)** | **0.017 USD (0.025 CAD)** | **0.21 USD (0.30 CAD)** |
@@ -321,7 +333,7 @@ bills by the hour; the page's cost grows with reads, about 1.14 USD (1.65 CAD) p
 100 ms at 128 MB and 16 ms at 512 MB, a quarter of the CPU for six times as long, so 512 MB costs less here.
 Measure one JSON read's billed duration and read units and multiply by your own read rate.
 
-*measured* (2026-11-23, stream variant, `../output/ext-dashboard-page.txt`): the units of the run, read from its
+*measured* (2026-11-23, stream variant, `../evidence/ext-dashboard-page.txt`): the units of the run, read from its
 `REPORT` lines and CloudWatch, times the same price sheet. The run: `load rush-hour`, 1 page load and 102 JSON reads
 through the URL (100 of them `bench.py`), 2 refused requests, 1 local read, 1 one-time schedule.
 
@@ -340,18 +352,18 @@ That is 0.0005% of the 30 USD lease. From the measured units a million warm JSON
 CAD): requests 0.20, duration 0.15, reads 0.21, transfer 0.08, logs 0.25; the computed 1.20 (at 128 MB) assumed
 more log and reply bytes. That run was at 128 MB; at 512 MB the duration part is about 0.11 USD (0.16 CAD) a million.
 
-The cold-start run (`../output/ext-dashboard-page-cold-start.txt`): 225 calls, 16.0 GB-s billed, 338 read units,
+The cold-start run (`../evidence/ext-dashboard-page-cold-start.txt`): 225 calls, 16.0 GB-s billed, 338 read units,
 64 write units for the load: about 0.00035 USD (0.0005 CAD) with its logs left out.
 
-Clean-up uses the recipe's `clean_up.py` with `--ext dashboard-page`: it removes this extension's resources only;
-`main/`'s API (URL, function, log group, role) and what ext-read-path left stay. Without `--ext`, `--yes` also runs
-`bash clean_up.sh --yes`, which deletes `main/`'s API: use that only when the whole recipe goes. From your laptop, in
+Clean-up uses the recipe's `scripts/clean_up.py` with `--ext dashboard-page`: it removes this extension's resources only;
+the main scenario's API (URL, function, log group, role) and what ext-read-path left stay. Without `--ext`, `--yes` also runs
+`bash scripts/clean_up.sh --yes`, which deletes the main scenario's API: use that only when the whole recipe goes. From your laptop, in
 `lambda-dynamodb`, with the same `PREFIX`:
 
 ```bash
-uv run python clean_up.py --ext dashboard-page         # what it would remove; nothing is deleted
-uv run python clean_up.py --ext dashboard-page --yes   # the URL first, then the schedule group, functions, log groups, roles, tables
-uv run python clean_up.py --check                      # by tag, by schedule group and by name: what is left of this recipe's names
+uv run python scripts/clean_up.py --ext dashboard-page         # what it would remove; nothing is deleted
+uv run python scripts/clean_up.py --ext dashboard-page --yes   # the URL first, then the schedule group, functions, log groups, roles, tables
+uv run python scripts/clean_up.py --check                      # by tag, by schedule group and by name: what is left of this recipe's names
 ```
 
 The bare run lists every deletion and deletes nothing; read the list, then run it with `--yes`. It deletes the tables and roles the ledger `state/ledger.jsonl` records `created` and keeps borrowed

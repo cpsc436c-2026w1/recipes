@@ -1,4 +1,4 @@
-"""Steps for the main scenario: asking a question, the LLM stand-ins, the gateway stand-in, main/run.py."""
+"""Steps for the main scenario: asking a question, the LLM stand-ins, the gateway stand-in, scripts/run.py."""
 
 from __future__ import annotations
 
@@ -13,11 +13,11 @@ from behave import given, then, when
 from support import (GATEWAY_URL, FailsSomeQuestions, Recording, Scripted, gateway_stand_in, gateway_that_times_out,
                      gateway_that_cuts_its_tool_call, gateway_that_uses_its_cap, patch, run_captured, set_env)
 
-from main.chat import answer
-from main.config import ROOT, Settings
-from main.engine import Engine
-from main.model import GatewayModel, StubModel, _norm
-from main.traces import LocalTraces
+from chat import answer
+from config import ROOT, Settings
+from engine import Engine
+from model import GatewayModel, StubModel, _norm
+from traces import LocalTraces
 
 assert GATEWAY_URL  # named in main.feature
 
@@ -34,9 +34,9 @@ def engine_with_time_limit(context, seconds):
     context.engine = Engine(context.paths, query_timeout_s=seconds)
 
 
-@given("the stub LLM with the fixed replies of main/stub_replies.json")
+@given("the stub LLM with the fixed replies of sim/stub_replies.json")
 def stub_llm(context):
-    context.model = Recording(StubModel.from_file(ROOT / "main" / "stub_replies.json"))
+    context.model = Recording(StubModel.from_file(ROOT / "sim" / "stub_replies.json"))
 
 
 @given('the LLM answers "{question}" with the query "{sql}"')
@@ -130,9 +130,9 @@ def engine_runs_unchecked(context, sql):
         context.engine_error = e
 
 
-@when('main/run.py asks "{first}" and "{second}"')
+@when('scripts/run.py asks "{first}" and "{second}"')
 def run_asks_two(context, first, second):
-    import main.run as run
+    import run as run
 
     traces = LocalTraces(context.tmp / "traces.jsonl")
     patch(context, run, "build", lambda target, kind, settings: (context.engine, context.model, traces,
@@ -141,9 +141,9 @@ def run_asks_two(context, first, second):
                                      "--question", second])
 
 
-@when('main/run.py runs with "{args}"')
+@when('scripts/run.py runs with "{args}"')
 def run_with_args(context, args):
-    import main.run as run
+    import run as run
 
     assert "aws" not in args and "gateway" not in args, "scenarios run offline: --target local --model stub only"
     # The run reads the scenario's Parquet files and writes its traces to the scenario's temporary folder.
@@ -248,8 +248,8 @@ def first_value_length(context, n):
 
 
 def trace_tool_step(context) -> dict:
-    """The tool call's step as the trace item holds it (main/traces.py)."""
-    from main.traces import trace_item
+    """The tool call's step as the trace item holds it (src/traces.py)."""
+    from traces import trace_item
 
     return next(s for s in trace_item(context.answer)["steps"] if s["kind"] == "tool_call")
 

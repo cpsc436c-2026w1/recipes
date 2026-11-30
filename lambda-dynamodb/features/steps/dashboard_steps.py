@@ -12,8 +12,7 @@ from behave import given, then, when
 
 from harness import RECIPE
 
-EXT = RECIPE / "ext-dashboard-page"
-for p in (str(EXT), str(RECIPE / "scripts"), str(RECIPE / "sim")):
+for p in (str(RECIPE / "src"), str(RECIPE / "scripts"), str(RECIPE / "sim")):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -543,13 +542,13 @@ def step_refuse_schedule(context):
     _moto(context)["sess"].events.register("before-call.scheduler.CreateSchedule", refuse)
 
 
-@given("run.sh url-on {hours:d} ran at {at} against the fake aws")
-@when("run.sh url-on {hours:d} runs at {at} against the fake aws")
+@given("run_dashboard_page.sh url-on {hours:d} ran at {at} against the fake aws")
+@when("run_dashboard_page.sh url-on {hours:d} runs at {at} against the fake aws")
 def step_url_on(context, hours, at):
     _deploy(context, ["url-on", str(hours)], at)
 
 
-@when("run.sh url-off runs against the fake aws")
+@when("run_dashboard_page.sh url-off runs against the fake aws")
 def step_url_off(context):
     _deploy(context, ["url-off"])
 
@@ -578,7 +577,7 @@ def step_schedule(context, group, at):
     assert s.get("ActionAfterCompletion") == "DELETE", s
 
 
-@then("run.sh url-on fails")
+@then("run_dashboard_page.sh url-on fails")
 def step_url_on_fails(context):
     assert context.deploy_code == 1, context.deploy_out
 

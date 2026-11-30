@@ -42,18 +42,18 @@ source = "L17; course choice"
 
 [instruments]
 files = [
-  "main/handler.py",
-  "main/infra.py",
-  "main/migrate.py",
-  "main/mappings.py",
-  "main/envs.py",
-  "main/standin.py",
+  "src/handler.py",
+  "scripts/infra.py",
+  "scripts/migrate.py",
+  "src/mappings.py",
+  "scripts/envs.py",
+  "sim/standin.py",
   "demo/search_demo.py",
-  "ext-embeddings/enqueue.py",
-  "ext-embeddings/worker.py",
-  "ext-zero-etl/pipeline.py",
-  "ext-zero-etl/pipeline.example.yaml",
-  "clean_up.py",
+  "src/enqueue.py",
+  "scripts/worker.py",
+  "scripts/pipeline.py",
+  "scripts/pipeline.example.yaml",
+  "scripts/clean_up.py",
 ]
 
 [validates]
@@ -64,21 +64,21 @@ shows = "inserts, updates and deletes reach the stand-in index through the real 
 setup = "uv sync"
 test = "uv run pytest -q"
 scenarios = "uv run behave"
-run = "uv run python -m main.run --target aws"
-run_offline = "uv run python -m main.run"
+run = "uv run python scripts/run.py --target aws"
+run_offline = "uv run python scripts/run.py"
 demo = "uv run marimo edit demo/search_demo.py"
 demo_aws = "uv run marimo edit demo/search_demo.py -- --target aws"
-clean = "uv run python clean_up.py --yes"   # run it first without --yes: it lists what it would delete
-migrate_backfill = "uv run python -m main.migrate backfill"
-migrate_check = "uv run python -m main.migrate check"
-migrate_drop = "uv run python -m main.migrate drop items-v1"
-migrate_drop_principal = "uv run python -m main.migrate drop-principal <role arn>"
+clean = "uv run python scripts/clean_up.py --yes"   # run it first without --yes: it lists what it would delete
+migrate_backfill = "uv run python scripts/migrate.py backfill"
+migrate_check = "uv run python scripts/migrate.py check"
+migrate_drop = "uv run python scripts/migrate.py drop items-v1"
+migrate_drop_principal = "uv run python scripts/migrate.py drop-principal <role arn>"
 
 [extension_commands]
-ext-embeddings-setup = "uv run python ext-embeddings/worker.py --setup --target aws"
-ext-embeddings = "uv run python ext-embeddings/worker.py --target aws"
-ext-zero-etl-offline = "uv run python ext-zero-etl/zero_etl.py"
-ext-zero-etl = "uv run python ext-zero-etl/zero_etl.py --target aws"
+ext-embeddings-setup = "uv run python scripts/worker.py --setup --target aws"
+ext-embeddings = "uv run python scripts/worker.py --target aws"
+ext-zero-etl-offline = "uv run python scripts/zero_etl.py"
+ext-zero-etl = "uv run python scripts/zero_etl.py --target aws"
 
 [env]
 PREFIX = "first part of every AWS resource name; default recipe"
@@ -90,7 +90,7 @@ BUCKET = "ext-zero-etl, optional; default {PREFIX}-search-{account id}"
 COURSE_GATEWAY_URL = "base URL of the course LLM gateway, ending in /v1 (ext-embeddings); from the course page or the team repo on github.students; GATEWAY_URL still works"
 KB_MCP_TOKEN = "the student's course MCP token; read from the environment only (ext-embeddings); COURSE_MCP_TOKEN still works"
 
-[resources]                         # what a real run creates; clean_up.py removes all of it
+[resources]                         # what a real run creates; scripts/clean_up.py removes all of it
 dynamodb = ["table $PREFIX-items (stream NEW_AND_OLD_IMAGES)"]
 lambda = ["function $PREFIX-search-indexer", "event source mapping on the table's stream (batch 10, bisect, 10 retries, records older than an hour given up, on-failure queue)", "log group /aws/lambda/$PREFIX-search-indexer (1 day)"]
 sqs = ["queue $PREFIX-search-indexer-failed"]
@@ -103,13 +103,13 @@ ext_zero_etl = ["pipeline $PREFIX-items-sync", "bucket $PREFIX-search-<account> 
 no_keys_in_code = true
 name_prefix_env = "PREFIX"
 model_calls_through = "course LLM gateway"   # ext-embeddings only
-roles_least_privilege = "main/infra.py indexer_statements and policies; ext-embeddings/worker.py setup_aws; ext-zero-etl/zero_etl.py pipeline_statements"   # clean_up.py removes only tagged roles
+roles_least_privilege = "scripts/infra.py indexer_statements and policies; scripts/worker.py setup_aws; scripts/zero_etl.py pipeline_statements"   # scripts/clean_up.py removes only tagged roles
 app_writes_only_to_dynamodb = true    # never write the index from app code; the function derives it from the stream
 document_id_is_item_key = true        # idempotent: a retried batch leaves one document per item
-function_package_one_file = true      # main/handler.py imports only the standard library, boto3 and botocore
+function_package_one_file = true      # src/handler.py imports only the standard library, boto3 and botocore
 no_wildcard_aoss_resources = true     # tests/test_policies.py
 index_name_carries_version = true     # items-v{N}; validate_index() enforces it
-pipeline_example_current = true       # ext-zero-etl/pipeline.example.yaml == render(example_settings()); a test checks
+pipeline_example_current = true       # scripts/pipeline.example.yaml == render(example_settings()); a test checks
 at_most_two_stream_readers = true     # the indexing function and ext-embeddings' enqueue function (or the pipeline)
 tests_offline = true                  # moto, stand-in mapping and index, stub embedder; no network, no key
 run_clean_up_same_day = true

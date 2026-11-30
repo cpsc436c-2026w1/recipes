@@ -99,7 +99,7 @@ def step_streamsim(context, field):
 # ---- running the scripts
 
 def _run(context, script: str, argv: list[str]) -> None:
-    if script.startswith("rep-") and "aws" not in argv and context.runs:
+    if script.startswith(("scripts/run_", "scripts/lake_example")) and "aws" not in argv and context.runs:
         # An offline run starts its own moto and expects it empty; inside the scenario's moto a second offline run
         # would find the first one's table. Start from an empty account, as two runs on a laptop do.
         context.moto.stop()
@@ -124,10 +124,10 @@ def step_run_streamsim(context, script, args):
     _run(context, script, ["--streamsim", str(context.file), *args.split()])
 
 
-@when("clean_up.py runs")
+@when("scripts/clean_up.py runs")
 def step_clean_up(context):
     # the clean-up contract: a bare run only lists; a run that deletes passes --yes
-    _run(context, "clean_up.py", ["--yes"])
+    _run(context, "scripts/clean_up.py", ["--yes"])
 
 
 @then("the exit code is {code:d}")
@@ -711,7 +711,7 @@ def step_function(context, name, file, runtime, arch, mb, seconds):
         name, runtime, [arch], mb, seconds), made
     with zipfile.ZipFile(io.BytesIO(made["Code"]["ZipFile"])) as z:
         assert z.namelist() == [file]
-        assert z.read(file) == (ROOT / "rep-operational-first" / file).read_bytes()
+        assert z.read(file) == (ROOT / "src" / file).read_bytes()
     assert made["Environment"]["Variables"] == {"TABLE": name.replace("-api", "-updates")}
 
 
@@ -920,9 +920,9 @@ def step_everything(context, prefix):
     os.environ["PREFIX"] = prefix
     step_firehose_files(context, 2)
     step_athena(context, 143, 9366)
-    for script, args in (("rep-lakehouse-first/run.py", "--target aws"),
-                         ("rep-operational-first/run.py", "--target aws --skip-export"),
-                         ("rep-genai-first/run.py", "--target aws --llm stub")):
+    for script, args in (("scripts/run_lakehouse_first.py", "--target aws"),
+                         ("scripts/run_operational_first.py", "--target aws --skip-export"),
+                         ("scripts/run_genai_first.py", "--target aws --llm stub")):
         support.run_script(context, script, args.split())
         assert context.exit_code == 0, (script, context.printed[-1500:], context.error)
     bucket = f"{prefix}-lake-{ACCOUNT}"

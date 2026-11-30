@@ -9,7 +9,7 @@ MSG = "Nothing deleted. Run again with --yes to delete these."
 
 
 def load():
-    spec = importlib.util.spec_from_file_location("contract_clean_up", RECIPE / "clean_up.py")
+    spec = importlib.util.spec_from_file_location("contract_clean_up", RECIPE / "scripts/clean_up.py")
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     return m

@@ -2,9 +2,9 @@
 __pycache__/
 .pytest_cache/
 data/*.parquet
-output/traces.jsonl
-output/spans.jsonl
-ext-guardrails-redteam/data/
+evidence/traces.jsonl
+evidence/spans.jsonl
+sim/data/
 state/
 build/
 .local/

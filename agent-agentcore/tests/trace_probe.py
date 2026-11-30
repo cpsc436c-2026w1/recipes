@@ -9,7 +9,7 @@ import socket
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 connections = []
 
@@ -25,12 +25,12 @@ from opentelemetry import trace  # noqa: E402
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor  # noqa: E402
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter  # noqa: E402
 
-from main import tracing  # noqa: E402
-from main.agent import run_request  # noqa: E402
-from main.config import load_settings  # noqa: E402
-from main.model import StubModel  # noqa: E402
-from main.store import MemoryStore  # noqa: E402
-from main.tools import LibraryTools  # noqa: E402
+import tracing  # noqa: E402
+from agent import run_request  # noqa: E402
+from config import load_settings  # noqa: E402
+from model import StubModel  # noqa: E402
+from store import MemoryStore  # noqa: E402
+from tools import LibraryTools  # noqa: E402
 
 s = load_settings()
 exporter = InMemorySpanExporter()

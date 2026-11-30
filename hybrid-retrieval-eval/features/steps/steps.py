@@ -1,4 +1,4 @@
-"""Steps of the scenarios in features/. They drive the recipe's entry points (main.run.main, clean_up.main,
+"""Steps of the scenarios in features/. They drive the recipe's entry points (run.main, clean_up.main,
 filters_run.main, routing_eval.main) and its search class; features/support.py holds the stand-ins."""
 
 from __future__ import annotations
@@ -15,13 +15,13 @@ from behave import given, then, when
 import support
 from support import GATEWAY_URL, TOKEN, Aoss, Endpoint, bodies, patch, run, table_rows
 
-from main.config import ROOT, load_products
-from main.embed import StubEmbedder
-from main.search import LocalSearch
+from config import ROOT, load_products
+from embed import StubEmbedder
+from search import LocalSearch
 
 
 def _outputs():
-    return {p.name: p.stat().st_mtime_ns for p in (ROOT / "output").glob("*")}
+    return {p.name: p.stat().st_mtime_ns for p in (ROOT / "evidence").glob("*")}
 
 
 # ---- given ------------------------------------------------------------------------------------------------------
@@ -140,7 +140,7 @@ def gateway_router_all(context, reply):
 def gateway_strong_empty(context, n):
     """The router says "simple" to everything, so only the all-strong policy calls the stronger model. Its first n
     answers come back as a reasoning model's do when max_tokens runs out: no text, finish_reason "length"."""
-    from main.config import STRONG_MODEL
+    from config import STRONG_MODEL
 
     inner, seen = _router_reply(lambda text: "simple"), []
 
@@ -184,7 +184,7 @@ def policy_all_scored(context, policy):
 def aoss_stand_in(context):
     from moto import mock_aws
 
-    import main.opensearch_store as store
+    import opensearch_store as store
 
     m = mock_aws()
     m.start()
@@ -206,7 +206,7 @@ def aoss_stand_in(context):
 
 @given("everything of an earlier run is still there")
 def earlier_run(context):
-    import main.run as run_module
+    import run as run_module
 
     run(context, run_module.main, argv=["--backend", "opensearch", "--out", str(context.tmp)])
     assert context.exit_code == 0, context.printed
@@ -273,39 +273,39 @@ def priced(context, price):
 # ---- when -------------------------------------------------------------------------------------------------------
 
 def _main_run(context, options: str, *extra):
-    import main.run as run_module
+    import run as run_module
 
     context.before = _outputs()
     argv = options.split() + ["--out", str(context.tmp)] + list(extra)
     run(context, run_module.main, argv=argv)
 
 
-@when("main/run.py runs with no options")
+@when("scripts/run.py runs with no options")
 def run_plain(context):
     _main_run(context, "")
 
 
-@when("main/run.py runs with no options and the output folder in a temporary folder")
+@when("scripts/run.py runs with no options and the output folder in a temporary folder")
 def run_plain_tmp(context):
     _main_run(context, "")
 
 
-@when('main/run.py runs with "{options}"')
+@when('scripts/run.py runs with "{options}"')
 def run_options(context, options):
     _main_run(context, options)
 
 
-@when("main/run.py runs with that query")
+@when("scripts/run.py runs with that query")
 def run_query(context):
     _main_run(context, "", "--queries", str(context.queries_file))
 
 
-@when('main/run.py runs with "{options}" and those queries')
+@when('scripts/run.py runs with "{options}" and those queries')
 def run_options_queries(context, options):
     _main_run(context, options, "--queries", str(context.queries_file))
 
 
-@when('clean_up.py runs with "{options}"')
+@when('scripts/clean_up.py runs with "{options}"')
 def clean_options(context, options):
     import clean_up
 
@@ -314,24 +314,24 @@ def clean_options(context, options):
     run(context, clean_up.main, argv=argv if "--dry-run" in argv else argv + ["--yes"])
 
 
-@when("clean_up.py runs")
+@when("scripts/clean_up.py runs")
 def clean(context):
     clean_options(context, "")
 
 
-@when('ext-filters/filters_run.py runs with "{options}"')
+@when('scripts/filters_run.py runs with "{options}"')
 def filters_options(context, options):
     import filters_run
 
     run(context, filters_run.main, argv=options.split())
 
 
-@when("ext-filters/filters_run.py runs with no options")
+@when("scripts/filters_run.py runs with no options")
 def filters_plain(context):
     filters_options(context, "")
 
 
-@when('ext-model-routing/routing_eval.py runs with "{options}"')
+@when('scripts/routing_eval.py runs with "{options}"')
 def routing_options(context, options):
     import routing_eval
 
@@ -339,7 +339,7 @@ def routing_options(context, options):
     run(context, routing_eval.main, argv=options.split() + ["--out", str(context.tmp)])
 
 
-@when("ext-model-routing/routing_eval.py runs with no options and the output folder in a temporary folder")
+@when("scripts/routing_eval.py runs with no options and the output folder in a temporary folder")
 def routing_plain(context):
     routing_options(context, "")
 
@@ -829,10 +829,10 @@ def router_calls(context, model, n):
 
 @then('in the routed policy the request "{text}" is answered by "{model}"')
 def routed_one(context, text, model):
-    from main.config import load_jsonl
+    from config import load_jsonl
     from routing_eval import HERE
 
-    rid = next(r["id"] for r in load_jsonl(HERE / "requests.jsonl") if r["text"] == text)
+    rid = next(r["id"] for r in load_jsonl(HERE.parent / "evals" / "requests.jsonl") if r["text"] == text)
     routed = next(p for p in _routing(context) if p["policy"] == "routed")
     assert next(r["model"] for r in routed["rows"] if r["id"] == rid) == model
 
@@ -911,7 +911,7 @@ def no_line(context, start):
     assert not [x for x in context.printed.splitlines() if x.startswith(start)], context.printed
 
 
-@when('main/run.py runs with that query and "{options}"')
+@when('scripts/run.py runs with that query and "{options}"')
 def run_query_options(context, options):
     _main_run(context, options, "--queries", str(context.queries_file))
 
@@ -942,7 +942,7 @@ def run_hashes(context, a, b):
     import hashlib
 
     rec = _run_record(context)["data"]
-    assert rec[a] == hashlib.sha256((ROOT / "data" / a).read_bytes()).hexdigest()
+    assert rec[a] == hashlib.sha256((ROOT / "sim" / a).read_bytes()).hexdigest()
     assert rec[b] == hashlib.sha256(context.queries_file.read_bytes()).hexdigest()
 
 

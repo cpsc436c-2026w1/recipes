@@ -25,15 +25,15 @@ def offline(monkeypatch):
 
 @pytest.fixture
 def s():
-    from main.config import load_settings
+    from config import load_settings
 
     return load_settings()
 
 
 @pytest.fixture
 def library():
-    from main.store import MemoryStore
-    from main.tools import LibraryTools
+    from store import MemoryStore
+    from tools import LibraryTools
 
     return LibraryTools(MemoryStore())
 
@@ -43,7 +43,7 @@ def aws():
     """moto for DynamoDB, IAM, Lambda, S3, Parameter Store, CloudWatch Logs and STS; the stand-in for AgentCore."""
     from moto import mock_aws
 
-    from main.infra import Clients
+    from infra import Clients
     from tests.fakes import FakeAgentCore
 
     with mock_aws():

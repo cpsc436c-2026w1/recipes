@@ -1,4 +1,4 @@
-"""dashboard-chat's clean_up.py from the command line: a bare run (or --dry-run) lists and deletes nothing; --yes
+"""dashboard-chat's scripts/clean_up.py from the command line: a bare run (or --dry-run) lists and deletes nothing; --yes
 deletes. The live run of 2026-11-23 ran it bare, as if it were the plan, and it deleted the traces table."""
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def _tables(ddb):
 
 @pytest.mark.parametrize("args", [[], ["--dry-run"]])
 def test_without_yes_nothing_is_deleted(traces, monkeypatch, capsys, args):
-    monkeypatch.setattr(sys, "argv", ["clean_up.py", *args])
+    monkeypatch.setattr(sys, "argv", ["scripts/clean_up.py", *args])
     cu.main()
     assert _tables(traces) == ["clitest-chat-traces"]
     out = capsys.readouterr().out
@@ -40,13 +40,13 @@ def test_without_yes_nothing_is_deleted(traces, monkeypatch, capsys, args):
 
 
 def test_with_yes_it_deletes(traces, monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", ["clean_up.py", "--yes"])
+    monkeypatch.setattr(sys, "argv", ["scripts/clean_up.py", "--yes"])
     cu.main()
     assert _tables(traces) == []
     assert "removed dynamodb table clitest-chat-traces" in capsys.readouterr().out
 
 
 def test_yes_and_dry_run_together_are_refused(monkeypatch):
-    monkeypatch.setattr(sys, "argv", ["clean_up.py", "--yes", "--dry-run"])
+    monkeypatch.setattr(sys, "argv", ["scripts/clean_up.py", "--yes", "--dry-run"])
     with pytest.raises(SystemExit):
         cu.main()

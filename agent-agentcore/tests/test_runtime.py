@@ -1,15 +1,15 @@
-"""What the Runtime's entry point does with a payload, offline: main/session.py on the stub model, and
-runtime/agent_entry.py itself with stand-ins for the AgentCore SDK, the Gateway connection and the model."""
+"""What the Runtime's entry point does with a payload, offline: src/session.py on the stub model, and
+src/runtime/agent_entry.py itself with stand-ins for the AgentCore SDK, the Gateway connection and the model."""
 import importlib.util
 import sys
 import types
 
 import pytest
 
-from main.model import StubModel
-from main.session import Sessions
-from main.store import MemoryStore
-from main.tools import LibraryTools
+from model import StubModel
+from session import Sessions
+from store import MemoryStore
+from tools import LibraryTools
 from tests.conftest import ROOT
 
 REQUEST = {"mode": "request", "prompt": "Which is shorter, Dune or Emma? Place a hold on the shorter one for me.",
@@ -62,10 +62,10 @@ def test_a_read_only_request_finishes_in_one_call(sessions):
     assert out["status"] == "done" and "Frankenstein" in out["reply"] and out["holds"]["holds"] == []
 
 
-# ---- runtime/agent_entry.py ------------------------------------------------------------------------------------------
+# ---- src/runtime/agent_entry.py ------------------------------------------------------------------------------------------
 @pytest.fixture
 def runtime_main(aws, monkeypatch):
-    """runtime/agent_entry.py loaded with: a stand-in for bedrock_agentcore (it is installed only in the Runtime's zip),
+    """src/runtime/agent_entry.py loaded with: a stand-in for bedrock_agentcore (it is installed only in the Runtime's zip),
     the secrets in moto's Parameter Store, local tools in place of the Gateway, the stub in place of the model."""
     class App:
         def entrypoint(self, fn):
@@ -97,10 +97,10 @@ def runtime_main(aws, monkeypatch):
         seen["token"] = settings.kb_mcp_token
         return StubModel()
 
-    monkeypatch.setattr("main.gateway_tools.open_gateway", lambda url, region: ("client for", url, region))
-    monkeypatch.setattr("main.gateway_tools.GatewayLibrary", LocalInPlaceOfGateway)
-    monkeypatch.setattr("main.model.gateway_model", model)
-    spec = importlib.util.spec_from_file_location("agent_entry", ROOT / "runtime" / "agent_entry.py")
+    monkeypatch.setattr("gateway_tools.open_gateway", lambda url, region: ("client for", url, region))
+    monkeypatch.setattr("gateway_tools.GatewayLibrary", LocalInPlaceOfGateway)
+    monkeypatch.setattr("model.gateway_model", model)
+    spec = importlib.util.spec_from_file_location("agent_entry", ROOT / "src" / "runtime" / "agent_entry.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module, seen

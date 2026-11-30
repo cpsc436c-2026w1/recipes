@@ -9,7 +9,7 @@ lectures = ["L15", "L17"]
 core = ["course LLM gateway", "DSPy", "GEPA", "DuckDB"]
 secondary = []
 region = "ca-central-1"            # no AWS resources; the course LLM gateway runs in ca-central-1
-cost_one_run = "0 offline (stub); 0.0099 CAD through the course LLM gateway with the defaults and 0.0063 CAD for the matrix (measured 2026-11-12, output/main-gateway and output/ext-eval-matrix-gateway); the rides matrix 0.0141 CAD (measured 2026-11-23 on the gateway, 16,384 output tokens asked for each call, output/ext-eval-matrix-rides-gateway); capped by --max-cad"
+cost_one_run = "0 offline (stub); 0.0099 CAD through the course LLM gateway with the defaults and 0.0063 CAD for the matrix (measured 2026-11-12, evidence/main-gateway and evidence/ext-eval-matrix-gateway); the rides matrix 0.0141 CAD (measured 2026-11-23 on the gateway, 16,384 output tokens asked for each call, evidence/ext-eval-matrix-rides-gateway); capped by --max-cad"
 summary = "A DSPy signature for one LLM step, a metric that names each failure, a dspy.GEPA run on train and validation questions, and a before and after pass-rate table on test questions the optimizer never saw; two variants run GEPA directly over a prompt string and compare models and prompts in an eval matrix, which reports the outcomes per group of questions, counts each case once, tests two cells on the same cases with the exact McNemar test, and compares each model cell with a cell without a model (the rides case)."
 
 # What the recipe teaches
@@ -38,7 +38,7 @@ name = "Compare the model step with a version without the model, scored by the s
 source = "ext-eval-matrix, cell no-model/templates (ours)"
 
 [instruments]
-files = ["main/program.py", "main/metric.py", "main/optimize.py", "main/report.py", "main/models.py", "main/data.py", "ext-gepa-direct/optimize_direct.py", "ext-eval-matrix/matrix.py", "ext-eval-matrix/groups.py", "ext-eval-matrix/score.py", "ext-eval-matrix/templates.py", "ext-eval-matrix/rides.py"]
+files = ["src/program.py", "scripts/metric.py", "scripts/optimize.py", "scripts/report.py", "src/models.py", "src/data.py", "scripts/optimize_direct.py", "scripts/matrix.py", "scripts/groups.py", "scripts/score.py", "src/templates.py", "src/rides.py"]
 
 [validates]
 command = "uv run pytest -q"
@@ -48,16 +48,16 @@ shows = "the loop runs end to end on a stub model and the optimized prompt passe
 setup = "uv sync"
 test = "uv run pytest -q"          # offline, no AWS account, no token
 scenarios = "uv run behave"        # the README's requirements, as behave scenarios; offline
-run = "uv run python -m main.run --target gateway"
-run_offline = "uv run python -m main.run"
-run_matrix_rides = "uv run python ext-eval-matrix/matrix.py --case rides"
-run_live_rides = "bash ext-eval-matrix/run_live.sh"
-clean = "uv run python clean_up.py --yes"   # run it first without --yes: it lists what it would delete
+run = "uv run python scripts/run.py --target gateway"
+run_offline = "uv run python scripts/run.py"
+run_matrix_rides = "uv run python scripts/matrix.py --case rides"
+run_live_rides = "bash scripts/run_live.sh"
+clean = "uv run python scripts/clean_up.py --yes"   # run it first without --yes: it lists what it would delete
 
 [constraints]                       # what an assistant must keep when it changes this recipe
 no_keys_in_code = true
 name_prefix_env = "PREFIX"          # unused: the recipe creates no named resources
 model_calls_through = "course LLM gateway"
 gateway_env = ["COURSE_GATEWAY_URL", "KB_MCP_TOKEN"]   # GATEWAY_URL and COURSE_MCP_TOKEN still work when these are not set
-test_split_only_in = ["main/report.py", "main/run.py after optimize()", "ext-gepa-direct/optimize_direct.py after optimize()", "ext-eval-matrix/matrix.py"]
+test_split_only_in = ["scripts/report.py", "scripts/run.py after optimize()", "scripts/optimize_direct.py after optimize()", "scripts/matrix.py"]
 spend_cap_flags = ["--max-metric-calls", "--max-reflection-calls", "--max-calls", "--max-cad"]

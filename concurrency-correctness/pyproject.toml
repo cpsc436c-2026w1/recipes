@@ -19,4 +19,4 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["main", "ext-idempotent-retry", "."]
+pythonpath = ["src", "scripts", "sim", "."]

@@ -1,4 +1,4 @@
-"""Steps for the routed app: handling one request, the gateway stand-in, main/run.py."""
+"""Steps for the routed app: handling one request, the gateway stand-in, scripts/run.py."""
 
 from __future__ import annotations
 
@@ -11,14 +11,14 @@ import pytest
 from behave import given, then, when
 from support import GATEWAY_URL, TOKEN, bodies, gateway_handler, over_stand_in, patch, run_captured
 
-import main.model as model_module
-import main.run as run_module
-from main.app import MisrouteLog, Models, handle
-from main.config import Settings
-from main.data import CATALOG, POLICY
-from main.model import GatewayModel, _norm
-from main.paths import STOCK_REPLY
-from main.router import ROUTER_SYSTEM
+import model as model_module
+import run as run_module
+from app import MisrouteLog, Models, handle
+from config import Settings
+from data import CATALOG, POLICY
+from model import GatewayModel, _norm
+from paths import STOCK_REPLY
+from router import ROUTER_SYSTEM
 
 
 def _log_lines(context) -> list[dict]:
@@ -29,7 +29,7 @@ def _log_lines(context) -> list[dict]:
 
 # ---- given ----
 
-@given("the stub model with the labels of main/stub_replies.json")
+@given("the stub model with the labels of sim/stub_replies.json")
 def stub_model(context):
     context.models = run_module.make_models("stub", Settings())
 
@@ -205,12 +205,12 @@ def app_handles(context, request):
     assert context.error is None, context.printed_err
 
 
-@when("main/run.py runs on the stub")
+@when("scripts/run.py runs on the stub")
 def run_stub(context):
     run_captured(context, run_module.main, ["--log", str(context.log_path), "--routes", str(context.routes_path)])
 
 
-@when('main/run.py runs with "{args}"')
+@when('scripts/run.py runs with "{args}"')
 def run_with(context, args):
     run_captured(context, run_module.main, [*shlex.split(args), "--log", str(context.log_path), "--routes", str(context.routes_path)])
 
@@ -451,7 +451,7 @@ def route_log_paths(context, n, path, m):
 @then("no request's text is in the route log")
 def route_log_no_text(context):
     text = context.routes_path.read_text()
-    for request in (run_module.HERE / "requests.txt").read_text().splitlines():
+    for request in (run_module.HERE.parent / "sim" / "requests.txt").read_text().splitlines():
         assert request.strip() and request not in text, request
     assert "reply" not in text and "request\"" not in text
 

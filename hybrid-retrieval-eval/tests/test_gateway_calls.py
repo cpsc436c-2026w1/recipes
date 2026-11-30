@@ -6,12 +6,12 @@ import json
 import httpx
 import pytest
 
-import main.run
-from main.config import load_products, load_queries
-from main.embed import GatewayEmbedder
-from main.evaluate import evaluate
-from main.llm import MAX_TRIES, MAX_WAIT_S, GatewayChat, GatewayRefused
-from main.search import LocalSearch
+import run as run_module
+from config import load_products, load_queries
+from embed import GatewayEmbedder
+from evaluate import evaluate
+from llm import MAX_TRIES, MAX_WAIT_S, GatewayChat, GatewayRefused
+from search import LocalSearch
 
 
 class FakeGateway:
@@ -65,7 +65,7 @@ def test_an_eval_sends_one_embedding_request_for_the_queries_not_one_per_search(
     products, queries = load_products(), load_queries()
     search = LocalSearch(products, e)
     assert gw.count("/embeddings") == 1                                 # 30 products, one batch
-    e.embed([q["query"] for q in queries])                              # what main/run.py does before the eval
+    e.embed([q["query"] for q in queries])                              # what scripts/run.py does before the eval
     evaluate(search, queries)                                           # embedding and hybrid, for every query
     assert gw.count("/embeddings") == 2
     assert e.tokens_in == len(products) + len(queries)
@@ -73,10 +73,10 @@ def test_an_eval_sends_one_embedding_request_for_the_queries_not_one_per_search(
 
 def test_the_run_embeds_all_queries_in_one_request(monkeypatch, tmp_path, capsys):
     gw = FakeGateway()
-    monkeypatch.setattr(main.run, "GatewayEmbedder", lambda url, token: embedder(gw))
-    monkeypatch.setattr(main.run, "OUTPUT_DIR", tmp_path)
-    monkeypatch.setattr(main.run, "ROOT", tmp_path)
-    main.run.main(["--embedder", "gateway"])
+    monkeypatch.setattr(run_module, "GatewayEmbedder", lambda url, token: embedder(gw))
+    monkeypatch.setattr(run_module, "OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(run_module, "ROOT", tmp_path)
+    run_module.main(["--embedder", "gateway"])
     assert "Retrieval (16 labelled queries, local indexes, gateway embeddings)" in capsys.readouterr().out
     assert gw.count("/embeddings") == 2                                 # the products, then the queries
 
@@ -133,7 +133,7 @@ def test_retry_after_as_an_http_date_is_read_as_seconds():
     """The gateway forwards the provider's Retry-After, which may be a date (RFC 9110, section 10.2.3)."""
     from datetime import datetime, timezone
 
-    from main.llm import _retry_after
+    from llm import _retry_after
 
     now = datetime(2026, 11, 12, 22, 0, 0, tzinfo=timezone.utc)
     assert _retry_after("Thu, 12 Nov 2026 22:00:07 GMT", default=1.0, now=now) == 7.0
@@ -147,7 +147,7 @@ def test_kb_mcp_token_wins_and_the_older_names_still_work(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("GATEWAY_URL", "https://older.example/v1/")
     monkeypatch.setenv("COURSE_MCP_TOKEN", "older-token")
-    from main import config
+    import config
 
     s = config.Settings()
     assert (s.gateway_url, s.token) == ("https://older.example/v1", "older-token")
@@ -158,7 +158,7 @@ def test_kb_mcp_token_wins_and_the_older_names_still_work(monkeypatch):
 
 
 def test_no_temperature_for_gpt_models():
-    from main.llm import sampling
+    from llm import sampling
 
     assert sampling("qwen3.6-35b-a3b") == {"temperature": 0}
     for model in ("gpt-4o", "openai/gpt-4.1", "o3"):

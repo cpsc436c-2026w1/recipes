@@ -7,8 +7,8 @@ from pathlib import Path
 import boto3
 from moto import mock_aws
 
-from main.config import Settings
-from main.lake import LocalLake
+from config import Settings
+from local_lake import LocalLake
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -20,10 +20,10 @@ def load(folder: str, name: str):
     return mod
 
 
-lag = load("ext-lag-alarm", "lag")
-rollback = load("ext-rollback-or-schema", "rollback")
-schema_change = load("ext-rollback-or-schema", "schema_change")
-maintenance = load("ext-maintenance", "maintenance")
+lag = load("scripts", "lag")
+rollback = load("scripts", "rollback")
+schema_change = load("scripts", "schema_change")
+maintenance = load("scripts", "maintenance")
 
 
 # --- lag and alarm ---
@@ -53,7 +53,7 @@ def test_alarms_are_accepted_by_cloudwatch():
 # --- rollback and schema change ---
 
 def fill(tmp_path):
-    from main.run import run_local
+    from run import run_local
 
     run_local(Settings(), tmp_path, buffer_s=0.0)
     return LocalLake(tmp_path)

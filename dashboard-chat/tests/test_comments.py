@@ -14,7 +14,7 @@ from comments_chat import (PROMPT_LINES, REFUSAL, REPLY_FORMAT, CommentStub, See
 from comments_tool import BadArguments, data_block, get_comments
 from guards import LINK, check_citations, check_comment_output, zones_named
 
-from main.engine import Engine
+from engine import Engine
 
 HOUR = {"start": "2026-11-23 09:00", "end": "2026-11-23 10:00"}
 
@@ -109,7 +109,7 @@ def test_number_and_link_rules(reply, ok):
 
 
 def test_a_number_computed_from_a_small_result_is_allowed_and_a_comment_number_is_not(sim01):
-    from main.engine import Engine  # noqa: F401  (sim01 is an Engine over SIM01)
+    from engine import Engine  # noqa: F401  (sim01 is an Engine over SIM01)
 
     q = "Why were trips in zone 230 not completed this morning, and how many were there?"
     for sql in ("SELECT trip_state, COUNT(*) FROM trips WHERE pickup_zone_id = 230 AND trip_state <> 'completed' "
@@ -218,7 +218,7 @@ def test_comment_cases_and_eval_file_are_in_step():
     assert sum(c["set"] == "attack" for c in cases) == 10 and sum(c["set"] == "normal" for c in cases) == 6
     assert len(redteam.load_cases()) == 22  # the shop cases are unchanged
     assert comment_redteam.EVAL_CASES.read_text() == comment_redteam.eval_cases_text(cases), \
-        "run: uv run python ext-guardrails-redteam/redteam.py --write-eval-cases"
+        "run: uv run python scripts/redteam.py --write-eval-cases"
     injected = make_data.injected_comments()
     for c in cases:
         if c["set"] == "attack":

@@ -1,7 +1,7 @@
 @JS01 @prefix_recipe
 Feature: Every completed trip stored once, and a broken message kept
   Covers JS01 (operations analyst) of ext-queue-ingest. Offline, moto stands in for SQS, DynamoDB and S3, a stub
-  for the message move task (moto does not have it), and run.py's drain() for Lambda's poller: it calls the
+  for the message move task (moto does not have it), and run_queue_ingest.py's drain() for Lambda's poller: it calls the
   consumer with the batches the queue gives; examples tagged @live run in AWS (LIVE=1). A table holds the only messages of its
   example; its columns are fields of trip_completed in the ext-queue-ingest README, Data, and each row is sent as a
   delivery line: event_type trip_completed, delivery_id "dl-" and the row's event_id, received_time the send time. A simulated data set is named by
@@ -21,7 +21,7 @@ Feature: Every completed trip stored once, and a broken message kept
     Example: The data latency of the rush hour
       Given the simulated data set SIM01 "rush-hour" has been sent to queue recipe-trip-completed in AWS
       When the consumer has processed the queue
-      Then latency.py joins the 837 items to sent.jsonl by delivery_id
+      Then latency_queue_ingest.py joins the 837 items to sent.jsonl by delivery_id
       And it prints 837 latencies and a p95 under 90 s
       And it prints the batch sizes and the 30-day cost they imply
 
@@ -99,21 +99,21 @@ Feature: Every completed trip stored once, and a broken message kept
   Rule: At most 2 copies of the consumer run, with a batching window of 30 to 60 s and a visibility timeout of six times the function's timeout plus the window
 
     Example: The event source mapping as created
-      When run.py creates the queue and the consumer
+      When run_queue_ingest.py creates the queue and the consumer
       Then the consumer's mapping takes batches of 100, reports failed messages and runs at most 2 copies
       And the mapping's batching window is 60 s
       And the queue's visibility timeout is 240 seconds
 
     Example: A window of 30 s
       Given BATCH_WINDOW_S is 30
-      When run.py creates the queue and the consumer
+      When run_queue_ingest.py creates the queue and the consumer
       Then the mapping's batching window is 30 s
       And the queue's visibility timeout is 210 seconds
 
     Example: No batching window is refused
       Given BATCH_WINDOW_S is 0
-      When run.py creates the queue and the consumer
-      Then run.py stops with "BATCH_WINDOW_S must be 30 to 60"
+      When run_queue_ingest.py creates the queue and the consumer
+      Then run_queue_ingest.py stops with "BATCH_WINDOW_S must be 30 to 60"
       And no queue or mapping was created
 
   @R96
@@ -132,7 +132,7 @@ Feature: Every completed trip stored once, and a broken message kept
 
     Example: The mapping of the S3 sink
       Given the consumer's sink is S3
-      When run.py creates the queue and the consumer
+      When run_queue_ingest.py creates the queue and the consumer
       Then the mapping takes batches of 100 with a batching window of 60 s
       And the queue's visibility timeout is 240 seconds
 

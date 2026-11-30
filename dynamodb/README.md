@@ -24,7 +24,7 @@ Words used here. A **table** holds **items**; each item is found by its **primar
 which storage partition holds the item; an optional **sort key** orders the items that share a partition key. A
 **conditional write** happens only if a condition on the item holds. The condition check and the write happen in one step.
 
-`main/run.sh` does these steps in your sandbox (L12, L13); "Run it" has the commands:
+`scripts/run.sh` does these steps in your sandbox (L12, L13); "Run it" has the commands:
 
 1. Create the table `$PREFIX-trips` with partition key `trip_id` and the global secondary index `waiting-by-zone`,
    billed per request (DynamoDB).
@@ -55,7 +55,7 @@ which storage partition holds the item; an optional **sort key** orders the item
 | consistency (R14) | eventual reads by default, a strong read after the accept | the strong read uses twice the read units; use it only where a stale answer is wrong | L12; [read consistency](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html); [read units](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/read-write-operations.html) |
 | capacity (R10, R16, R32) | on demand (`PAY_PER_REQUEST`), with a ceiling of 100 read and 100 write request units per second on each table and on the index (course default, set in `MAX_UNITS`) | nothing to size, and a table with no requests is not charged for throughput (storage over the free 25 GB-months is billed): right for a sandbox and a small project. Without a ceiling, a loop that writes without end bills until someone notices. With a ceiling, DynamoDB throttles requests above the rate. An hour of such a loop is about 0.25 USD of writes for each table and for each index. Each index has a ceiling of its own. For the trips table, the total is about 0.55 USD an hour: each write is also a write to the index, and reads add 0.05 USD. DynamoDB applies the ceiling on a best-effort basis: it is a target, not a hard stop, and short bursts can pass it | course constraint: team sandboxes have budgets; [on-demand capacity mode](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html); DynamoDB Well-Architected Lens, cost optimization; [maximum throughput for on-demand tables](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode-max-throughput.html) |
 | load that is cut short (R19) | items a `batch-write-item` call returns as unprocessed are sent again after 1, 2 and 4 seconds, in at most 4 calls (course default); if some remain, the run stops with `FAILED` | DynamoDB may write only part of a batch when it throttles, and says so only in the reply. A script that prints the count and goes on would run the rest of the scenario on fewer trips | [BatchWriteItem](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BatchWriteItem.html): retry unprocessed items with exponential backoff; DynamoDB Well-Architected Lens, reliability (retries with backoff); Serverless Applications Lens REL 2 (partial failures in batch processing) |
-| names (R30, R33, R48) | every table starts with `$PREFIX` (default `recipe`) and carries the tags `purpose=recipe` and `prefix=$PREFIX` | teammates in one account give themselves different prefixes. `clean_up.sh` deletes only those names. The tags answer "whose table is this, and what is it for" in the console, and in the bill once the account's owner turns them on as cost allocation tags | course constraint; DynamoDB Well-Architected Lens, operational excellence (tags for identification and cost accounting) |
+| names (R30, R33, R48) | every table starts with `$PREFIX` (default `recipe`) and carries the tags `purpose=recipe` and `prefix=$PREFIX` | teammates in one account give themselves different prefixes. `scripts/clean_up.sh` deletes only those names. The tags answer "whose table is this, and what is it for" in the console, and in the bill once the account's owner turns them on as cost allocation tags | course constraint; DynamoDB Well-Architected Lens, operational excellence (tags for identification and cost accounting) |
 | AWS CLI in bash (R20, R21, R29) | each command printed before it runs; `DRY=1` prints and does not run anything | the commands are what you would type; read them first, then run them | course recipe format |
 | second run (R24, R25, R45, R46) | a table that is there is kept; one that is still being deleted is waited out; the clean-up waits until each table is gone | `create-table` refuses a name that exists (`ResourceInUseException`), and a deleted table stays in the `DELETING` state for a while, so a run right after a clean-up would otherwise fail on its first command | [CreateTable](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_CreateTable.html), [DeleteTable](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DeleteTable.html); that a table in `DELETING` also refuses `create-table` is not on those pages |
 | what counts as gone or refused (R17, R26, R27, R43, R44) | only the API's own "not found" code: `ResourceNotFoundException` for a DynamoDB table, `EntityNotFoundException` for the Athena table and database in the Glue Data Catalog; a conditional write is "refused" only when its error is `ConditionalCheckFailedException` | any other refusal (no permission, an expired sign-in) would otherwise be read as "already gone" or "run main first", and a billable table or other resource would stay | [DeleteTable](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DeleteTable.html), [Glue DeleteTable](https://docs.aws.amazon.com/glue/latest/webapi/API_DeleteTable.html), [Glue DeleteDatabase](https://docs.aws.amazon.com/glue/latest/webapi/API_DeleteDatabase.html) |
@@ -86,9 +86,9 @@ match.
 
 **Main scenario**
 
-- **R10** (event) When `main/run.sh` runs, the recipe shall create the table `$PREFIX-trips` with partition key
+- **R10** (event) When `scripts/run.sh` runs, the recipe shall create the table `$PREFIX-trips` with partition key
   `trip_id`, the index `waiting-by-zone` and on-demand capacity.
-- **R11** (event) When `main/run.sh` loads the trips, the recipe shall write 50 trips in calls of 25 items each.
+- **R11** (event) When `scripts/run.sh` loads the trips, the recipe shall write 50 trips in calls of 25 items each.
 - **R12** (event) When two drivers accept the same trip, the recipe shall give the trip to the first driver only.
 - **R13** (unwanted) If a driver accepts a trip that already has a driver, then the recipe shall refuse the write
   and print the item that blocked it.
@@ -109,12 +109,12 @@ match.
 
 - **R20** (event) When a script runs with `DRY=1`, the recipe shall print its commands without a call to AWS.
 - **R21** (ubiquitous) The recipe shall print each AWS CLI command of a scenario before it runs.
-- **R22** (event) When `main/run.sh` ends without `KEEP=1`, the recipe shall run the clean-up.
+- **R22** (event) When `scripts/run.sh` ends without `KEEP=1`, the recipe shall run the clean-up.
 - **R23** (optional) Where `KEEP=1` is set, the recipe shall leave the tables in place and print the clean-up
   command.
-- **R24** (complex) While the table `$PREFIX-trips` is in the `DELETING` state, when `main/run.sh` starts, the
+- **R24** (complex) While the table `$PREFIX-trips` is in the `DELETING` state, when `scripts/run.sh` starts, the
   recipe shall wait until the table is gone and create it again.
-- **R25** (event) When `main/run.sh` starts and the table `$PREFIX-trips` exists, the recipe shall keep the table
+- **R25** (event) When `scripts/run.sh` starts and the table `$PREFIX-trips` exists, the recipe shall keep the table
   as it is and run the scenario on it.
 - **R26** (unwanted) If an extension starts and DynamoDB answers that the table `$PREFIX-trips` is not found, then
   the recipe shall exit with code 1 and print the command to run first.
@@ -135,19 +135,19 @@ match.
 
 **Clean-up**
 
-- **R40** (event) When `clean_up.sh --yes` runs, the recipe shall delete its three tables, the Athena table
+- **R40** (event) When `scripts/clean_up.sh --yes` runs, the recipe shall delete its three tables, the Athena table
   `trips_export` and the Athena database of this `PREFIX`.
 - **R41** (optional) Where `BUCKET` is set, the recipe shall delete the export and the Athena results under
   `s3://$BUCKET/$PREFIX/` in a clean-up.
-- **R42** (unwanted) If `clean_up.sh --yes` runs without `BUCKET`, then the recipe shall delete nothing from S3 and print
+- **R42** (unwanted) If `scripts/clean_up.sh --yes` runs without `BUCKET`, then the recipe shall delete nothing from S3 and print
   what stays there.
-- **R43** (unwanted) If AWS refuses a step of `clean_up.sh`, then the recipe shall exit with code 1 after it has
+- **R43** (unwanted) If AWS refuses a step of `scripts/clean_up.sh`, then the recipe shall exit with code 1 after it has
   tried every other step and printed `FAILED` for the refused one.
 - **R44** (unwanted) If AWS answers "not found" for a table or the database in a clean-up, then the recipe shall
   report it as already gone, not as a failure.
 - **R45** (state) While a table is in the `DELETING` state, the recipe shall wait for it in a clean-up without a
   second delete.
-- **R46** (event) When `clean_up.sh` has deleted a table, the recipe shall wait until the table is gone.
+- **R46** (event) When `scripts/clean_up.sh` has deleted a table, the recipe shall wait until the table is gone.
 - **R47** (unwanted) If a table or the Athena database of this `PREFIX` is still there after the deletes, then the
   recipe shall print `FAILED: still there` with its name and exit with code 1.
 - **R48** (ubiquitous) The recipe shall leave in place every table other than its own three and the two that
@@ -174,11 +174,11 @@ are services AWS runs.
 
 | Part | Files | Laptop, offline | Sandbox terminal | Runs in AWS (Lambda, Fargate, EC2) |
 |---|---|---|---|---|
-| Main scenario | `main/run.sh`, `lib.sh` | `DRY=1` prints the commands | yes: creates `$PREFIX-trips` and reads and writes it | no |
-| Riders and drivers | `ext-riders-and-drivers/run.sh` | `DRY=1` | yes: two more tables | no |
-| Nightly report | `ext-nightly-report/run.sh` | `DRY=1` | yes: starts the export and the Athena queries, then waits for them | no: DynamoDB writes the export and Athena runs the queries |
-| Vector search | `ext-vector-search/run.sh`, `vectors.py` | `DRY=1` | yes: adds a vector index to `$PREFIX-trips`, writes the vectors, searches; with a course token, one call to the course LLM gateway | no |
-| Clean-up | `clean_up.sh` | `DRY=1` | yes, with the `PREFIX` (and `BUCKET`) of the run | no |
+| Main scenario | `scripts/run.sh`, `scripts/lib.sh` | `DRY=1` prints the commands | yes: creates `$PREFIX-trips` and reads and writes it | no |
+| Riders and drivers | `scripts/run_riders_and_drivers.sh` | `DRY=1` | yes: two more tables | no |
+| Nightly report | `scripts/run_nightly_report.sh` | `DRY=1` | yes: starts the export and the Athena queries, then waits for them | no: DynamoDB writes the export and Athena runs the queries |
+| Vector search | `scripts/run_vector_search.sh`, `scripts/vectors.py` | `DRY=1` | yes: adds a vector index to `$PREFIX-trips`, writes the vectors, searches; with a course token, one call to the course LLM gateway | no |
+| Clean-up | `scripts/clean_up.sh` (`scripts/teardown.sh` starts it) | `DRY=1` | yes, with the `PREFIX` (and `BUCKET`) of the run | no |
 | Tests and scenarios | `tests/`, `features/` | yes, and in CI: dry runs, and the real scripts with the AWS CLI against moto on localhost | never against AWS | no |
 
 For the same reads and writes from a Lambda function, see [`lambda-dynamodb`](../lambda-dynamodb/README.md).
@@ -208,13 +208,13 @@ cd dynamodb
 uv sync
 uv run pytest -q
 uv run behave
-DRY=1 bash main/run.sh
+DRY=1 bash scripts/run.sh
 ```
 
 What you should see, line by line:
 
 1. `uv sync` installs pytest, behave and moto (a library that stands in for AWS inside the test process).
-2. `pytest` ends with a line like `29 passed`. With the AWS CLI installed, two of the tests run the real scripts
+2. `pytest` ends with a line like `50 passed`. With the AWS CLI installed, two of the tests run the real scripts
    against moto and take about a minute; without it they are skipped.
 3. `behave` ends with `0 failed`. The features that run the scripts against moto are skipped without the AWS CLI.
 4. The dry run prints the nine steps with every `aws` command under them, then the clean-up's commands, and
@@ -225,7 +225,7 @@ Clean-up and cost: these commands do not create anything and are not billed.
 ### 2. Sandbox terminal: the main scenario
 
 Run by us on 2026-11-14 in a course sandbox, with the index, the ceiling, the repeated load and the tags
-(`output/main.txt`, `output/clean-up.txt`).
+(`evidence/main.txt`, `evidence/clean-up.txt`).
 From your sandbox terminal, sign in to your team sandbox first and check that the account is the one you expect:
 
 ```bash
@@ -234,19 +234,19 @@ aws sts get-caller-identity                   # the account you expect, before a
 ```
 
 Replace `ana` with your name, so that your tables do not collide with a teammate's. To keep the table for an
-extension, run `KEEP=1 bash main/run.sh` instead of the last line:
+extension, run `KEEP=1 bash scripts/run.sh` instead of the last line:
 
 ```bash
 cd dynamodb
 export PREFIX=recipe-ana AWS_REGION=ca-central-1
-DRY=1 bash main/run.sh                        # prints every command, runs nothing
-bash main/run.sh                              # runs the scenario and cleans up at the end
+DRY=1 bash scripts/run.sh                        # prints every command, runs nothing
+bash scripts/run.sh                              # runs the scenario and cleans up at the end
 ```
 
 What you should see: the nine steps of [What you should see](#what-you-should-see), then the clean-up's three
 `"DELETING"` lines and `(no table left)`.
 
-Clean-up and cost: the run cleans up itself; after a run with `KEEP=1`, run `bash clean_up.sh` (it lists what it would delete), then `bash clean_up.sh --yes` in the same terminal
+Clean-up and cost: the run cleans up itself; after a run with `KEEP=1`, run `bash scripts/clean_up.sh` (it lists what it would delete), then `bash scripts/clean_up.sh --yes` in the same terminal
 with the same `PREFIX`. One run is well under one cent ([Cost and clean-up](#cost-and-clean-up)).
 
 ### 3. Sandbox terminal: the extensions
@@ -254,11 +254,11 @@ with the same `PREFIX`. One run is well under one cent ([Cost and clean-up](#cos
 Follow each extension's README for sign-in, commands, expected output, clean-up and cost: [riders and drivers](ext-riders-and-drivers/README.md#run-it), run by us on 2026-10-21;
 [nightly report](ext-nightly-report/README.md#run-it), run by us on 2026-10-21;
 [vector search](ext-vector-search/README.md#run-it), run by us on 2026-11-21. All three start from
-`KEEP=1 bash main/run.sh`.
+`KEEP=1 bash scripts/run.sh`.
 
 ## What you should see
 
-The captured run is [output/main.txt](output/main.txt) (2026-11-14, run with `KEEP=1`; account number masked as 111122223333). From it:
+The captured run is [evidence/main.txt](evidence/main.txt) (2026-11-14, run with `KEEP=1`; account number masked as 111122223333). From it:
 
 | Step | Captured |
 |---|---|
@@ -285,7 +285,7 @@ the index within about a second, and DynamoDB may hand some back as unprocessed.
 not take that path: both calls came back with `unprocessed: 0`.
 
 With the index the load uses two write units per trip, not one: a write to the table and one to the index.
-For clean-up, use `bash clean_up.sh` (it lists what it would delete), then `bash clean_up.sh --yes` from `dynamodb`. The captured runs of the two extensions are of 2026-10-21 and
+For clean-up, use `bash scripts/clean_up.sh` (it lists what it would delete), then `bash scripts/clean_up.sh --yes` from `dynamodb`. The captured runs of the two extensions are of 2026-10-21 and
 predate three changes: the index and its second write unit; their last line names an older clean-up path; and the
 nightly report stops with a `FAILED` line when an Athena query does not succeed.
 
@@ -293,10 +293,10 @@ nightly report stops with a `FAILED` line when an Athena query does not succeed.
 
 | Extension | What it adds | Folder | What changes in the main scenario |
 |---|---|---|---|
-| riders and drivers | a second access pattern (a rider's trips in time order) with a sort key; a transaction that keeps a trip and its driver in agreement; optimistic locking with a version number | [`ext-riders-and-drivers/`](ext-riders-and-drivers/) | two more tables; runs after `KEEP=1 bash main/run.sh` |
-| nightly report | a report that Athena queries from an export of the table to S3, instead of a Scan of the live table | [`ext-nightly-report/`](ext-nightly-report/) | turns on point-in-time recovery; needs `BUCKET`; runs after `KEEP=1 bash main/run.sh` |
-| vector search | riders' messages searched by meaning with a vector index on the trips table, filtered by fare and pickup zone during the search, with the bytes and price of each vector write and search | [`ext-vector-search/`](ext-vector-search/) | adds the index `trip-messages` and two attributes to each trip; runs after `KEEP=1 bash main/run.sh` |
-| nearby | drivers within 500 m of a pickup point, nearest first, from 9 Queries on map cells (geohashes) and distances in code; a transaction that moves a driver's cell item without leaving it in two cells; the nearest static points (weather stations) from rings of cells widened until the answer is certain | [`ext-nearby/`](ext-nearby/) | two more tables and five attributes on the drivers; runs after `KEEP=1 bash ext-riders-and-drivers/run.sh` |
+| riders and drivers | a second access pattern (a rider's trips in time order) with a sort key; a transaction that keeps a trip and its driver in agreement; optimistic locking with a version number | [`ext-riders-and-drivers/`](ext-riders-and-drivers/) | two more tables; runs after `KEEP=1 bash scripts/run.sh` |
+| nightly report | a report that Athena queries from an export of the table to S3, instead of a Scan of the live table | [`ext-nightly-report/`](ext-nightly-report/) | turns on point-in-time recovery; needs `BUCKET`; runs after `KEEP=1 bash scripts/run.sh` |
+| vector search | riders' messages searched by meaning with a vector index on the trips table, filtered by fare and pickup zone during the search, with the bytes and price of each vector write and search | [`ext-vector-search/`](ext-vector-search/) | adds the index `trip-messages` and two attributes to each trip; runs after `KEEP=1 bash scripts/run.sh` |
+| nearby | drivers within 500 m of a pickup point, nearest first, from 9 Queries on map cells (geohashes) and distances in code; a transaction that moves a driver's cell item without leaving it in two cells; the nearest static points (weather stations) from rings of cells widened until the answer is certain | [`ext-nearby/`](ext-nearby/) | two more tables and five attributes on the drivers; runs after `KEEP=1 bash scripts/run_riders_and_drivers.sh` |
 
 ## Cost and clean-up
 
@@ -311,14 +311,15 @@ The extensions state their own cost. From your sandbox terminal for the AWS run,
 everything the recipe made:
 
 ```bash
-bash clean_up.sh                          # lists what it would delete; deletes nothing
-bash clean_up.sh --yes                    # the tables (with the vector index of ext-vector-search), and the Athena table of ext-nightly-report
-BUCKET=my-report-bucket bash clean_up.sh  # lists what it would delete; deletes nothing
-BUCKET=my-report-bucket bash clean_up.sh --yes  # instead, if you ran ext-nightly-report: your bucket's name
+bash scripts/clean_up.sh                          # lists what it would delete; deletes nothing
+bash scripts/clean_up.sh --yes                    # the tables (with the vector index of ext-vector-search), and the Athena table of ext-nightly-report
+BUCKET=my-report-bucket bash scripts/clean_up.sh  # lists what it would delete; deletes nothing
+BUCKET=my-report-bucket bash scripts/clean_up.sh --yes  # instead, if you ran ext-nightly-report: your bucket's name
 ```
 
-The clean-up's last checks look for this recipe's exact table and database names and print `(no ... left)`.
-A name still there produces a `FAILED` line. Captured: [output/clean-up.txt](output/clean-up.txt) (2026-11-14, without `BUCKET`).
+`bash scripts/teardown.sh` starts the same script with the same options (`teardown.sh` is the name a team repository
+gives its teardown). The clean-up's last checks look for this recipe's exact table and database names and print `(no ... left)`.
+A name still there produces a `FAILED` line. Captured: [evidence/clean-up.txt](evidence/clean-up.txt) (2026-11-14, without `BUCKET`).
 It waits until each table is gone, attempts every step, and ends with `FAILED` lines and exit code 1 when AWS refused
 a delete. Only the API's own "not found" counts as already gone. Without `BUCKET` it does not delete anything from S3 and
 says so.
@@ -327,9 +328,9 @@ says so.
 
 1. Write down your app's reads first, one line each ("show trip X", "rider R's trips this week"). Each one needs a key
    or an index that names it; a read with neither is a Scan.
-2. Change the table name, the key, the index and the item attributes in `main/run.sh` (step 1 and the item generator
+2. Change the table name, the key, the index and the item attributes in `scripts/run.sh` (step 1 and the item generator
    in step 2),
-   the reads and writes of the later steps that use them, and the names in `lib.sh`. Run `DRY=1 bash main/run.sh`
+   the reads and writes of the later steps that use them, and the names in `scripts/lib.sh`. Run `DRY=1 bash scripts/run.sh`
    before the first real run.
 3. Keep a condition on every write that two users can race on: copy `accept()` and change the condition.
-4. For the same reads and writes from code, copy `../lambda-dynamodb/main/handler.py`.
+4. For the same reads and writes from code, copy `../lambda-dynamodb/src/handler.py`.

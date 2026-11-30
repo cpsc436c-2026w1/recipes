@@ -19,26 +19,26 @@ function has a timeout and shares the team lease's Lambda concurrency. AWS Budge
 
 ## Main scenario
 
-1. `main/alarms.py` creates the Amazon Simple Notification Service (SNS) topic `$PREFIX-limits-alarms`. The topic receives messages published by CloudWatch and AWS Budgets.
-2. `main/limits.py` creates a monthly AWS Budgets cost budget, `$PREFIX-monthly`, with alerts at 50, 80 and 100 % of
+1. `scripts/alarms.py` creates the Amazon Simple Notification Service (SNS) topic `$PREFIX-limits-alarms`. The topic receives messages published by CloudWatch and AWS Budgets.
+2. `scripts/limits.py` creates a monthly AWS Budgets cost budget, `$PREFIX-monthly`, with alerts at 50, 80 and 100 % of
    actual spend and 100 % of forecast spend. AWS Budgets sends the alerts to the topic.
-3. `main/limits.py` creates the Identity and Access Management (IAM) role `$PREFIX-app-role`, which may only write the function's logs (or uses
+3. `scripts/limits.py` creates the Identity and Access Management (IAM) role `$PREFIX-app-role`, which may only write the function's logs (or uses
    the role in `LAMBDA_ROLE_ARN`) and deploys the Lambda function `$PREFIX-app` with a 30 s timeout. In a team lease
    with 10 concurrent executions, expect `reserved concurrency NOT set` (R23). The function shares the account's
    available concurrency. The recipe reserves 5 (R22) when that leaves at least 100 units unreserved.
-4. On every request, `main/app.py` writes one line in embedded metric format (EMF: a JSON log line that also names
-   the metrics in it) to standard output with `main/emf.py`, in a `finally` block, so requests that raise an error
+4. On every request, `src/app.py` writes one line in embedded metric format (EMF: a JSON log line that also names
+   the metrics in it) to standard output with `src/emf.py`, in a `finally` block, so requests that raise an error
    are counted too. A request that Lambda stops at its timeout does not reach the `finally` block and does not write
    the line.
 5. CloudWatch Logs receives the line and CloudWatch turns its fields into the metrics `Requests`, `Errors`,
    `LatencyMs`, `CostCAD`, `TokensIn` and `TokensOut` in the namespace `$PREFIX/app`.
-6. `main/alarms.py` creates three alarms on those metrics (error count, p95 latency and daily cost) and two on
+6. `scripts/alarms.py` creates three alarms on those metrics (error count, p95 latency and daily cost) and two on
    Lambda's own metrics of the function (`Errors` and `Throttles` in `AWS/Lambda`), which count a request that ends
    without its line. Each one notifies the topic.
-7. `main/dashboard.py` creates the dashboard `$PREFIX-app` with the metrics, the Lambda throttles, the agent loop's
+7. `scripts/dashboard.py` creates the dashboard `$PREFIX-app` with the metrics, the Lambda throttles, the agent loop's
    tasks by stop reason (empty until the loop of `ext-runaway-loop/` runs) and the alarm states.
-8. `main/fire.py` shows each alarm's notification in your sandbox, and the errors and latency conditions with
-   `--synthetic`. Offline, `main/alarm_eval.py` checks the three alarms on the app's own metrics against synthetic
+8. `scripts/fire.py` shows each alarm's notification in your sandbox, and the errors and latency conditions with
+   `--synthetic`. Offline, `sim/alarm_eval.py` checks the three alarms on the app's own metrics against synthetic
    metric lines. The two alarms on Lambda's own metrics are not checked offline: only Lambda writes those metrics.
 
 ## Decisions
@@ -53,7 +53,7 @@ function has a timeout and shares the team lease's Lambda concurrency. AWS Budge
 | Run time (R21) | Lambda timeout 30 s | Lambda stops the function at the timeout, whatever the code does | Lambda Developer Guide |
 | How metrics leave the app (R10, R15) | Embedded metric format: one JSON line per request on standard output | The request does not make a separate CloudWatch API call. The same line is also a log record you can search | [CloudWatch User Guide, Embedded metric format specification](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format_Specification.html); Serverless Applications Lens, [Metrics and alerts](https://docs.aws.amazon.com/wellarchitected/latest/serverless-applications-lens/opex-metrics-and-alerts.html) (EMF for custom metrics from Lambda) |
 | Dimensions (R13) | The only dimension is `Service`. The request id stays a plain field | Every distinct dimension value creates one more custom metric, and each is billed as a custom metric | [CloudWatch User Guide, Optimizing and reducing costs](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_billing.html) (embedded metrics are billed as custom metrics, `MetricMonitorUsage`) |
-| Estimated model cost per request (R12, R14) | Computed in app code from the tokens and the course LLM gateway's price table (`main/config.py`). A request for a model that is not in the table is refused before the work and counted in `Errors` | Model spend becomes a metric you can alarm on. It is an estimate from that table, not the bill, which is read the next day | Generative AI Lens [GENOPS02-BP01](https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/genops02-bp01.html) (monitor every layer of the application); AGENTCOST07-BP01 |
+| Estimated model cost per request (R12, R14) | Computed in app code from the tokens and the course LLM gateway's price table (`src/config.py`). A request for a model that is not in the table is refused before the work and counted in `Errors` | Model spend becomes a metric you can alarm on. It is an estimate from that table, not the bill, which is read the next day | Generative AI Lens [GENOPS02-BP01](https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/genops02-bp01.html) (monitor every layer of the application); AGENTCOST07-BP01 |
 | Errors alarm (R30) | Sum of `Errors` over 5 minutes at 5 or more | Set the threshold from your app's normal error count | L16 |
 | Latency alarm (R30) | p95 of `LatencyMs` (the latency that 95 % of requests stay under) above 5,000 ms in 2 of the last 3 one-minute periods | The slowest requests are the ones users wait for. The 2 of 3 setting tolerates a minute whose log lines arrived late | [CloudWatch User Guide, Setting alarms on metrics created with the embedded metric format](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format_Alarms.html) ("M out of N" alarms where Lambda decides when logs are sent) |
 | Daily cost alarm (R30) | Sum of `CostCAD` over 1 day above 0.50 CAD | You hear about a fast spend before the key's budget runs out. The alarm sums the whole app's estimated cost. It does not read any one key's balance. The course LLM gateway still enforces the key's budget | AGENTCOST07-BP01 (per-day limits) |
@@ -61,9 +61,9 @@ function has a timeout and shares the team lease's Lambda concurrency. AWS Budge
 | Lambda's own metrics (R39) | Two more alarms, on the function's `Errors` and `Throttles` in the namespace `AWS/Lambda`, each at 1 or more in 5 minutes | A request that Lambda stops at its timeout, or a handler that fails to import, does not write an EMF line, so the app's own `Errors` never counts it. Lambda counts it in its own `Errors`. A throttle means Lambda turned an invocation away. The `Throttles` metric alone cannot identify the limit. Compare the function's and account's concurrency metrics with their limits around that time | [Lambda Developer Guide, monitoring concurrency](https://docs.aws.amazon.com/lambda/latest/dg/monitoring-concurrency.html); Serverless Applications Lens, [Metrics and alerts](https://docs.aws.amazon.com/wellarchitected/latest/serverless-applications-lens/opex-metrics-and-alerts.html) (alarm on Lambda `Errors`, `Throttles`, `Duration` and `ConcurrentExecutions`) |
 | Dashboard (R33) | One dashboard: requests and errors, p50 and p95 latency, spend, Lambda throttles and concurrency, the loop's tasks by stop reason, and the alarm states | Inspect the stop reasons to see which limit does the work. If a loop's tasks end at `step_cap` or `cost_cap` every hour, redesign the loop instead of raising a cap | Agentic AI Lens [AGENTCOST07-BP01](https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentcost07-bp01.html) (dashboards of budget use and cutoff activations); the dashboard holds 13 metrics, within the 50 of a free dashboard |
 | Missing data (R31) | `notBreaching` | No traffic is not an outage | Course choice |
-| IAM (R24, R25, R26) | The recipe creates `$PREFIX-app-role`, allowed only to write the function's own log group; an existing role of that name without the recipe's tag is refused, not reused; set `LAMBDA_ROLE_ARN` to use a role you already have instead | A role that can do one thing cannot be misused for another; a role someone else made may allow anything. `clean_up.py` deletes only the role this recipe created | IAM User Guide, grant least privilege; course policy: recipes may create IAM roles, since students have the IsbUsersPS administrator permission set within the organization's service control policy |
-| What the recipe may change or delete (R24, R52, R55) | The function `$PREFIX-app`, the budget `$PREFIX-monthly`, the role `$PREFIX-app-role` and the topic `$PREFIX-limits-alarms` carry the tag `recipe=limits-and-alarms` from their creation (Lambda `Tags`, AWS Budgets `ResourceTags`, IAM and SNS `Tags`). A second run updates, and `clean_up.py` deletes, only one that carries it; one with the name and without the tag is refused, with a line that says why, and the function's log group stays with it | A name alone does not say who made a resource: a team's own function, budget or role with the same name would otherwise get this recipe's code or be deleted. AWS Budgets keeps tags on a budget and lists them by its ARN `arn:aws:budgets::<account>:budget/<name>`, so no local state file is needed. A budget made by an earlier version of this recipe has no tag: delete it in the console, or tag it with `aws budgets tag-resource` | AWS Budgets API Reference, [CreateBudget](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_CreateBudget.html) (`ResourceTags`) and [ListTagsForResource](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_ListTagsForResource.html); Lambda [GetFunction](https://docs.aws.amazon.com/lambda/latest/api/API_GetFunction.html) (tags only for a caller allowed `lambda:ListTags`, so the recipe reads them with ListTags) |
-| Tests (R38, R42) | The tests use moto for AWS. `main/alarm_eval.py` decides ALARM or OK the way a metric alarm does. The scenarios run the handler in-process for each Invoke | moto stores alarms but does not evaluate them, and would run a Lambda function in a Docker container. The tests still need to show each condition firing | Course constraint (offline tests) |
+| IAM (R24, R25, R26) | The recipe creates `$PREFIX-app-role`, allowed only to write the function's own log group; an existing role of that name without the recipe's tag is refused, not reused; set `LAMBDA_ROLE_ARN` to use a role you already have instead | A role that can do one thing cannot be misused for another; a role someone else made may allow anything. `scripts/clean_up.py` deletes only the role this recipe created | IAM User Guide, grant least privilege; course policy: recipes may create IAM roles, since students have the IsbUsersPS administrator permission set within the organization's service control policy |
+| What the recipe may change or delete (R24, R52, R55) | The function `$PREFIX-app`, the budget `$PREFIX-monthly`, the role `$PREFIX-app-role` and the topic `$PREFIX-limits-alarms` carry the tag `recipe=limits-and-alarms` from their creation (Lambda `Tags`, AWS Budgets `ResourceTags`, IAM and SNS `Tags`). A second run updates, and `scripts/clean_up.py` deletes, only one that carries it; one with the name and without the tag is refused, with a line that says why, and the function's log group stays with it | A name alone does not say who made a resource: a team's own function, budget or role with the same name would otherwise get this recipe's code or be deleted. AWS Budgets keeps tags on a budget and lists them by its ARN `arn:aws:budgets::<account>:budget/<name>`, so no local state file is needed. A budget made by an earlier version of this recipe has no tag: delete it in the console, or tag it with `aws budgets tag-resource` | AWS Budgets API Reference, [CreateBudget](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_CreateBudget.html) (`ResourceTags`) and [ListTagsForResource](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_ListTagsForResource.html); Lambda [GetFunction](https://docs.aws.amazon.com/lambda/latest/api/API_GetFunction.html) (tags only for a caller allowed `lambda:ListTags`, so the recipe reads them with ListTags) |
+| Tests (R38, R42) | The tests use moto for AWS. `sim/alarm_eval.py` decides ALARM or OK the way a metric alarm does. The scenarios run the handler in-process for each Invoke | moto stores alarms but does not evaluate them, and would run a Lambda function in a Docker container. The tests still need to show each condition firing | Course constraint (offline tests) |
 
 ## Requirements
 
@@ -86,7 +86,7 @@ runs them offline. The requirements of the extension are in its own README, and 
 requirement and its scenario with it: `python3 tools/check_requirements.py` (repo root) fails when they do not
 match.
 
-**Metrics from the app** (`main/app.py`, `main/emf.py`)
+**Metrics from the app** (`src/app.py`, `src/emf.py`)
 
 - **R10** (event) When a request to the function ends, with or without an error, unless Lambda stops it at its
   timeout, the recipe shall write one line in embedded metric format with `Requests`, `Errors`, `LatencyMs`,
@@ -101,7 +101,7 @@ match.
 - **R15** (ubiquitous) The recipe shall write each metric line as one JSON object with nothing before or after it
   on its line.
 
-**Limits** (`main/limits.py`, `main/run.py --target aws`)
+**Limits** (`scripts/limits.py`, `scripts/run.py --target aws`)
 
 - **R20** (event) When a run with `--target aws` sets up, the recipe shall create a monthly cost budget of 25 USD
   with alerts at 50, 80 and 100 % of actual spend and 100 % of forecast spend, sent to the alarm topic.
@@ -122,20 +122,20 @@ match.
 - **R28** (unwanted) If a request of the run breaks the function, then the recipe shall stop with the number of
   broken requests and the function's own error.
 
-**Alarms, topic and dashboard** (`main/alarms.py`, `main/dashboard.py`, `main/fire.py`)
+**Alarms, topic and dashboard** (`scripts/alarms.py`, `scripts/dashboard.py`, `scripts/fire.py`)
 
 - **R30** (event) When a run sets up, the recipe shall create the alarms on errors (sum over 5 minutes, 5 or more),
   p95 latency (above 5,000 ms in 2 of 3 one-minute periods) and daily cost (above 0.50 CAD in a day), each
   notifying the topic on `ALARM` and on `OK`.
 - **R31** (ubiquitous) The recipe shall treat missing data as not breaching in every alarm.
-- **R32** (event) When `main/run.py --target local` runs, the recipe shall show, for the three alarms on the app's
+- **R32** (event) When `scripts/run.py --target local` runs, the recipe shall show, for the three alarms on the app's
   own metrics, each kind of synthetic trouble putting its own alarm, and no other, in `ALARM`, and normal traffic
   putting none in `ALARM`.
 - **R33** (event) When a run sets up, the recipe shall create one dashboard with the request, latency, cost,
   Lambda throttle and loop stop-reason graphs and its alarms.
-- **R34** (event) When `main/fire.py` runs, the recipe shall set each alarm to `ALARM`, report its state and
+- **R34** (event) When `scripts/fire.py` runs, the recipe shall set each alarm to `ALARM`, report its state and
   whether its SNS action was sent, and set it back to `OK`.
-- **R35** (event) When `main/fire.py --synthetic` runs, the recipe shall send breaching datapoints for the errors
+- **R35** (event) When `scripts/fire.py --synthetic` runs, the recipe shall send breaching datapoints for the errors
   and latency alarms once a minute for 3 minutes and then report their states.
 - **R36** (ubiquitous) The recipe shall grant the services CloudWatch and AWS Budgets permission to publish to the
   alarm topic only on behalf of the topic's own account.
@@ -158,15 +158,15 @@ match.
 
 **Clean-up**
 
-- **R50** (event) When `clean_up.py --yes` runs, the recipe shall delete the five alarms, the dashboard, the function,
+- **R50** (event) When `scripts/clean_up.py --yes` runs, the recipe shall delete the five alarms, the dashboard, the function,
   its log group, the budget, the topic and the role that this run created for this `PREFIX`.
-- **R51** (event) When `clean_up.py` runs without `--yes` (or with `--dry-run`), the recipe shall print what it would delete and delete
+- **R51** (event) When `scripts/clean_up.py` runs without `--yes` (or with `--dry-run`), the recipe shall print what it would delete and delete
   nothing.
 - **R52** (unwanted) If the function `$PREFIX-app` does not carry the recipe's tag, then the recipe shall keep it
   and its log group, print `FAILED` with the reason and exit with code 1 after the other steps.
-- **R53** (unwanted) If AWS refuses a step of `clean_up.py`, then the recipe shall exit with code 1 after it has
+- **R53** (unwanted) If AWS refuses a step of `scripts/clean_up.py`, then the recipe shall exit with code 1 after it has
   tried every other step and printed `FAILED` for the refused one.
-- **R54** (event) When `clean_up.py --yes` runs and a resource is already gone, the recipe shall report it as `absent`
+- **R54** (event) When `scripts/clean_up.py --yes` runs and a resource is already gone, the recipe shall report it as `absent`
   and exit with code 0.
 - **R55** (unwanted) If the role `$PREFIX-app-role` or the topic `$PREFIX-limits-alarms` does not carry the
   recipe's tag, then the recipe shall keep it and print `FAILED` with the reason.
@@ -187,12 +187,12 @@ function's "model call" is a stand-in that waits and counts tokens.
 
 | Part | Files | Laptop, offline | Laptop, against your team sandbox | In AWS (Lambda) |
 |---|---|---|---|---|
-| Set-up: role, topic, budget, function, concurrency, alarms, dashboard | `main/run.py`, `main/limits.py`, `main/alarms.py`, `main/dashboard.py` | yes, `--target local` (moto) | yes, `--target aws` | no: it runs on your laptop and creates these in your sandbox |
-| App | `main/app.py`, `main/emf.py`, `main/config.py` | in the scenarios, the handler runs in the scenario's own process | the 12 requests of `main/run.py` | yes: these three files are the zip of the function `$PREFIX-app`, handler `app.handler` |
-| Alarm conditions | `main/alarm_eval.py` | yes: decides ALARM or OK from synthetic log lines | no: CloudWatch evaluates the alarms | CloudWatch, not a function of yours |
-| Fire test | `main/fire.py` | `--target local` shows only the state change | yes, `--target aws`, with `--synthetic` for the conditions | no |
-| Runaway loop | `ext-runaway-loop/` | yes: a stand-in gateway, a simulated clock | no part of it calls AWS or the course LLM gateway | not deployed by the recipe; in your project it runs in your handler |
-| Clean-up | `clean_up.py` | no: there is nothing to remove | yes | no |
+| Set-up: role, topic, budget, function, concurrency, alarms, dashboard | `scripts/run.py`, `scripts/limits.py`, `scripts/alarms.py`, `scripts/dashboard.py` | yes, `--target local` (moto) | yes, `--target aws` | no: it runs on your laptop and creates these in your sandbox |
+| App | `src/app.py`, `src/emf.py`, `src/config.py` | in the scenarios, the handler runs in the scenario's own process | the 12 requests of `scripts/run.py` | yes: these three files are the zip of the function `$PREFIX-app`, handler `app.handler` |
+| Alarm conditions | `sim/alarm_eval.py` | yes: decides ALARM or OK from synthetic log lines | no: CloudWatch evaluates the alarms | CloudWatch, not a function of yours |
+| Fire test | `scripts/fire.py` | `--target local` shows only the state change | yes, `--target aws`, with `--synthetic` for the conditions | no |
+| Runaway loop | `src/agent_loop.py`, `sim/fake_gateway.py`, `scripts/loop_run.py` | yes: a stand-in gateway, a simulated clock | no part of it calls AWS or the course LLM gateway | not deployed by the recipe; in your project it runs in your handler |
+| Clean-up | `scripts/clean_up.py` (`scripts/teardown.sh` starts it) | no: there is nothing to remove | yes | no |
 | Tests and scenarios | `tests/`, `features/` | yes, and in CI | never against AWS | no |
 
 
@@ -215,14 +215,14 @@ cd limits-and-alarms
 uv sync
 uv run pytest -q
 uv run behave
-uv run python main/run.py --target local
-uv run python ext-runaway-loop/loop_run.py
+uv run python scripts/run.py --target local
+uv run python scripts/loop_run.py
 ```
 
 What you should see:
 
 1. `uv sync` installs the packages.
-2. `pytest` ends with a line like `45 passed`.
+2. `pytest` ends with a line like `47 passed`.
 3. `behave` ends with `0 failed`.
 4. The local run prints the set-up lines and the table under [What you should see](#what-you-should-see).
 5. The loop prints the five tasks of the [extension's README](ext-runaway-loop/README.md#what-you-should-see).
@@ -231,9 +231,9 @@ Clean-up and cost: the offline run does not create or spend anything.
 
 ### 2. Laptop, against your team sandbox
 
-Run on 2026-11-14 in a course sandbox, without `ALARM_EMAIL` (`output/main.txt`, `output/fire.txt`,
-`output/fire-synthetic.txt`, `output/clean-up.txt`), with the two alarms on Lambda's own `Errors` and `Throttles`:
-five alarms were made, each one's SNS action was sent, and `clean_up.py` removed eleven resources.
+Run on 2026-11-14 in a course sandbox, without `ALARM_EMAIL` (`evidence/main.txt`, `evidence/fire.txt`,
+`evidence/fire-synthetic.txt`, `evidence/clean-up.txt`), with the two alarms on Lambda's own `Errors` and `Throttles`:
+five alarms were made, each one's SNS action was sent, and `scripts/clean_up.py` removed eleven resources.
 
 1. Sign in to your team sandbox: on your laptop, `aws sso login --profile <your sandbox profile>` and
    `export AWS_PROFILE=<your sandbox profile>` (your profile's name, without the angle brackets); or open AWS
@@ -246,9 +246,9 @@ aws sts get-caller-identity                            # stop if this is not you
 export PREFIX=recipe-ana AWS_REGION=ca-central-1       # a prefix nobody else in the account uses
 # optional: export LAMBDA_ROLE_ARN=arn:aws:iam::111122223333:role/your-role   otherwise the run creates $PREFIX-app-role
 # optional: export ALARM_EMAIL=ana@example.com         then confirm the email SNS sends
-uv run python main/run.py --target aws                 # sets everything up, sends 12 requests
-uv run python main/fire.py --target aws                # each alarm's notification path
-uv run python main/fire.py --target aws --synthetic    # the errors and latency conditions, about 5 minutes
+uv run python scripts/run.py --target aws                 # sets everything up, sends 12 requests
+uv run python scripts/fire.py --target aws                # each alarm's notification path
+uv run python scripts/fire.py --target aws --synthetic    # the errors and latency conditions, about 5 minutes
 ```
 
 In a lease with 10 concurrent executions, expect `reserved concurrency NOT set` during setup and then
@@ -264,9 +264,9 @@ metrics are billed by the hour while they exist.
 
 ## What you should see
 
-`output/main-local.txt` (offline run):
+`evidence/main-local.txt` (offline run):
 
-```
+```text
 reserved concurrency 5 on recipe-app
 alarms recipe-app-errors, recipe-app-p95-latency, recipe-app-daily-cost, recipe-app-lambda-errors, recipe-app-lambda-throttles
 alarm states on ten minutes of synthetic traffic (main/alarm_eval.py):
@@ -280,7 +280,7 @@ alarm states on ten minutes of synthetic traffic (main/alarm_eval.py):
 On the synthetic traffic of the offline run, each kind of trouble fires its own alarm and no other one, and normal
 traffic does not fire any alarms. The two alarms on Lambda's own metrics are not in the table: only Lambda writes those metrics. In a sandbox, an alarm also needs the log lines to reach CloudWatch in time: check the alarm
 states and the email after `fire.py --synthetic`. A run in a course sandbox on 2026-11-14 (no `ALARM_EMAIL`) is in
-`output/main.txt`, `output/fire.txt`, `output/fire-synthetic.txt` and `output/clean-up.txt`: reserved concurrency was
+`evidence/main.txt`, `evidence/fire.txt`, `evidence/fire-synthetic.txt` and `evidence/clean-up.txt`: reserved concurrency was
 set, every alarm's SNS action was sent, and after three minutes of breaching datapoints the errors and latency alarms
 were in `ALARM`. That run used `fire.py` first, so the synthetic run started from alarms already set to `ALARM`.
 
@@ -313,20 +313,23 @@ The function does not run on a schedule. In the terminal of the AWS run, with th
 would delete, check that every name starts with your prefix, then delete it:
 
 ```bash
-uv run python clean_up.py    # lists what it would delete
-uv run python clean_up.py --yes              # alarms, dashboard, function, log group, budget, topic, role
+uv run python scripts/clean_up.py    # lists what it would delete
+uv run python scripts/clean_up.py --yes              # alarms, dashboard, function, log group, budget, topic, role
 ```
+
+`bash scripts/teardown.sh` starts the same script with the same options (`teardown.sh` is the name a team repository
+gives its teardown).
 
 CloudWatch does not offer a call that deletes metric data: the metrics stop when the function is gone, and CloudWatch
 keeps their datapoints for 15 months.
 
 ## Adapt it
 
-1. Copy `main/emf.py` into your app and call `emit(request_line(...))` once per request, in a `finally` block, with
+1. Copy `src/emf.py` into your app and call `emit(request_line(...))` once per request, in a `finally` block, with
    your model's tokens. Keep the request id out of `Dimensions`.
-2. Set the limits and thresholds in `main/config.py`: `MONTHLY_BUDGET_USD` to your sandbox's budget,
+2. Set the limits and thresholds in `src/config.py`: `MONTHLY_BUDGET_USD` to your sandbox's budget,
    `RESERVED_CONCURRENCY` to the traffic you expect, the three `ALARMS` to what your users would notice.
-3. Point `ensure_function` in `main/limits.py` at your own function, or call only `ensure_concurrency` on it.
+3. Point `ensure_function` in `scripts/limits.py` at your own function, or call only `ensure_concurrency` on it.
 4. Add an alarm by adding a row to `ALARMS`; the tests then check that the app emits its metric.
-5. Keep the model list and prices in `main/config.py` the same as those of the course LLM gateway, or the cost alarm measures the
+5. Keep the model list and prices in `src/config.py` the same as those of the course LLM gateway, or the cost alarm measures the
    wrong thing.

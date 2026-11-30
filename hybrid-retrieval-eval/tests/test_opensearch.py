@@ -3,9 +3,9 @@ calls (moto covers the security policies and the collection; a small fake covers
 
 import json
 
-from main.config import Settings, load_products
-from main.embed import StubEmbedder
-from main.opensearch_store import (OpenSearchSearch, access_policy, index_body, keyword_query, knn_query,
+from config import Settings, load_products
+from embed import StubEmbedder
+from opensearch_store import (OpenSearchSearch, access_policy, index_body, keyword_query, knn_query,
                                    network_policy, principal_arn)
 
 
@@ -68,7 +68,7 @@ def test_security_policies_in_moto():
     import boto3
     from moto import mock_aws
 
-    from main.opensearch_store import encryption_policy
+    from opensearch_store import encryption_policy
 
     with mock_aws():
         aoss = boto3.client("opensearchserverless", region_name="ca-central-1")

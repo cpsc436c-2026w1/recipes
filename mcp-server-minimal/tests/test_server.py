@@ -7,7 +7,7 @@ import asyncio
 
 import pytest
 
-from main.client import run
+from client import run
 from tests.conftest import TOKEN
 
 
@@ -51,7 +51,7 @@ def test_client_with_a_wrong_token_does_not_get_the_tools(running):
 
 
 def test_client_says_401_in_one_line_for_a_wrong_token(running):
-    from main.client import plain_error
+    from client import plain_error
 
     wrong = "wrong-token-of-enough-length-0000"
     with pytest.raises(BaseException) as e:
@@ -60,8 +60,8 @@ def test_client_says_401_in_one_line_for_a_wrong_token(running):
 
 
 def test_server_refuses_to_start_without_a_token(engine):
-    from main.config import Settings
-    from main.server import build_app, build_server
+    from config import Settings
+    from server import build_app, build_server
 
     with pytest.raises(SystemExit):
         build_app(Settings(token=""), build_server(engine))

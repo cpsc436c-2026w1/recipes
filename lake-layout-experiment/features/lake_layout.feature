@@ -9,7 +9,7 @@ Feature: Which layout and which engine answer the zone counts
 
     Scenario: Two days of trips, offline
       Given the simulated data set SIM01 "two-days"
-      When experiment.py build writes the size of 1 copy from SIM01
+      When scripts/experiment.py build writes the size of 1 copy from SIM01
       Then the tables trips_hive_flat_1, trips_hive_day_1, trips_ice_flat_1 and trips_ice_day_1 each have 5 rows and the same 9 columns
       And trips_hive_day_1 has 2 folders, dt=2024-03-14 and dt=2024-03-15
       And trips_ice_day_1 has 2 partitions, for 2024-03-14 and 2024-03-15
@@ -18,7 +18,7 @@ Feature: Which layout and which engine answer the zone counts
     @live
     Scenario: DS01 in AWS
       Given the course catalog is registered as the data source "course"
-      When experiment.py build runs
+      When scripts/experiment.py build runs
       Then the table ds01 has 6045943 rows
       And each of the four tables of 1 copy has 6045943 rows
 
@@ -101,7 +101,7 @@ Feature: Which layout and which engine answer the zone counts
 
     Scenario: The run plan
       Given 4 layouts, 3 sizes and the queries one-day, one-week and whole-table
-      When experiment.py run plans its Athena runs with seed 436
+      When scripts/experiment.py run plans its Athena runs with seed 436
       Then the plan has 360 runs, 10 for each of 36 cells, all in workgroup <PREFIX>-wg
       And every run asks Athena not to reuse results
       And planning again with seed 436 gives the same order
@@ -209,23 +209,23 @@ Feature: Which layout and which engine answer the zone counts
     Scenario: A late trip in zone 161, offline
       Given the simulated data set SIM01 "two-days" is built at 1 copy
       And the one-day count of zone 161 on 2024-03-14 is 2 in all four tables
-      When experiment.py late inserts the simulated data set SIM02 "late-row"
+      When scripts/experiment.py late inserts the simulated data set SIM02 "late-row"
       Then the one-day count of zone 161 on 2024-03-14 is 3 in all four tables
 
   @R140 @aws
   Rule: Clean-up deletes what the recipe owns and keeps what it borrowed
 
     Scenario: The bucket and the workgroups existed before the build
-      Given the bucket <PREFIX>-lake-<account>, the data source course, <PREFIX>-ctas-wg and <PREFIX>-wg existed before experiment.py build
-      And experiment.py build and experiment.py run have finished
-      When experiment.py clean --yes runs
+      Given the bucket <PREFIX>-lake-<account>, the data source course, <PREFIX>-ctas-wg and <PREFIX>-wg existed before scripts/experiment.py build
+      And scripts/experiment.py build and scripts/experiment.py run have finished
+      When scripts/experiment.py clean --yes runs
       Then the database <prefix>_layout, the prefix layout/, <PREFIX>-duckdb-query, its log group and <PREFIX>-duckdb-role are gone
       And the bucket, the data source course, the two workgroups and results.duckdb are still there
 
     Scenario: The build made the bucket, registered the data source and created the workgroups
-      Given experiment.py build ran scripts/lake.py up for the bucket <PREFIX>-lake-<account>, registered the data source course and created <PREFIX>-ctas-wg and <PREFIX>-wg
+      Given scripts/experiment.py build ran scripts/lake.py up for the bucket <PREFIX>-lake-<account>, registered the data source course and created <PREFIX>-ctas-wg and <PREFIX>-wg
       And the ledger records the two workgroups created and course borrowed
-      When experiment.py clean --yes runs
+      When scripts/experiment.py clean --yes runs
       Then the database <prefix>_layout, the prefix layout/, <PREFIX>-duckdb-query, its log group and <PREFIX>-duckdb-role are gone
       And the bucket, the data source course, <PREFIX>-ctas-wg and <PREFIX>-wg are still there
       When scripts/lake.py down runs after every recipe's clean-up
@@ -235,8 +235,8 @@ Feature: Which layout and which engine answer the zone counts
   Rule: A bare clean-up lists what is there and deletes nothing
 
     Scenario: The list before the delete
-      Given the bucket <PREFIX>-lake-<account>, the data source course, <PREFIX>-ctas-wg and <PREFIX>-wg existed before experiment.py build
-      And experiment.py build and experiment.py run have finished
-      When experiment.py clean runs without --yes
+      Given the bucket <PREFIX>-lake-<account>, the data source course, <PREFIX>-ctas-wg and <PREFIX>-wg existed before scripts/experiment.py build
+      And scripts/experiment.py build and scripts/experiment.py run have finished
+      When scripts/experiment.py clean runs without --yes
       Then it lists each table of <prefix>_layout and the objects under layout/
       And the database <prefix>_layout and the prefix layout/ are still there

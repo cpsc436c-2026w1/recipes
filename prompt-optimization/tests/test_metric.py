@@ -2,8 +2,8 @@
 
 import pytest
 
-from main.data import load_dev
-from main.metric import check
+from data import load_dev
+from metric import check
 
 Q = {q["id"]: q for split in load_dev().values() for q in split}
 

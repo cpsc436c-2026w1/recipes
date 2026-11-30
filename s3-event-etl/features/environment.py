@@ -1,6 +1,6 @@
 """behave set-up: every scenario offline (moto), PREFIX recipe, its own ledger and DuckDB table, except @live ones,
 which run in your sandbox (`uv run behave --tags=@live`). features/support.py stands in for Glue's StartJobRun and
-GetJobRun, and for Athena's MERGE, with the DuckDB load of pipeline/local_load.py."""
+GetJobRun, and for Athena's MERGE, with the DuckDB load of sim/local_load.py."""
 import logging
 import os
 import shutil
@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "features", ROOT / "scripts", ROOT / "pipeline", ROOT / "sim", ROOT / "src", ROOT):
+for folder in (ROOT / "features", ROOT / "scripts", ROOT / "sim", ROOT / "src", ROOT):
     sys.path.insert(0, str(folder))
 
 OFFLINE = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",

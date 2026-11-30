@@ -1,6 +1,6 @@
 # Machine-readable summary of a recipe, for tools and coding assistants.
 name = "<folder-name>"
-format = "main-scenario"          # "main-scenario" (main/ + ext-*/) or "task-class" (rep-*/)
+format = "main-scenario"          # "main-scenario" (a main scenario and ext-*/ extensions) or "task-class" (rep-*/)
 task = "<the whole task in one sentence>"
 shapes = []                       # lakehouse-first, operational-first, genai-first
 extensions = []                   # names from the project proposal page
@@ -26,8 +26,8 @@ shows = "<what passing shows, in one sentence>"
 [commands]
 setup = "uv sync"
 test = "uv run pytest -q"          # offline, no AWS account
-run = "uv run python main/run.py --target aws"
-clean = "uv run python clean_up.py --yes"   # run it first without --yes: it lists what it would delete
+run = "uv run python scripts/run.py --target aws"
+clean = "uv run python scripts/clean_up.py --yes"   # run it first without --yes: it lists what it would delete
 
 [constraints]                       # what an assistant must keep when it changes this recipe
 no_keys_in_code = true

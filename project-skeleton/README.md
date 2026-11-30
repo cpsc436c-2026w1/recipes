@@ -4,7 +4,8 @@
 
 Build a first slice end to end: live updates arrive, are stored, reach the lake and show as one number to users
 (updates in the last hour). Use the shape your team chose: lakehouse first, operational first or generative AI first.
-Each has its own folder, and you build over the same data and the same number.
+Each shape has a README in `rep-<shape>/` that lists its files; the code is in this recipe's `src/`, `scripts/` and
+`sim/`. You build over the same data and the same number.
 
 ## Use it when
 
@@ -12,18 +13,18 @@ Each has its own folder, and you build over the same data and the same number.
 - You want to compare the shapes on one job before your proposal's design is fixed.
 
 For an extension such as windowed aggregates, change data capture, concurrency races, chat on the
-dashboard or a bounded agent, use the recipe named in Extensions. Each one starts from the folder of your shape.
+dashboard or a bounded agent, use the recipe named in Extensions. Each one starts from the files of your shape.
 
 ## Main scenario
 
-Shared part, in every folder:
+Shared part, for every shape:
 
 1. A producer makes keyed updates: `event_id`, `entity_id` (the key), `event_time` (UTC), `value`. The synthetic
    data is bike-share stations reporting free bikes, about 300 updates over two hours, five of them sent twice
-   (`skeleton/events.py`).
+   (`src/skeleton/events.py`).
 2. The updates are stored and reach the lake (S3), each shape by its own path, below.
 3. A query counts the distinct `event_id`s whose event time falls in the 60 whole minutes before the current minute
-   (at 16:00:30, from 15:00:00 up to 16:00:00; `skeleton/number.py`).
+   (at 16:00:30, from 15:00:00 up to 16:00:00; `src/skeleton/number.py`).
 4. The number is written to a page for users (`.local/<shape>.html`; replace it with your dashboard).
 
 Each representative's path for step 2 and step 3:
@@ -49,7 +50,7 @@ Each choice inside them:
 
 | Decision | What we chose | Why | Constraint or best practice (source) |
 |---|---|---|---|
-| names (R20, R21) | every name starts with `$PREFIX` (default `recipe`), bucket `<prefix>-lake-<account>` | teammates in one account do not collide; `clean_up.py` finds everything | course constraint; `skeleton/config.py` |
+| names (R20, R21) | every name starts with `$PREFIX` (default `recipe`), bucket `<prefix>-lake-<account>` | teammates in one account do not collide; `scripts/clean_up.py` finds everything | course constraint; `src/skeleton/config.py` |
 | window (R10, R11) | the 60 whole minutes before the current minute, by event time | the API's minute counters and the lake queries then agree exactly. Event time, not arrival time, is what the update is about | L14 (event time against processing time) |
 | duplicates (R10, R51) | every update carries an `event_id`; the lake counts `DISTINCT event_id`; the API refuses a second item with the same id | a producer that times out sends again, and Kinesis and Firehose deliver at least once | L14 (idempotency with a request id); REL04-BP04 Make mutating operations idempotent |
 | stream capacity (R40) | Kinesis provisioned mode, one shard | one shard takes up to 1,000 records or 1 MB a second of writes, far above a checkpoint's load; 0.0165 USD per shard-hour against 0.048 USD per stream-hour on demand | AWS bulk price list, ca-central-1; FinOps ch. 15 (using less) |
@@ -125,23 +126,23 @@ they do not match.
   a stream or writes an object.
 - **R24** (ubiquitous) The recipe shall have S3 delete Athena's result files 7 days after they were written.
 
-**Clean-up** (`clean_up.py`)
+**Clean-up** (`scripts/clean_up.py`)
 
-- **R30** (event) When `clean_up.py --yes` runs, the recipe shall remove every resource the three representatives created
+- **R30** (event) When `scripts/clean_up.py --yes` runs, the recipe shall remove every resource the three representatives created
   for `$PREFIX` and the folder `.local`, keeping the bucket and workgroup of a shared lake and removing only the
   skeleton's recorded objects there.
-- **R31** (complex) While nothing of the recipe is left, when `clean_up.py --yes` runs, the recipe shall report every
+- **R31** (complex) While nothing of the recipe is left, when `scripts/clean_up.py --yes` runs, the recipe shall report every
   resource as absent and exit with code 0.
 - **R32** (unwanted) If AWS refuses a step of the clean-up, then the recipe shall print that step as `FAILED`,
   attempt every other step, and exit with code 1.
 - **R33** (ubiquitous) The recipe shall remove only resources with the exact names it builds from `$PREFIX`.
 - **R34** (ubiquitous) The recipe shall delete an IAM role only if the role carries the tag `recipe` =
   `project-skeleton`.
-- **R35** (complex) While the stream, the Firehose stream or the table is still being deleted, when `clean_up.py --yes`
+- **R35** (complex) While the stream, the Firehose stream or the table is still being deleted, when `scripts/clean_up.py --yes`
   runs, the recipe shall report it as already being deleted and not ask for its deletion again.
 - **R36** (optional) Where `--local --yes` is passed, the recipe shall remove the folder `.local` and make no call to
   AWS.
-- **R37** (event) When `clean_up.py` deletes the table, the recipe shall print that DynamoDB keeps a system backup
+- **R37** (event) When `scripts/clean_up.py` deletes the table, the recipe shall print that DynamoDB keeps a system backup
   of it for 35 days, at no cost.
 
 ## Run it
@@ -156,14 +157,14 @@ that the scripts in your terminal create and ask.
 
 | Part | Files | Laptop, offline | Sandbox terminal | Runs in AWS |
 |---|---|---|---|---|
-| Updates and the number | `skeleton/events.py`, `skeleton/number.py`, `skeleton/cli.py` | yes | yes | no; the SQL of `number.py` runs in Athena |
-| Lakehouse first | `rep-lakehouse-first/run.py`, `lakehouse.py` | a list simulates the stream, Parquet files are on disk, and DuckDB simulates Athena | creates the stream, the Firehose stream, the Glue table and the workgroup, sends the updates, asks Athena | no code of yours |
-| API of operational first | `rep-operational-first/handler.py` | called as a plain function, against DynamoDB simulated by moto, a library that stands in for AWS inside the process | `operational.py` zips it and creates the function and its URL | yes: Lambda runs it for every request to the function URL |
-| Operational first, the run | `rep-operational-first/run.py`, `operational.py` | moto, an export written to disk, DuckDB | creates the table, sends signed requests to the URL, starts the export, asks Athena | no; the export and the query run in DynamoDB and Athena |
-| Assistant | `rep-genai-first/run.py`, `genai.py`, `stub.py` | the stub model and moto's table | the loop and the tool, reading your table with your credentials | no; the model runs behind the course LLM gateway |
-| Same question of the lake | `rep-genai-first/lake_example.py` | DuckDB over the export on disk | asks Athena, then the table | no |
-| Page | `skeleton/page.py` | writes `.local/<shape>.html` | the same file, on the machine of the terminal | no |
-| Clean-up | `clean_up.py` | `--local --yes` removes `.local/` | yes, with the `PREFIX` of the runs | no |
+| Updates and the number | `src/skeleton/events.py`, `src/skeleton/number.py`, `src/skeleton/cli.py` | yes | yes | no; the SQL of `number.py` runs in Athena |
+| Lakehouse first | `scripts/run_lakehouse_first.py`, `scripts/lakehouse.py` | a list simulates the stream, Parquet files are on disk, and DuckDB simulates Athena | creates the stream, the Firehose stream, the Glue table and the workgroup, sends the updates, asks Athena | no code of yours |
+| API of operational first | `src/handler.py` | called as a plain function, against DynamoDB simulated by moto, a library that stands in for AWS inside the process | `operational.py` zips it and creates the function and its URL | yes: Lambda runs it for every request to the function URL |
+| Operational first, the run | `scripts/run_operational_first.py`, `scripts/operational.py` | moto, an export written to disk, DuckDB | creates the table, sends signed requests to the URL, starts the export, asks Athena | no; the export and the query run in DynamoDB and Athena |
+| Assistant | `scripts/run_genai_first.py`, `src/genai.py`, `sim/stub.py` | the stub model and moto's table | the loop and the tool, reading your table with your credentials | no; the model runs behind the course LLM gateway |
+| Same question of the lake | `scripts/lake_example.py` | DuckDB over the export on disk | asks Athena, then the table | no |
+| Page | `src/skeleton/page.py` | writes `.local/<shape>.html` | the same file, on the machine of the terminal | no |
+| Clean-up | `scripts/clean_up.py` (`scripts/teardown.sh` starts it) | `--local --yes` removes `.local/` | yes, with the `PREFIX` of the runs | no |
 | Tests and scenarios | `tests/`, `features/` | yes, and in CI | never against AWS | no |
 
 This recipe does not have a container or an instance.
@@ -195,26 +196,26 @@ cd project-skeleton
 uv sync
 uv run pytest -q
 uv run behave
-uv run python rep-lakehouse-first/run.py
-uv run python rep-operational-first/run.py
-uv run python rep-genai-first/run.py            # the stub model gives a fixed reply
-uv run python rep-genai-first/lake_example.py   # the same question of the lake, without a model
+uv run python scripts/run_lakehouse_first.py
+uv run python scripts/run_operational_first.py
+uv run python scripts/run_genai_first.py            # the stub model gives a fixed reply
+uv run python scripts/lake_example.py   # the same question of the lake, without a model
 ```
 
 The following list describes what the commands do and what you should see:
 
 1. `uv sync` installs boto3, DuckDB, PyArrow, the OpenAI client, pytest, behave and moto (a library that stands in
    for AWS inside the process).
-2. `pytest` ends with a line like `76 passed`.
+2. `pytest` ends with a line like `141 passed`.
 3. `behave` ends with `0 failed`; it takes several minutes.
 4. Each run ends with a line that starts `updates in the last hour:` or, for the assistant, a reply with the
    number ([What you should see](#what-you-should-see)).
 
-Clean-up and cost: `uv run python clean_up.py --local --yes` removes `.local/` (without `--yes` it lists it). Nothing is billed.
+Clean-up and cost: `uv run python scripts/clean_up.py --local --yes` removes `.local/` (without `--yes` it lists it). Nothing is billed.
 
 ### 2. Sandbox terminal: lakehouse first
 
-Run by us on 2026-11-12, Vancouver time (`output/rep-lakehouse-first.txt`). Sign in to your team sandbox first,
+Run by us on 2026-11-12, Vancouver time (`evidence/rep-lakehouse-first.txt`). Sign in to your team sandbox first,
 and check that the account is the one you expect.
 
 In your sandbox terminal:
@@ -231,14 +232,14 @@ In this folder, with a short name of your own in place of `yourname` (in CloudSh
 
 ```bash
 export PREFIX=recipe-yourname
-uv run python rep-lakehouse-first/run.py --target aws
+uv run python scripts/run_lakehouse_first.py --target aws
 ```
 
 **First deploy**
 
 - **Small run.** Add `--n 12` to generate a dozen updates plus duplicates. The run reports Parquet files, Athena's count of distinct updates in the last hour, and `.local/lakehouse-first.html`.
 - **Idle resource.** One provisioned Kinesis shard costs USD 2.77 (CAD 4.02) for 168 hours, even with no records. This is the AWS bulk price list rate for ca-central-1 over 168 hours (CAD at 1.45 per USD), before storage. The team lease budget is USD 30.
-- **Remove and verify.** With the same `PREFIX`, list with `uv run python clean_up.py`, then run `uv run python clean_up.py --yes`. `aws kinesis describe-stream-summary --region ca-central-1 --stream-name "${PREFIX}-updates"` should return `ResourceNotFoundException` after deletion finishes.
+- **Remove and verify.** With the same `PREFIX`, list with `uv run python scripts/clean_up.py`, then run `uv run python scripts/clean_up.py --yes`. `aws kinesis describe-stream-summary --region ca-central-1 --stream-name "${PREFIX}-updates"` should return `ResourceNotFoundException` after deletion finishes.
 
 It creates the stream, the Firehose stream with its role (`$PREFIX-firehose-role`), the bucket, the Glue table and
 the workgroup, sends the updates, waits for Firehose's first file (a few minutes, assumed) and asks Athena.
@@ -248,7 +249,7 @@ One run is under 0.01 USD ([Cost and clean-up](#cost-and-clean-up)).
 
 ### 3. Sandbox terminal: operational first
 
-Run by us on 2026-11-12 (`output/rep-operational-first.txt`). Your own identity needs
+Run by us on 2026-11-12 (`evidence/rep-operational-first.txt`). Your own identity needs
 `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction` on the function to call the API
 ([Lambda docs](https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html)); sandbox users have both
 .
@@ -259,7 +260,7 @@ In the same terminal, with the same `PREFIX`, check the account first:
 ```bash
 aws sso login                                 # or the sign-in your team uses; not needed in CloudShell
 aws sts get-caller-identity                   # the account you expect, before anything is created
-uv run python rep-operational-first/run.py --target aws
+uv run python scripts/run_operational_first.py --target aws
 ```
 
 It creates the table, the function with its role (`$PREFIX-api-role`) and its URL, sends the updates in signed
@@ -270,7 +271,7 @@ Clean-up and cost: part 5; under 0.01 USD.
 
 ### 4. Sandbox terminal: generative AI first
 
-Run by us on 2026-11-12 (`output/rep-genai-first.txt`). After operational first, in the same terminal. This part
+Run by us on 2026-11-12 (`evidence/rep-genai-first.txt`). After operational first, in the same terminal. This part
 calls a model through the course LLM gateway, which counts against your gateway budget.
 
 The recipe reads the token and the address from the environment only, never from a `.env` file, and your coding
@@ -282,8 +283,8 @@ aws sso login                                 # or the sign-in your team uses; n
 aws sts get-caller-identity                   # the account of operational first's table
 export COURSE_GATEWAY_URL='https://YOUR-GATEWAY-BASE-URL/v1'   # from the course page, or your team repo on github.students
 export KB_MCP_TOKEN='YOUR-COURSE-MCP-TOKEN'
-uv run python rep-genai-first/run.py --target aws --llm gateway   # reads the table of operational first
-uv run python rep-genai-first/lake_example.py --target aws        # after operational first's export; no model
+uv run python scripts/run_genai_first.py --target aws --llm gateway   # reads the table of operational first
+uv run python scripts/lake_example.py --target aws        # after operational first's export; no model
 ```
 
 Clean-up and cost: it does not create anything in AWS. One question is under 0.001 CAD of your gateway budget.
@@ -293,8 +294,8 @@ Clean-up and cost: it does not create anything in AWS. One question is under 0.0
 In the same terminal, with the same `PREFIX`, the same day:
 
 ```bash
-uv run python clean_up.py    # lists what it would delete; deletes nothing
-uv run python clean_up.py --yes
+uv run python scripts/clean_up.py    # lists what it would delete; deletes nothing
+uv run python scripts/clean_up.py --yes
 ```
 
 It prints one line per resource: `removed`, `absent` or `FAILED` ([Cost and clean-up](#cost-and-clean-up)).
@@ -304,19 +305,19 @@ It prints one line per resource: `removed`, `absent` or `FAILED` ([Cost and clea
 An offline run on 2026-11-12 with `--as-of 2026-11-12T16:00:30Z`:
 
 ```
-$ uv run python rep-operational-first/run.py --as-of 2026-11-12T16:00:30Z
+$ uv run python scripts/run_operational_first.py --as-of 2026-11-12T16:00:30Z
 1. 305 updates to send (keys: 20)
 2. POST /updates: stored 300, older 0, duplicates 5
 3. GET /number, window 2026-11-12T15:00:00.000Z to 2026-11-12T16:00:00.000Z: 143
 4. export of 432 items to .local/operational/exports/AWSDynamoDB/local-…/data; DuckDB stands in for Athena
 updates in the last hour: API 143, lake 143   (page for users: .local/operational-first.html)
 
-$ uv run python rep-genai-first/run.py --as-of 2026-11-12T16:00:30Z
+$ uv run python scripts/run_genai_first.py --as-of 2026-11-12T16:00:30Z
 3. tool call count_updates(2026-11-12T15:00:00.000Z, 2026-11-12T16:00:00.000Z): tool result 143
 4. reply after 2 model calls (0 tokens in, 0 out): There were 143 updates in the last hour.
 5. reply states a number the tool returned: yes; the API's number is 143
 
-$ uv run python rep-genai-first/lake_example.py --as-of 2026-11-12T16:00:30Z
+$ uv run python scripts/lake_example.py --as-of 2026-11-12T16:00:30Z
 updates in the last hour: lake 143, table 143
 ```
 
@@ -326,17 +327,17 @@ offline run, and in AWS once Firehose has written its file and the export has fi
 - The three representatives give the same number for the same updates and the same `--as-of`.
 - `duplicates` equals the copies sent (5 with the synthetic data), and they are not counted.
 - The API's number equals the lake's, and the assistant's equals the table's.
-- Offline, `uv run pytest -q` ends with `76 passed`.
+- Offline, `uv run pytest -q` ends with `141 passed`.
 
 In AWS, Athena's Data scanned is a few kilobytes, billed as the 10 MB minimum: 6967 bytes over the Parquet files and
-9366 bytes over the export in a sandbox run on 2026-11-12 (Vancouver time; 2026-11-13 03:01 UTC), all four commands in order ([`output/`](output/): one file
+9366 bytes over the export in a sandbox run on 2026-11-12 (Vancouver time; 2026-11-13 03:01 UTC), all four commands in order ([`evidence/`](evidence/): one file
 per representative and `clean-up.txt`). In that run the lake and the API of operational first agreed (143), lakehouse first counted 141 over its own,
 later window, and the assistant's number equalled the table's (118, a later window still). Firehose wrote its first file and the export finished within the 16
 minutes the resources existed.
 
 ## Extensions
 
-Each extension is its own recipe and starts from one of these folders.
+Each extension is its own recipe and starts from the files of one of these shapes.
 
 | Extension | What it adds | Recipe | What changes here |
 |---|---|---|---|
@@ -345,7 +346,7 @@ Each extension is its own recipe and starts from one of these folders.
 | Change data capture | every DynamoDB change reaches the lake by itself, not only at export time | `cdc-to-lake` | the export step of `rep-operational-first/` |
 | Concurrency correctness | two users change the same key at once; one change is accepted, one refused, and a race test shows it | `concurrency-correctness` | `handler.py`: a conditional write on `key#` items |
 | Chat on the dashboard | plain-language questions over your data, with the model writing SQL over the lake | `dashboard-chat` | `rep-genai-first/` grows from one question to a chat; `lake_example.py` is its starting point |
-| Backfill | a month of past trips in the lake beside the live ones, counted per day against the source; the same trips in DynamoDB by id, by an import from S3 | `ext-backfill/` (in this folder) | none: it uses the bucket and Glue database of `rep-lakehouse-first/`; before this folder's `clean_up.py --yes`, run `ext-backfill/clean_up.py` (it lists) and then with `--yes`, or its DynamoDB table `<PREFIX>-trips-by-id` stays |
+| Backfill | a month of past trips in the lake beside the live ones, counted per day against the source; the same trips in DynamoDB by id, by an import from S3 | `ext-backfill/` (in this folder) | none: it uses the bucket and Glue database of `rep-lakehouse-first/`; before this folder's `scripts/clean_up.py --yes`, run `scripts/clean_up_backfill.py` (it lists) and then with `--yes`, or its DynamoDB table `<PREFIX>-trips-by-id` stays |
 | Agent with tools under controlled autonomy | a write tool behind an approval, a step and budget cap, a trace per step | `limits-and-alarms` (`ext-runaway-loop/`) | `genai.py`: a second tool, and the API of operational first as its target |
 
 ## Cost and clean-up
@@ -370,20 +371,23 @@ created when you are done.
 In your sandbox terminal:
 
 ```bash
-PREFIX=recipe-yourname uv run python clean_up.py      # lists what it would delete; deletes nothing
-PREFIX=recipe-yourname uv run python clean_up.py --yes # AWS resources for this prefix, then .local/
+PREFIX=recipe-yourname uv run python scripts/clean_up.py      # lists what it would delete; deletes nothing
+PREFIX=recipe-yourname uv run python scripts/clean_up.py --yes # AWS resources for this prefix, then .local/
 ```
 
 From your local device (laptop) in a terminal:
 
 ```bash
-uv run python clean_up.py --local --yes            # only the offline files
+uv run python scripts/clean_up.py --local --yes            # only the offline files
 ```
 
-The table has point-in-time recovery on, so when `clean_up.py` deletes it DynamoDB keeps a system backup of it,
+`bash scripts/teardown.sh` starts the same script with the same options (`teardown.sh` is the name a team repository
+gives its teardown).
+
+The table has point-in-time recovery on, so when `scripts/clean_up.py` deletes it DynamoDB keeps a system backup of it,
 `<table>$DeletedTableBackup`, for 35 days at no cost; you can restore the table from it in that time
 ([DynamoDB docs](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery_Howitworks.html)).
-`output/clean-up.txt` was captured before the clean-up's line for the table was corrected; it still says the
+`evidence/clean-up.txt` was captured before the clean-up's line for the table was corrected; it still says the
 backups go with the table.
 
 Keep `state/ledger.jsonl` from the deploy and use the same ledger for clean-up. The ledger records the skeleton's
@@ -397,7 +401,7 @@ the bucket is empty and nobody uses either resource, you can explicitly remove t
 number from the deploy. These commands leave object versions and other workgroup contents for your team to
 review separately.
 
-`clean_up.py` deletes IAM roles only when they carry the tag `recipe=project-skeleton`, so a role you passed in by
+`scripts/clean_up.py` deletes IAM roles only when they carry the tag `recipe=project-skeleton`, so a role you passed in by
 ARN stays. It attempts every step: one that is refused is printed as `FAILED`, the others still run, and the exit
 code is then 1.
 
@@ -406,32 +410,31 @@ code is then 1.
 ### Copy and test in your project
 
 Run your representative offline first, in your clone, in `project-skeleton/` as it is: for that run
-`pyproject.toml`, `skeleton/`, `scripts/`, `tests/` and `clean_up.py` must stay beside the representative
-directories. Then put the files you take into your repository's existing structure (code in `src/`, deploy and
-teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`),
-not into a copy of `project-skeleton/`, and fix the imports and paths that pointed at the recipe's layout:
-[Where recipe parts go in your repository](../README.md#where-recipe-parts-go-in-your-repository). `recipe.toml` lists the files to start from.
-Every representative imports `skeleton/`: take it with the files of your row.
+`pyproject.toml`, `src/`, `scripts/`, `sim/` and `tests/` must stay beside each other, as they are. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`),
+not into a copy of `project-skeleton/`: the imports work unchanged once your `pyproject.toml` has the recipe's pytest
+`pythonpath`, and [Where recipe parts go in your repository](../README.md#where-recipe-parts-go-in-your-repository) says what else to
+change (the names of your resources, and any file whose name you already use). `recipe.toml` lists the files to start from.
+Every representative imports `src/skeleton/`: take it with the files of your row.
 
 | Start in | Files to adapt for one job story | Resources on AWS |
 |---|---|---|
-| `rep-lakehouse-first/` | Take `run.py` and `lakehouse.py`. Feed your events into the pipeline and change the count in `skeleton/number.py` to match what the analyst needs. | Creates the Kinesis stream, Firehose delivery stream, role and Glue table. Creates the S3 bucket and Athena workgroup if absent or uses the team's existing ones. |
-| `rep-operational-first/` | Take `run.py`, `handler.py` and `operational.py`. Update the routes and DynamoDB keys together, and check the API count against the exported rows. | Creates the Lambda function and URL and its DynamoDB table. Creates or uses the shared lake bucket and Athena workgroup for the export. |
-| `rep-genai-first/` | Take `run.py`, `genai.py` and `stub.py`. Also take `operational.py` from `rep-operational-first/`: the offline table comes from it. Adapt the read-only tool and assert the reply uses the number it returned. Take `lake_example.py` too if you need the lake example; it reads the operational export. | Reads the operational table and calls the course gateway with your token. The optional lake example uses the operational export and workgroup. |
+| `rep-lakehouse-first/` | Take `scripts/run_lakehouse_first.py` and `scripts/lakehouse.py`. Feed your events into the pipeline and change the count in `src/skeleton/number.py` to match what the analyst needs. | Creates the Kinesis stream, Firehose delivery stream, role and Glue table. Creates the S3 bucket and Athena workgroup if absent or uses the team's existing ones. |
+| `rep-operational-first/` | Take `scripts/run_operational_first.py`, `src/handler.py` and `scripts/operational.py`. Update the routes and DynamoDB keys together, and check the API count against the exported rows. | Creates the Lambda function and URL and its DynamoDB table. Creates or uses the shared lake bucket and Athena workgroup for the export. |
+| `rep-genai-first/` | Take `scripts/run_genai_first.py`, `src/genai.py` and `sim/stub.py`. Also take `scripts/operational.py` and `src/handler.py` of operational first: the offline table comes from them (if you have a `src/handler.py`, rename this one and its import). Adapt the read-only tool and assert the reply uses the number it returned. Take `scripts/lake_example.py` too if you need the lake example; it reads the operational export. | Reads the operational table and calls the course gateway with your token. The optional lake example uses the operational export and workgroup. |
 
 ### Adapt the code
 
 1. **Write your data.** Write your updates as JSONL with `event_id`, `entity_id`, `event_time` (UTC, ISO 8601) and `value`,
    and pass `--events your.jsonl`. With 436c-stream-sim, pass one stream file and the payload field to count:
    `--streamsim out/<run>/streams/<stream>.jsonl --value-field <field>`.
-2. **Add more fields.** Add them to `COLUMNS` in `skeleton/events.py`, to `write_parquet_batch` in
-   `skeleton/lake_local.py`, and to `EXPORT_COLUMNS` in `rep-operational-first/operational.py`. The Glue table and
+2. **Add more fields.** Add them to `COLUMNS` in `src/skeleton/events.py`, to `write_parquet_batch` in
+   `src/skeleton/lake_local.py`, and to `EXPORT_COLUMNS` in `scripts/operational.py`. The Glue table and
    the model's view are built from those lists.
-3. **Change your number.** Change the SQL in `skeleton/number.py` and, for operational first, what `store()` and `number()`
+3. **Change your number.** Change the SQL in `src/skeleton/number.py` and, for operational first, what `store()` and `number()`
    in `handler.py` keep and add up. Keep a test that compares it with plain Python, as `tests/` does.
 4. **Adapt your API.** Routes live in `handler()` in `handler.py`. Each new read should be a lookup by key.
 5. **Change your question.** `--question` changes the user message. `system_prompt()` in `genai.py` says what the tool
    reads. A new question about current state gets its own read-only tool (lookups by key, as `count_updates`);
    a question about history goes to the lake, as in `lake_example.py`.
-6. **Point your dashboard at the number.** `skeleton/page.py` writes a static page. Point your dashboard at the same query or at
+6. **Point your dashboard at the number.** `src/skeleton/page.py` writes a static page. Point your dashboard at the same query or at
    `GET /number` instead.

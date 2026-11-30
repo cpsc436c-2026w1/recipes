@@ -12,7 +12,7 @@ RUN=${RUN_ID:-run-$(date -u +%Y%m%dT%H%M%SZ)}
 ACCT=$(aws sts get-caller-identity --query Account --output text) || exit 1
 mask() { sed -E -e "s/$ACCT/111122223333/g" -e 's#assumed-role/[^[:space:]/]+(/[^[:space:]]+)?#assumed-role/<role>#g' \
              -e "s#$PWD/##g"; }
-OUT=${OUT:-.local/main.txt}   # output/ holds the recorded run: a new run goes to .local/ unless OUT says so
+OUT=${OUT:-.local/main.txt}   # evidence/ holds the recorded run: a new run goes to .local/ unless OUT says so
 mkdir -p "$(dirname "$OUT")"
 {
   START=$(date -u +%Y-%m-%dT%H:%M:%SZ)

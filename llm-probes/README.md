@@ -20,7 +20,7 @@ change any setting on the endpoint. Its requests do use tokens on your key.
 
 ## Main scenario
 
-`main/probe.py` with `--groups main` (L15–L17):
+`scripts/probe.py` with `--groups main` (L15–L17):
 
 1. `GET /models`: the models the endpoint lists for your key. Without a list the script stops with exit code 1.
    check the URL and the key first.
@@ -41,9 +41,9 @@ embedding model (a model with `embed` in its name).
 | small requests (R32, R38) | one-word replies at temperature 0; the run's last lines give the tokens the endpoint reported for it | a whole run used 15,426 input and 707 output tokens in the captured gateway run, so it can run before every demo | course constraint: per-key budget; Agentic AI Lens [AGENTCOST05-BP01](https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentcost05-bp01.html) (track token consumption per piece of work, not only on the bill). One run of the probes is a piece of work. |
 | keys (R20, R21, R22, R23) | the script reads the key from `LLM_API_KEY` and the address from `LLM_BASE_URL`. It does not read them from a flag, a file or a second variable name. The key, and any piece of it of 8 characters or more, is masked as `[key]` where a reply arrives, before any text is cut or put in the table | an error message can echo the key back, whole or in part, and a note keeps only the first 110 characters of an error: if masking happens after the cut, part of a key that crosses the cut remains visible. A key for another service that happens to be set must not be sent to this endpoint | course constraint: no keys in code or in the repo |
 | required checks (R37) | `--require` names the rows your app depends on; a required row that does not say `yes` for every chat model of the run, or was not run, makes the exit code 1 | a script before a demo or a deploy can stop on the exit code; without it the exit code says only that the endpoint listed its models | Agentic AI Lens [AGENTOPS01-BP03](https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops01-bp03.html) (tests for the failure of a part you depend on, kept as checks that run by themselves). The probe tests the endpoint under the app. |
-| compare two runs (R39) | `main/compare.py first.json second.json` lists the rows whose `works` differs, and exits with code 1 when one does | the comparison lists changed rows on the same endpoint over time or between two endpoints. By eye, a changed row among thirty is easy to miss | Agentic AI Lens [AGENTOPS02-BP02](https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops02-bp02.html) (find drift before it causes an incident; check that two environments behave the same). The endpoint under the agent can change over time. |
+| compare two runs (R39) | `scripts/compare.py first.json second.json` lists the rows whose `works` differs, and exits with code 1 when one does | the comparison lists changed rows on the same endpoint over time or between two endpoints. By eye, a changed row among thirty is easy to miss | Agentic AI Lens [AGENTOPS02-BP02](https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops02-bp02.html) (find drift before it causes an incident; check that two environments behave the same). The endpoint under the agent can change over time. |
 | plain HTTP (R33) | each probe is one `httpx` request written out in full | you can copy the request that worked into your own code | L15 |
-| one folder per capability (R18, R19) | `ext-streaming`, `ext-reply-control`, `ext-tool-calls`, `ext-structured-output`, `ext-prompt-cache`, `ext-embeddings` | copy only the probes your design depends on, and add your own beside them | course recipe format |
+| one folder per capability (R18, R19) | `ext-streaming`, `ext-reply-control`, `ext-tool-calls`, `ext-structured-output`, `ext-prompt-cache`, `ext-embeddings`: each folder holds the capability's README, and its probe file is in `scripts/` | copy only the probes your design depends on, and add your own beside them | course recipe format |
 
 ## Requirements
 
@@ -73,7 +73,7 @@ match.
 
 **Main scenario**
 
-- **R10** (event) When `main/probe.py` runs, the recipe shall print one table row per probe and model, with
+- **R10** (event) When `scripts/probe.py` runs, the recipe shall print one table row per probe and model, with
   `works` (`yes`, `no` or `skipped`), the seconds and a note.
 - **R11** (event) When a run starts, the recipe shall ask the endpoint for its models and list their names in the
   first row.
@@ -124,7 +124,7 @@ match.
   name that probe and model in the last line.
 - **R38** (event) When a run ends, the recipe shall print the input and output tokens the endpoint reported for
   the run's requests, streamed replies included.
-- **R39** (event) When `main/compare.py` is given two `--json` files, the recipe shall list each probe and model
+- **R39** (event) When `scripts/compare.py` is given two `--json` files, the recipe shall list each probe and model
   whose `works` differs between them, and exit with code 1 when the list is not empty.
 
 The last requirement and the one about the three kinds of request are this recipe's clean-up: it creates nothing
@@ -151,9 +151,9 @@ does not create an AWS resource.
 
 | Part | Files | Laptop, offline | Laptop, with the gateway or another endpoint | In AWS (Lambda, Fargate or EC2) |
 |---|---|---|---|---|
-| Comparing two runs | `main/compare.py` | yes: it reads two `--json` files and does not send anything | the same | no |
-| Probe script | `main/probe.py`, `main/endpoint.py` | it needs an endpoint: offline it stops with "Set LLM_BASE_URL and LLM_API_KEY" | yes: every request goes to `LLM_BASE_URL` | no |
-| Capability groups | `ext-streaming/`, `ext-reply-control/`, `ext-tool-calls/`, `ext-structured-output/`, `ext-prompt-cache/`, `ext-embeddings/` | the same | yes, loaded by `main/probe.py`; they are not run on their own | no |
+| Comparing two runs | `scripts/compare.py` | yes: it reads two `--json` files and does not send anything | the same | no |
+| Probe script | `scripts/probe.py`, `scripts/endpoint.py` | it needs an endpoint: offline it stops with "Set LLM_BASE_URL and LLM_API_KEY" | yes: every request goes to `LLM_BASE_URL` | no |
+| Capability groups | `scripts/streaming.py`, `scripts/reply_control.py`, `scripts/tool_calls.py`, `scripts/structured_output.py`, `scripts/prompt_cache.py`, `scripts/embeddings.py` | the same | yes, loaded by `scripts/probe.py`; they are not run on their own | no |
 | Model on your laptop | Ollama, at `http://localhost:11434/v1` | yes: the probes then call only your own machine | not needed | no |
 | Endpoint stand-in | `tests/fake_endpoint.py` | yes, inside the tests and scenarios | never | no |
 | Tests and scenarios | `tests/`, `features/` | yes, and in CI | never against a real endpoint | no |
@@ -176,8 +176,8 @@ up.
 ### 2. Laptop, with the course LLM gateway
 
 Run by us on 2026-11-14 through the course LLM gateway: the three commands below
-([output/main-gateway-2026-11-14.txt](output/main-gateway-2026-11-14.txt),
-[output/all-probes-gateway-2026-11-14.txt](output/all-probes-gateway-2026-11-14.txt)). Every row says `yes`, as in
+([evidence/main-gateway-2026-11-14.txt](evidence/main-gateway-2026-11-14.txt),
+[evidence/all-probes-gateway-2026-11-14.txt](evidence/all-probes-gateway-2026-11-14.txt)). Every row says `yes`, as in
 the run of 2026-11-11 that called the course's model provider directly. Three things differ through the gateway: the
 two refusals carry the gateway's own messages (`HTTP 401: missing or malformed API key`, `HTTP 403: this key may not
 use no-such-model. Allowed: ...`); there are no lines "Headers on the last replies", because the gateway passes none
@@ -194,9 +194,9 @@ sign-in is your course token. Run the main group first. Once the endpoint answer
 ```bash
 export LLM_BASE_URL='https://YOUR-GATEWAY-BASE-URL/v1'
 read -rs -p 'LLM API key: ' LLM_API_KEY && echo && export LLM_API_KEY  # it does not show and stays out of your history
-uv run python main/probe.py --groups main          # the model list, the two refusals, one chat per model
-uv run python main/probe.py                        # every group
-uv run python main/probe.py --groups main,tool-calls --models qwen3.6-35b-a3b --timeout 20  # a model from the list models row
+uv run python scripts/probe.py --groups main          # the model list, the two refusals, one chat per model
+uv run python scripts/probe.py                        # every group
+uv run python scripts/probe.py --groups main,tool-calls --models qwen3.6-35b-a3b --timeout 20  # a model from the list models row
 ```
 
 You should see a table with one row per probe and model
@@ -210,7 +210,7 @@ The probes create nothing on the endpoint. Delete any `--json` file you wrote an
 
 ### 3. Laptop, with another endpoint
 
-**Not run by us yet (2026-11-13)** against Ollama; the captured run in `output/` is the course's model provider,
+**Not run by us yet (2026-11-13)** against Ollama; the captured run in `evidence/` is the course's model provider,
 called directly.
 
 You do not need to sign in to AWS. From your local device, run the commands below. For Ollama on your laptop, any text works as the key
@@ -219,7 +219,7 @@ You do not need to sign in to AWS. From your local device, run the commands belo
 ```bash
 export LLM_BASE_URL=http://localhost:11434/v1
 export LLM_API_KEY=ollama
-uv run python main/probe.py --groups main
+uv run python scripts/probe.py --groups main
 ```
 
 What you should see: the same table for the models Ollama has pulled. An endpoint that does not need a key answers the
@@ -231,7 +231,7 @@ Clean-up and cost: nothing is charged. Run `unset LLM_API_KEY LLM_BASE_URL` when
 ## What you should see
 
 One row per probe and model. `works` is `yes`, `no` or `skipped`; the note says what came back. From the captured
-run, [output/all-probes-2026-11-11.txt](output/all-probes-2026-11-11.txt) (the course's model provider (LTIC), called directly,
+run, [evidence/all-probes-2026-11-11.txt](evidence/all-probes-2026-11-11.txt) (the course's model provider (LTIC), called directly,
 with two chat models and one embedding model, every group):
 
 ```
@@ -279,13 +279,13 @@ do not create anything on the endpoint. When you finish, delete any `--json` fil
 ## Adapt it
 
 1. **Add your own probe.** Copy a function from an extension (for example `probe_max_tokens` in
-   `ext-reply-control/reply_control.py`), change the request to the feature your project depends on (an image in the
-   user message, a longer context, a stop sequence), and add it to that module's `PROBES`, or make a new `ext-*`
-   folder and add it to `CHAT_GROUPS` in `main/probe.py`.
+   `scripts/reply_control.py`), change the request to the feature your project depends on (an image in the
+   user message, a longer context, a stop sequence), and add it to that module's `PROBES`, or make a new module
+   in `scripts/` and add it to `CHAT_GROUPS` in `scripts/probe.py`.
 2. **Run it before every demo or deploy.** Use the following command:
-   `uv run python main/probe.py --models your-model --timeout 10 --require "tool call,usage in the stream"` takes a
+   `uv run python scripts/probe.py --models your-model --timeout 10 --require "tool call,usage in the stream"` takes a
    few seconds and exits with code 1 when a row your app depends on does not say `yes`; stop the deploy on that.
 3. **Compare two endpoints, or one endpoint over time.** Set `LLM_BASE_URL` and `LLM_API_KEY` for the first and
    run with `--json first.json`, then set them for the second and run with `--json second.json`;
-   `uv run python main/compare.py first.json second.json` lists the rows whose `works` differs. Compare the
+   `uv run python scripts/compare.py first.json second.json` lists the rows whose `works` differs. Compare the
    `seconds` columns by eye: one request is one sample, not a measurement of the endpoint's speed.

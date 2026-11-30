@@ -8,10 +8,10 @@ extensions = ["backfill"]         # ext-backfill/ is in this folder; every other
 lectures = ["L3", "L8", "L10", "L11", "L12", "L13", "L14", "L15", "L16", "L17"]
 core = ["Kinesis Data Streams", "Amazon Data Firehose", "S3", "AWS Glue Data Catalog", "Athena", "Lambda",
         "Lambda function URLs", "DynamoDB", "DynamoDB export to S3", "course LLM gateway"]
-secondary = ["static HTML page (skeleton/page.py)", "DuckDB as the offline stand-in for Athena",
+secondary = ["static HTML page (src/skeleton/page.py)", "DuckDB as the offline stand-in for Athena",
              "moto as the offline stand-in for AWS"]
 region = "ca-central-1"
-cost_one_run = "under 0.05 USD for all three representatives (sum of AWS bulk price list rates, ca-central-1, read 2026-11-13; not measured); the Kinesis shard bills 0.0165 USD per hour until clean_up.py runs"
+cost_one_run = "under 0.05 USD for all three representatives (sum of AWS bulk price list rates, ca-central-1, read 2026-11-13; not measured); the Kinesis shard bills 0.0165 USD per hour until scripts/clean_up.py runs"
 summary = "A first slice (live updates, stored, in the lake, one number on a page), in three project shapes: lakehouse first, operational first, generative AI first"
 
 # What the recipe teaches
@@ -40,16 +40,16 @@ name = "the assistant reads current state through one read-only tool, in a bound
 source = "L16, L17; AI Engineering ch. 6; Agentic AI Lens AGENTREL02-BP02, AGENTSEC02"
 
 [instruments]                     # the reusable files a team copies; paths inside this folder
-files = ["skeleton/events.py", "skeleton/number.py", "skeleton/config.py", "skeleton/aws.py",
-         "rep-lakehouse-first/lakehouse.py", "rep-operational-first/handler.py",
-         "rep-operational-first/operational.py", "rep-genai-first/genai.py", "rep-genai-first/lake_example.py",
-         "clean_up.py", "ext-backfill/backfill.py", "ext-backfill/statements.py", "ext-backfill/engines.py",
-         "ext-backfill/dynamo_load.py", "ext-backfill/history.toml", "ext-backfill/clean_up.py",
+files = ["src/skeleton/events.py", "src/skeleton/number.py", "src/skeleton/config.py", "src/skeleton/aws.py",
+         "scripts/lakehouse.py", "src/handler.py",
+         "scripts/operational.py", "src/genai.py", "scripts/lake_example.py",
+         "scripts/clean_up.py", "scripts/backfill.py", "scripts/statements.py", "scripts/engines.py",
+         "scripts/dynamo_load.py", "scripts/history.toml", "scripts/clean_up_backfill.py",
          "scripts/tags.py", "scripts/lake.py"]
 
 [validates]                       # how a team shows it works
 command = "uv run pytest -q"
-shows = "every representative gives the same number as plain Python on the same updates; copies are not counted; the assistant's tool only reads; clean_up.py removes everything"
+shows = "every representative gives the same number as plain Python on the same updates; copies are not counted; the assistant's tool only reads; scripts/clean_up.py removes everything"
 
 [representatives]
 lakehouse-first = "rep-lakehouse-first/"     # Kinesis -> Firehose (Parquet) -> S3 -> Athena
@@ -60,9 +60,9 @@ genai-first = "rep-genai-first/"             # gateway model -> count_updates (r
 setup = "uv sync"
 test = "uv run pytest -q"          # offline, no AWS account
 scenarios = "uv run behave"        # offline: the scenarios of the README's Requirements
-run = "uv run python rep-lakehouse-first/run.py --target aws"   # likewise rep-operational-first/run.py, rep-genai-first/run.py --llm gateway
-run_offline = "uv run python rep-lakehouse-first/run.py"        # no account, no token
-clean = "uv run python clean_up.py --yes"   # run it first without --yes: it lists what it would delete
+run = "uv run python scripts/run_lakehouse_first.py --target aws"   # likewise scripts/run_operational_first.py, scripts/run_genai_first.py --llm gateway
+run_offline = "uv run python scripts/run_lakehouse_first.py"        # no account, no token
+clean = "uv run python scripts/clean_up.py --yes"   # run it first without --yes: it lists what it would delete
 
 [constraints]                       # what an assistant must keep when it changes this recipe
 no_keys_in_code = true
@@ -72,13 +72,13 @@ region_fixed = "ca-central-1"
 role_override_env = ["FIREHOSE_ROLE_ARN", "API_ROLE_ARN"]   # optional: the scripts create their own roles otherwise
 llm_tool_read_only = true            # rep-genai-first: one tool, BatchGetItem only (tool_policy()); the lake example has no model
 same_number_everywhere = true        # tests compare every representative with plain Python on the same updates
-clean_up_removes_everything = true   # a new resource needs a step in clean_up.py and in tests/test_clean_up.py
+clean_up_removes_everything = true   # a new resource needs a step in scripts/clean_up.py and in tests/test_clean_up.py
 
 [extension.backfill]
 folder = "ext-backfill/"
 task = "Copy a history into the lake (CTAS, one statement a month), count it per day against the source, view it beside the live table, and load it into DynamoDB by an import from S3 or by batch writes"
-run = "uv run python ext-backfill/backfill.py --target aws --source course --from 2024-03-01 --to 2024-03-30"
-live = "bash ext-backfill/live_run.sh"
-clean = "uv run python ext-backfill/clean_up.py --yes"
+run = "uv run python scripts/backfill.py --target aws --source course --from 2024-03-01 --to 2024-03-30"
+live = "bash scripts/live_run.sh"
+clean = "uv run python scripts/clean_up_backfill.py --yes"
 cost_one_run = "about 0.038 USD (0.056 CAD) for 30 days of DS01 and a new DynamoDB table (Athena 0.003 and the import 0.035, from the live run of 2026-11-23); the whole live session, with a re-copied day and a batch load, 0.067 USD"
 

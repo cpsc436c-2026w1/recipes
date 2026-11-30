@@ -1,4 +1,4 @@
-"""The clean-up when AWS refuses a delete, and main/run.sh over an API that an earlier KEEP=1 run left.
+"""The clean-up when AWS refuses a delete, and scripts/run.sh over an API that an earlier KEEP=1 run left.
 
 The scripts run for real (no DRY) with stand-ins on the PATH for `aws`, `curl`, `python3` and `sleep`: `aws` writes
 each call to a log and answers what the test tells it to. Nothing reaches AWS and nothing waits.
@@ -28,7 +28,7 @@ def fake(tmp_path):
         env = {k: v for k, v in os.environ.items() if not k.startswith("AWS_") and k not in ("KEEP", "DRY", "ROLE_ARN")}
         env |= {"PATH": f"{bin_dir}:{os.environ['PATH']}", "TMPDIR": str(tmp_path), "FAKE_AWS_LOG": str(log),
                 "PREFIX": "recipe"} | extra
-        args = ["--yes"] if script == "clean_up.sh" and not bare else []     # a clean-up deletes only with --yes
+        args = ["--yes"] if script == "scripts/clean_up.sh" and not bare else []     # a clean-up deletes only with --yes
         p = subprocess.run(["bash", str(RECIPE / script), *args], env=env, capture_output=True, text=True, timeout=60)
         return p, log.read_text().splitlines()
 
@@ -40,7 +40,7 @@ DELETES = ["lambda delete-function-url-config", "lambda delete-function ", "logs
 
 
 def test_a_refused_delete_is_reported_and_the_other_deletes_still_run(fake):
-    p, calls = fake("clean_up.sh", FAKE_AWS_REFUSE="lambda delete-function --function-name")
+    p, calls = fake("scripts/clean_up.sh", FAKE_AWS_REFUSE="lambda delete-function --function-name")
     assert p.returncode == 1
     assert "FAILED: the function was not deleted" in p.stderr and "NOT complete" in p.stderr
     assert "(no function: already gone)" not in p.stdout     # a refusal is not "already gone"
@@ -50,15 +50,15 @@ def test_a_refused_delete_is_reported_and_the_other_deletes_still_run(fake):
 
 
 def test_what_is_already_gone_is_not_a_failure(fake):
-    p, calls = fake("clean_up.sh", FAKE_AWS_REFUSE="delete-", FAKE_AWS_CODE="ResourceNotFoundException")
+    p, calls = fake("scripts/clean_up.sh", FAKE_AWS_REFUSE="delete-", FAKE_AWS_CODE="ResourceNotFoundException")
     assert p.returncode == 0, p.stderr
     assert p.stdout.count("already gone") == 5 and "FAILED" not in p.stderr
-    p, calls = fake("clean_up.sh", FAKE_AWS_REFUSE="iam delete-", FAKE_AWS_CODE="NoSuchEntity")
+    p, calls = fake("scripts/clean_up.sh", FAKE_AWS_REFUSE="iam delete-", FAKE_AWS_CODE="NoSuchEntity")
     assert p.returncode == 0 and p.stdout.count("already gone") == 2
 
 
 def test_the_clean_up_checks_that_the_log_group_is_gone(fake):
-    p, calls = fake("clean_up.sh")
+    p, calls = fake("scripts/clean_up.sh")
     assert p.returncode == 0, p.stderr
     assert any("logs delete-log-group --log-group-name /aws/lambda/recipe-api" in c for c in calls)
     assert "logs describe-log-groups --log-group-name-prefix /aws/lambda/recipe-api" in calls[-3]
@@ -69,24 +69,24 @@ def test_the_clean_up_checks_that_the_log_group_is_gone(fake):
 
 
 def test_something_still_there_after_the_clean_up_is_a_failure(fake):
-    p, calls = fake("clean_up.sh", FAKE_AWS_LEFT_IN="describe-log-groups", FAKE_AWS_LEFT="/aws/lambda/recipe-api")
+    p, calls = fake("scripts/clean_up.sh", FAKE_AWS_LEFT_IN="describe-log-groups", FAKE_AWS_LEFT="/aws/lambda/recipe-api")
     assert p.returncode == 1
     assert "FAILED: still there: log group /aws/lambda/recipe-api" in p.stderr
 
 
 def test_with_your_own_role_the_role_is_not_checked(fake):
-    p, calls = fake("clean_up.sh", ROLE_ARN="arn:aws:iam::111122223333:role/mine")
+    p, calls = fake("scripts/clean_up.sh", ROLE_ARN="arn:aws:iam::111122223333:role/mine")
     assert p.returncode == 0, p.stderr
     assert not any("iam list-roles" in c or "iam delete-role" in c for c in calls)
 
 
 def test_a_run_whose_clean_up_is_refused_ends_with_an_error(fake):
-    p, calls = fake("main/run.sh", FAKE_AWS_REFUSE="iam delete-role --role-name")
+    p, calls = fake("scripts/run.sh", FAKE_AWS_REFUSE="iam delete-role --role-name")
     assert p.returncode == 1 and "FAILED: the role was not deleted" in p.stderr
 
 
 def test_a_first_run_creates_everything_once_and_removes_it(fake):
-    p, calls = fake("main/run.sh")
+    p, calls = fake("scripts/run.sh")
     assert p.returncode == 0, p.stdout + p.stderr
     for create in ("iam create-role", "iam put-role-policy", "lambda create-function ", "create-function-url-config"):
         assert sum(create in c for c in calls) == 1, create
@@ -97,7 +97,7 @@ def test_a_first_run_creates_everything_once_and_removes_it(fake):
 
 
 def test_a_second_run_after_keep_uses_what_is_there(fake):
-    p, calls = fake("main/run.sh", KEEP="1", FAKE_AWS_EXISTS="1")
+    p, calls = fake("scripts/run.sh", KEEP="1", FAKE_AWS_EXISTS="1")
     assert p.returncode == 0, p.stdout + p.stderr
     assert p.stdout.count("already there from an earlier run: kept") == 5    # log group, role, URL, two permissions
     assert not any("lambda create-function " in c for c in calls)
@@ -107,27 +107,27 @@ def test_a_second_run_after_keep_uses_what_is_there(fake):
 
 
 def test_a_create_that_is_refused_for_another_reason_stops_the_run(fake):
-    p, calls = fake("main/run.sh", FAKE_AWS_REFUSE="iam create-role")
+    p, calls = fake("scripts/run.sh", FAKE_AWS_REFUSE="iam create-role")
     assert p.returncode != 0 and "AccessDeniedException" in p.stderr
     assert not any("lambda create-function " in c for c in calls)
 
 
 def test_a_create_refused_while_an_update_is_in_progress_is_tried_again(fake):
-    p, calls = fake("main/run.sh", FAKE_AWS_BUSY="2")
+    p, calls = fake("scripts/run.sh", FAKE_AWS_BUSY="2")
     assert p.returncode == 0, p.stdout + p.stderr
     assert p.stdout.count("in progress: trying again") == 2
     assert sum("add-permission" in c for c in calls) == 4                 # two refused, then the two permissions
 
 
 def test_a_create_that_stays_in_progress_stops_the_run(fake):
-    p, calls = fake("main/run.sh", FAKE_AWS_BUSY="99")
+    p, calls = fake("scripts/run.sh", FAKE_AWS_BUSY="99")
     assert p.returncode != 0 and "An update is in progress" in p.stderr
     assert sum("add-permission" in c for c in calls) == 6                 # CREATE_TRIES, then it gives up
     assert "already there" not in p.stdout
 
 
 def test_a_conflict_that_does_not_say_already_exists_stops_the_run(fake):
-    p, calls = fake("main/run.sh", FAKE_AWS_REFUSE="create-function-url-config", FAKE_AWS_CODE="ResourceConflictException",
+    p, calls = fake("scripts/run.sh", FAKE_AWS_REFUSE="create-function-url-config", FAKE_AWS_CODE="ResourceConflictException",
                     FAKE_AWS_MESSAGE="something else is wrong")
     assert p.returncode != 0 and "something else is wrong" in p.stderr
     assert "already there" not in p.stdout
@@ -136,13 +136,13 @@ def test_a_conflict_that_does_not_say_already_exists_stops_the_run(fake):
 
 def test_a_bare_clean_up_deletes_nothing_and_says_so(fake):
     """The clean-up contract: without --yes the script lists the commands and calls aws for none of them."""
-    p, calls = fake("clean_up.sh", bare=True)
+    p, calls = fake("scripts/clean_up.sh", bare=True)
     assert p.returncode == 0, p.stdout + p.stderr
     assert not [c for c in calls if " delete-" in f" {c}"], calls
     assert p.stdout.rstrip().endswith("Nothing deleted. Run again with --yes to delete these.")
 
 
 def test_clean_up_with_yes_deletes(fake):
-    p, calls = fake("clean_up.sh")
+    p, calls = fake("scripts/clean_up.sh")
     assert [c for c in calls if " delete-" in f" {c}"], calls
     assert "Nothing deleted. Run again with --yes to delete these." not in p.stdout

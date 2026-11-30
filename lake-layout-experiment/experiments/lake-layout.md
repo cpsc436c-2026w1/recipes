@@ -43,14 +43,14 @@ Measured after the build (2026-11-23), the prediction left as written: the probe
 
 ## 6. Method
 
-- **Command:** `uv run python experiment.py build && uv run python experiment.py run && uv run python experiment.py summary`
+- **Command:** `uv run python scripts/experiment.py build && uv run python scripts/experiment.py run && uv run python scripts/experiment.py summary`
 - **Repeats:** 10 runs per cell, in one order shuffled with seed 436
 - **Evidence:** `evidence/<run-id>/` for each run (command, commit SHA, `results.duckdb`, `summary.sql`)
 
 ## 7. Result
 
-Run 2026-11-23 in ca-central-1, the second of two runs (`output/live.txt`; every cell of `summary.sql` in
-`output/summary-live.md`; the first run's flat tables did not grow with their copies and were rebuilt). Growth: 10 MB
+Run 2026-11-23 in ca-central-1, the second of two runs (`evidence/live.txt`; every cell of `scripts/summary.sql` in
+`evidence/summary-live.md`; the first run's flat tables did not grow with their copies and were rebuilt). Growth: 10 MB
 not reached, probe 1.24 MB at 8 copies; `MAX_USD` stopped the doubling (the plan of 1, 16 and 64 copies had an upper
 bound of 2.29 USD), so the sizes are 1, 8 and 32 copies. Whole-table scan of the four layouts: 4.9, 39 and 153 to 155
 MB, so every table grew with its copies. 450 runs, none excluded; DuckDB's rows equal Athena's in every cell. Each

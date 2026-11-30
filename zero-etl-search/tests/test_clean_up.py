@@ -1,4 +1,4 @@
-"""clean_up.py removes what a run creates and nothing else; a second run finds nothing; a service the account
+"""scripts/clean_up.py removes what a run creates and nothing else; a second run finds nothing; a service the account
 denies does not stop the other steps (moto for AWS, a small fake for what moto lacks in OpenSearch Serverless)."""
 
 import io
@@ -12,9 +12,9 @@ from moto import mock_aws
 import clean_up as cu
 import zero_etl
 from clean_up import clean_up
-from main import infra
-from main.config import Settings, load_items
-from main.infra import ROLE_SUFFIXES, ensure_role
+import infra
+from config import Settings, load_items
+from infra import ROLE_SUFFIXES, ensure_role
 from pipeline import example_settings, render
 from worker import create_queues
 
@@ -58,7 +58,7 @@ class FakeAoss:
 
 
 def create_everything(s: Settings, with_extensions: bool = True) -> FakeAoss:
-    """What main/run.py --target aws leaves in an account (and, with_extensions, ext-embeddings and ext-zero-etl),
+    """What scripts/run.py --target aws leaves in an account (and, with_extensions, ext-embeddings and ext-zero-etl),
     made with the recipe's own create functions where moto has the service."""
     account = boto3.client("sts").get_caller_identity()["Account"]
     stream = infra.create_table(boto3.client("dynamodb"), s, load_items())
@@ -160,7 +160,7 @@ def test_the_mapping_has_the_failure_settings():
 
 
 class _Denied:
-    """A client whose every call is refused, with the message a service control policy gives (output/main-aws-denied.txt)
+    """A client whose every call is refused, with the message a service control policy gives (evidence/main-aws-denied.txt)
     or a plain one."""
 
     def __init__(self, scp: bool):
@@ -226,11 +226,11 @@ def test_the_command_exits_non_zero_when_a_step_failed(monkeypatch, capsys):
         session.client = lambda service, **kw: aoss if service == "opensearchserverless" else session.real_client(
             service, **kw)
         monkeypatch.setattr(cu.boto3, "Session", lambda **kw: session)
-        monkeypatch.setattr("sys.argv", ["clean_up.py", "--yes"])
+        monkeypatch.setattr("sys.argv", ["scripts/clean_up.py", "--yes"])
         with pytest.raises(SystemExit) as done:
             cu.main()
     out = capsys.readouterr().out
-    assert done.value.code == 1 and "1 failed" in out and "run clean_up.py again" in out
+    assert done.value.code == 1 and "1 failed" in out and "run scripts/clean_up.py again" in out
     assert f"FAILED   pipeline {s.pipeline}: AccessDeniedException" in out
     assert f"removed  DynamoDB table {s.table}" in out
 

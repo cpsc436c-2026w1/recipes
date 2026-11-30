@@ -1,5 +1,5 @@
 """The --target aws path, run against moto: every resource is created with the settings the README names, and
-clean_up.py removes all of it. Lambda functions are created but not invoked (moto would need Docker for that)."""
+scripts/clean_up.py removes all of it. Lambda functions are created but not invoked (moto would need Docker for that)."""
 
 import boto3
 from moto import mock_aws
@@ -24,8 +24,8 @@ def test_deploy_everything_then_clean_up():
     s = boto3.Session(region_name="ca-central-1")
     n = infra.names(PREFIX)
     made = infra.deploy_main(s, PREFIX)
-    load("windowed_run", "ext-windowed-aggregates/run.py").deploy(s, PREFIX, "drop", 120, 25)
-    load("fanout_run", "ext-fan-out/run.py").make_topic_and_queues(s, PREFIX)
+    load("windowed_run", "scripts/run_windowed_aggregates.py").deploy(s, PREFIX, "drop", 120, 25)
+    load("fanout_run", "scripts/run_fan_out.py").make_topic_and_queues(s, PREFIX)
 
     lam = s.client("lambda")
     m = lam.get_event_source_mapping(UUID=made["mapping"])

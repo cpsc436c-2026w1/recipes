@@ -1,5 +1,5 @@
 Feature: The consumer: stream records in, one stored update each
-  main/consumer.py, called as Lambda calls it: handler(event, context), with boto3's own DynamoDB client against
+  src/consumer.py, called as Lambda calls it: handler(event, context), with boto3's own DynamoDB client against
   moto. README, "Requirements": R20 to R22.
 
   Background:

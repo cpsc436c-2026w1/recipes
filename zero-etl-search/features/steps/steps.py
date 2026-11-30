@@ -1,5 +1,5 @@
-"""Steps of the scenarios in features/. They drive the entry points (main.run.main, main.migrate.main,
-clean_up.main, worker.main, zero_etl.main, and the Lambda entry point main/handler.py handler()); features/support.py
+"""Steps of the scenarios in features/. They drive the entry points (run.main, migrate.main,
+clean_up.main, worker.main, zero_etl.main, and the Lambda entry point src/handler.py handler()); features/support.py
 holds the stand-ins."""
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from behave import given, then, when
 import support
 from support import UrlIndex, lines_of, patch, run, strip_scores
 
-from main.config import ROOT, Settings
+from config import ROOT, Settings
 
 
 def c(svc):
@@ -30,8 +30,8 @@ def c(svc):
 
 @given('the function\'s index is the recipe\'s stand-in index "{name}"')
 def function_index(context, name):
-    from main.mappings import index_body
-    from main.standin import StandInIndex
+    from mappings import index_body
+    from standin import StandInIndex
 
     os.environ["ENDPOINT"], os.environ["INDEX"], os.environ["INDEX_VERSION"] = (
         "https://c-test.ca-central-1.aoss.amazonaws.com", name, "1")
@@ -45,7 +45,7 @@ def function_index(context, name):
 
 
 def _handler(context):
-    """main.handler loaded afresh, so its defaults (sleep, jitter) are the scenario's; urlopen is the stand-in."""
+    """handler loaded afresh, so its defaults (sleep, jitter) are the scenario's; urlopen is the stand-in."""
     import urllib.request
 
     patch(context, urllib.request, "urlopen", context.url.urlopen)
@@ -54,7 +54,7 @@ def _handler(context):
     import builtins
 
     patch(context, builtins, "print", lambda *a, **k: context.logged.append(" ".join(map(str, a))))
-    from main import handler
+    import handler
 
     h = importlib.reload(handler)
     context.add_cleanup(importlib.reload, handler)
@@ -243,9 +243,9 @@ def logged(context, r, i, d, a):
 
 # ---- runs of the scripts ----------------------------------------------------------------------------------------
 
-@when("main/run.py runs with no options")
+@when("scripts/run.py runs with no options")
 def run_offline(context):
-    import main.run as m
+    import run as m
 
     run(context, m.main, [])
 
@@ -298,17 +298,17 @@ def index_version(context, v):
 
 
 def _setup(context, options="--target aws --setup"):
-    import main.run as m
+    import run as m
 
     run(context, m.main, options.split())
 
 
-@when('main/run.py runs with "{options}"')
+@when('scripts/run.py runs with "{options}"')
 def run_options(context, options):
     _setup(context, options)
 
 
-@given('main/run.py has run with "{options}"')
+@given('scripts/run.py has run with "{options}"')
 def has_run(context, options):
     _setup(context, options)
     assert context.exit_code == 0, context.printed[-2500:]
@@ -556,14 +556,14 @@ def table_items(context, items):
     context.calls.made.clear()
 
 
-@when('main/migrate.py runs with "{options}"')
+@when('scripts/migrate.py runs with "{options}"')
 def migrate(context, options):
-    import main.migrate as m
+    import migrate as m
 
     run(context, m.main, options.split())
 
 
-@when("main/migrate.py runs with drop-principal for {who}")
+@when("scripts/migrate.py runs with drop-principal for {who}")
 def drop_principal(context, who):
     arn = {"the teammate": context.teammate, "myself": context.first_me}.get(who) or _role_arn(context)
     context.who = arn
@@ -611,7 +611,7 @@ def teammate_things(context, table, queue):
     c("sqs").create_queue(QueueName=queue)
 
 
-@when('clean_up.py runs with "{options}"')
+@when('scripts/clean_up.py runs with "{options}"')
 def clean_options(context, options):
     import clean_up
 
@@ -620,12 +620,12 @@ def clean_options(context, options):
     run(context, clean_up.main, argv if "--dry-run" in argv else argv + ["--yes"])
 
 
-@when("clean_up.py runs")
+@when("scripts/clean_up.py runs")
 def clean(context):
     clean_options(context, "")
 
 
-@given("clean_up.py has run")
+@given("scripts/clean_up.py has run")
 def cleaned(context):
     clean(context)
     assert context.exit_code == 0, context.printed
@@ -718,7 +718,7 @@ def names_prefix(context, p):
 
 # ---- extensions ---------------------------------------------------------------------------------------------------
 
-@when('ext-embeddings/worker.py runs with "{options}"')
+@when('scripts/worker.py runs with "{options}"')
 def worker_options(context, options):
     import worker
 
@@ -726,7 +726,7 @@ def worker_options(context, options):
     run(context, worker.main, options.split())
 
 
-@when("ext-embeddings/worker.py runs with no options")
+@when("scripts/worker.py runs with no options")
 def worker_plain(context):
     import worker
 
@@ -749,14 +749,14 @@ def enqueue_mapping(context, fn, r, age, q):
             p["DestinationConfig"]) == (r, age, True, {"OnFailure": {"Destination": arn}}), p
 
 
-@when("ext-zero-etl/zero_etl.py runs with no options")
+@when("scripts/zero_etl.py runs with no options")
 def zero_etl_plain(context):
     import zero_etl
 
     run(context, zero_etl.main, [])
 
 
-@when("ext-zero-etl/pipeline.py renders the pipeline for the example settings")
+@when("scripts/pipeline.py renders the pipeline for the example settings")
 def example_pipeline(context):
     import contextlib
     import runpy
@@ -767,7 +767,7 @@ def example_pipeline(context):
     out = io.StringIO()
     patch(context, sys, "argv", ["pipeline.py"])           # without --write: print only, write no file
     with contextlib.redirect_stdout(out):
-        runpy.run_path(str(ROOT / "ext-zero-etl" / "pipeline.py"), run_name="__main__")
+        runpy.run_path(str(ROOT / "scripts" / "pipeline.py"), run_name="__main__")
     context.pipeline = yaml.safe_load(out.getvalue())
 
 

@@ -6,8 +6,8 @@ Calls      sits where boto3 hands a call to the network (botocore's BaseClient._
            with the error code of the API reference. Every other call goes on to moto.
 Endpoint   the collection's endpoint for the scripts (opensearch-py and requests), answered at HTTPAdapter.send, so
            the SigV4 signer runs as against AWS.
-UrlIndex   the collection's endpoint for the function (main/handler.py sends with urllib): urlopen answered by the
-           recipe's own stand-in index (main/standin.py StandInIndex), or by a scripted failure.
+UrlIndex   the collection's endpoint for the function (src/handler.py sends with urllib): urlopen answered by the
+           recipe's own stand-in index (sim/standin.py StandInIndex), or by a scripted failure.
 """
 
 from __future__ import annotations
@@ -292,7 +292,7 @@ def use_aws(context) -> Calls:
 
 
 class UrlIndex:
-    """urlopen for main/handler.py: the recipe's StandInIndex behind it, with scripted temporary failures first
+    """urlopen for src/handler.py: the recipe's StandInIndex behind it, with scripted temporary failures first
     (`fail`: a list of HTTP statuses or "timeout"), and every request written down."""
 
     def __init__(self, index, fail=()):

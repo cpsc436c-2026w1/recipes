@@ -1,5 +1,5 @@
-"""Steps for the three features. Each When runs an entry point of the recipe: main/run.py, clean_up.py,
-ext-idempotent-retry/run.py, or a function of tips.py that a team copies."""
+"""Steps for the three features. Each When runs an entry point of the recipe: scripts/run.py, scripts/clean_up.py,
+scripts/run_idempotent_retry.py, or a function of tips.py that a team copies."""
 
 from __future__ import annotations
 
@@ -80,43 +80,43 @@ def step_other_tables(context, names):
 
 # ---- running
 
-@given('main/run.py ran with "{args}"')
+@given('scripts/run.py ran with "{args}"')
 def step_main_ran(context, args):
-    support.run_main(context, "main/run.py", args.split())
+    support.run_main(context, "scripts/run.py", args.split())
     assert context.exit_code == 0 and context.error is None, context.printed
     context.calls.made.clear()
     context.printed = ""
 
 
-@when('main/run.py runs with "{args}"')
+@when('scripts/run.py runs with "{args}"')
 def step_main(context, args):
-    support.run_main(context, "main/run.py", args.split())
+    support.run_main(context, "scripts/run.py", args.split())
 
 
-@when('with PREFIX "{prefix}", main/run.py runs with the arguments "{args}"')
+@when('with PREFIX "{prefix}", scripts/run.py runs with the arguments "{args}"')
 def step_main_prefix(context, prefix, args):
-    support.run_main(context, "main/run.py", args.split(), None if prefix == "not set" else prefix)
+    support.run_main(context, "scripts/run.py", args.split(), None if prefix == "not set" else prefix)
 
 
-@given('ext-idempotent-retry/run.py ran with "{args}"')
+@given('scripts/run_idempotent_retry.py ran with "{args}"')
 def step_ext_ran(context, args):
-    support.run_main(context, "ext-idempotent-retry/run.py", args.split())
+    support.run_main(context, "scripts/run_idempotent_retry.py", args.split())
     assert context.exit_code == 0 and context.error is None, context.printed
     context.calls.made.clear()
     context.printed = ""
 
 
-@when('ext-idempotent-retry/run.py runs with "{args}"')
+@when('scripts/run_idempotent_retry.py runs with "{args}"')
 def step_ext(context, args):
-    support.run_main(context, "ext-idempotent-retry/run.py", args.split())
+    support.run_main(context, "scripts/run_idempotent_retry.py", args.split())
 
 
-@when('ext-idempotent-retry/run.py runs with "{args}", {n:d} times')
+@when('scripts/run_idempotent_retry.py runs with "{args}", {n:d} times')
 def step_ext_n(context, args, n):
     context.runs_waits = []
     for _ in range(n):
         context.sleeps.clear()
-        support.run_main(context, "ext-idempotent-retry/run.py", args.split())
+        support.run_main(context, "scripts/run_idempotent_retry.py", args.split())
         context.runs_waits.append(list(context.sleeps))
 
 
@@ -132,7 +132,7 @@ def step_random_waits(context, n):
     assert len(context.runs_waits) == n and len(firsts) > 1, firsts
 
 
-@when("clean_up.py runs")
+@when("scripts/clean_up.py runs")
 def step_clean_up(context):
     support.run_clean_up(context)
 

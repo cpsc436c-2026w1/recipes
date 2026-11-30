@@ -1,4 +1,4 @@
-"""main/handler.py against moto: each action, the race on one trip, and the transaction that must not half-apply."""
+"""src/handler.py against moto: each action, the race on one trip, and the transaction that must not half-apply."""
 
 import json
 

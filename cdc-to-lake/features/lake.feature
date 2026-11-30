@@ -1,10 +1,10 @@
 Feature: The lake: a change log, and the latest state of each trip
-  `python -m main.run`, the offline run: moto for DynamoDB and its stream, the recipe's own stand-ins for
-  Firehose and Athena (main/lake.py: a real Iceberg table on disk, DuckDB). README, "Requirements": R20 to R27.
+  `python scripts/run.py`, the offline run: moto for DynamoDB and its stream, the recipe's own stand-ins for
+  Firehose and Athena (sim/local_lake.py: a real Iceberg table on disk, DuckDB). README, "Requirements": R20 to R27.
 
   @R20 @R21 @R22 @R25
   Scenario: The offline run
-    When main.run runs with ""
+    When scripts/run.py runs with ""
     Then the exit code is 0
     And the printed trips_current has exactly the trips "t-001, t-002"
     And the printed trip "t-001" has status "claimed" and driver "d-42"
@@ -14,7 +14,7 @@ Feature: The lake: a change log, and the latest state of each trip
 
   @R23
   Scenario: Nothing is queryable while the rows wait in the buffer
-    When main.run runs with ""
+    When scripts/run.py runs with ""
     Then the output holds "rows queryable before the buffer was written: 0"
 
   @R23
@@ -60,6 +60,6 @@ Feature: The lake: a change log, and the latest state of each trip
   @R26
   Scenario: The offline run needs no account
     Given no AWS credentials and no Region in the environment
-    When main.run runs with ""
+    When scripts/run.py runs with ""
     Then the exit code is 0
     And no call was made to Athena, Firehose, Glue, S3, Lambda or IAM

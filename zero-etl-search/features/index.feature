@@ -1,6 +1,6 @@
 Feature: The index follows the table
-  README, "Requirements": R10 to R16. The function is called at its entry point, main/handler.py handler(), with
-  records in the shape Lambda passes them; its requests reach the recipe's stand-in index (main/standin.py).
+  README, "Requirements": R10 to R16. The function is called at its entry point, src/handler.py handler(), with
+  records in the shape Lambda passes them; its requests reach the recipe's stand-in index (sim/standin.py).
 
   Background:
     Given the function's index is the recipe's stand-in index "items-v1"
@@ -40,6 +40,6 @@ Feature: The index follows the table
   @R16
   Scenario: The offline main scenario
     Given PREFIX is "recipe"
-    When main/run.py runs with no options
+    When scripts/run.py runs with no options
     Then the exit code is 0
-    And the printed lines are those of "output/main-local.txt", scores aside
+    And the printed lines are those of "evidence/main-local.txt", scores aside

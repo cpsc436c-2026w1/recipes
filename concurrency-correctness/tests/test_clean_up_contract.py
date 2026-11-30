@@ -16,7 +16,7 @@ MSG = "Nothing deleted. Run again with --yes to delete these."
 # (script, the function main hands the work to, how it is told: "yes" or "dry", arguments before the flag, others
 # replaced: a value to return, or "flag" for one that is told the same thing)
 ENTRIES = [
-    ('clean_up.py', 'clean', 'dry', [], {}),
+    ('scripts/clean_up.py', 'clean', 'dry', [], {}),
 ]
 
 

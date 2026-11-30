@@ -1,5 +1,5 @@
 Feature: The function: stream records in, change rows out
-  main/handler.py, called as Lambda calls it: handler(event, context). Its Firehose client is boto3's; the
+  src/handler.py, called as Lambda calls it: handler(event, context). Its Firehose client is boto3's; the
   stand-in answers PutRecordBatch. README, "Requirements": R10 to R15.
 
   Background:

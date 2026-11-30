@@ -4,7 +4,7 @@ Feature: Model routing, the main scenario
   README, "Requirements": R10 to R19.
 
   Background:
-    Given the stub model with the labels of main/stub_replies.json
+    Given the stub model with the labels of sim/stub_replies.json
 
   @R10
   Scenario: The router call is one short call to the small model
@@ -133,7 +133,7 @@ Feature: Model routing, the main scenario
 
   @R19
   Scenario: The last line of a run
-    When main/run.py runs on the stub
+    When scripts/run.py runs on the stub
     Then the exit code is 0
     And 6 printed lines are JSON with "request, label, path, large_model_calls, reply, cost_cad"
     And the last printed line starts with "model: stub; 6 requests; large-model calls 3; total 0.000183 CAD"

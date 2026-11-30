@@ -1,10 +1,10 @@
 """The once-only write: a key computed from the request, and a store that refuses the key a second time."""
 import pytest
 
-from main.infra import ensure_tables, load_books
-from main.request_key import KEY_CHARS, request_key
-from main.store import DynamoStore, MemoryStore
-from main.tools import LibraryTools
+from infra import ensure_tables, load_books
+from request_key import KEY_CHARS, request_key
+from store import DynamoStore, MemoryStore
+from tools import LibraryTools
 from tests.conftest import no_wait
 
 

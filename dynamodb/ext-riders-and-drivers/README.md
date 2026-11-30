@@ -7,13 +7,28 @@ Extension of the [dynamodb recipe](../README.md). Riders open their trip history
 status (available, busy) that must agree with the trips they hold. The trip history and driver status requirements need a second way to find trips and writes
 that change two tables together.
 
-## What it changes in main/
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `scripts/run_riders_and_drivers.sh` | the run, from your terminal: creates the two tables, loads the history, sends the queries and the transactions |
+| `features/riders_and_drivers.feature`, `features/steps/run_steps.py`, `features/steps/store_steps.py` | the scenarios of R50 to R55 and their steps (the step files also serve the other features) |
+| `tests/test_dry_run.py`, `tests/test_local_dynamodb.py` | the offline tests: the commands of a dry run, and the script against moto (both files also hold the main scenario's tests) |
+
+Its script also reads `scripts/lib.sh` of the main scenario, and without `KEEP=1` it ends by starting
+`scripts/clean_up.sh`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
+## What it changes in the main scenario
 
 - Two more tables: `$PREFIX-rider-trips` (partition key `rider_id`, sort key `requested_at`) and `$PREFIX-drivers`.
 - A new trip goes into `$PREFIX-trips` and `$PREFIX-rider-trips` in one transaction; an accept changes the trip and the
   driver in one transaction.
 - The fare carries a version number, and each write sends the version it read.
-- Run `main/run.sh` first with `KEEP=1`. The extension does not change it.
+- Run `scripts/run.sh` first with `KEEP=1`. The extension does not change it.
 
 Words used here. A **sort key** orders the items under one partition key, so `Query` reads one rider's trips in time
 order, or a time range of them. A **transaction** (`TransactWriteItems`) applies up to 100 writes on different items
@@ -62,13 +77,13 @@ The scenarios are in `features/riders_and_drivers.feature`.
 
 ## Copy and test in your project
 
-Start with [dynamodb](../README.md). This extension builds on `main/` and `lib.sh` and `ext-riders-and-drivers/`. Its clean-up is the recipe's `clean_up.sh`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The file to adapt is `run.sh`.
+Start with [dynamodb](../README.md). This extension builds on the main scenario (`scripts/run.sh`), on `scripts/lib.sh` and on its own files: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.sh`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The file to adapt is `scripts/run_riders_and_drivers.sh`.
 
 The extension uses the trips table with a rider-history index and adds a drivers table. Change the history key and transaction for your two entities. Verify that a refused write leaves both tables consistent.
 
 ## Run it
 
-Run by us on 2026-10-21 (`../output/ext-riders-and-drivers.txt`). From your sandbox terminal, sign in and check that the account is the one you expect. The recipe README explains
+Run by us on 2026-10-21 (`../evidence/ext-riders-and-drivers.txt`). From your sandbox terminal, sign in and check that the account is the one you expect. The recipe README explains
 what a sandbox terminal is:
 
 ```bash
@@ -80,17 +95,17 @@ From your sandbox terminal in `dynamodb`, use your own name in place of `ana`:
 
 ```bash
 export PREFIX=recipe-ana AWS_REGION=ca-central-1
-KEEP=1 bash main/run.sh                       # first, once: the trips table stays
-DRY=1 bash ext-riders-and-drivers/run.sh      # prints every command, runs nothing
-bash ext-riders-and-drivers/run.sh            # runs the ten steps, then cleans up the whole recipe
+KEEP=1 bash scripts/run.sh                        # first, once: the trips table stays
+DRY=1 bash scripts/run_riders_and_drivers.sh      # prints every command, runs nothing
+bash scripts/run_riders_and_drivers.sh            # runs the ten steps, then cleans up the whole recipe
 ```
 
 To go on to the nightly report, run the last line with `KEEP=1` in front. A run without `KEEP=1` ends with clean-up.
-Otherwise, run `bash clean_up.sh` (it lists what it would delete), then `bash clean_up.sh --yes` in the same terminal with the same `PREFIX`. Cost: see below.
+Otherwise, run `bash scripts/clean_up.sh` (it lists what it would delete), then `bash scripts/clean_up.sh --yes` in the same terminal with the same `PREFIX`. Cost: see below.
 
 ## What you should see
 
-Captured: [../output/ext-riders-and-drivers.txt](../output/ext-riders-and-drivers.txt). Step 4 returns 4 trips in time
+Captured: [../evidence/ext-riders-and-drivers.txt](../evidence/ext-riders-and-drivers.txt). Step 4 returns 4 trips in time
 order. The query reads 4 items and uses 0.5 read units. Steps 6 to 8 use 2.0 write units on each table. Step 9 prints
 `TransactionCanceledException` with one reason per item, in order: `None` for the trip, `ConditionalCheckFailed` for
 the driver; t-0101 is still `requested` and does not have a driver. In step 10, the first fare write succeeds (fare 24, version 2).

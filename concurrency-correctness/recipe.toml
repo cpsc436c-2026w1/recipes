@@ -27,29 +27,29 @@ name = "make a retried write idempotent with a request id made once per user act
 source = "L14; REL04-BP04"
 
 [instruments]                     # the reusable files a team copies; paths inside this folder
-files = ["main/trips.py", "main/race.py", "ext-idempotent-retry/tips.py", "clean_up.py"]
+files = ["src/trips.py", "scripts/race.py", "src/tips.py", "scripts/clean_up.py"]
 
 [validates]                       # how a team shows it works
 command = "uv run pytest -q"
-shows = "without a condition both clients are told yes; with it exactly one wins in every round and the table holds the winner; a retry after a lost reply adds the tip once; clean_up.py removes both tables"
+shows = "without a condition both clients are told yes; with it exactly one wins in every round and the table holds the winner; a retry after a lost reply adds the tip once; scripts/clean_up.py removes both tables"
 
 [commands]
 setup = "uv sync"
 test = "uv run pytest -q"          # offline, no AWS account
 scenarios = "uv run behave"        # offline: the scenarios of the README's Requirements
-run = "uv run python main/run.py --target aws"
-run_local = "uv run python main/run.py --target local"
-clean = "uv run python clean_up.py --yes"   # run it first without --yes: it lists what it would delete
+run = "uv run python scripts/run.py --target aws"
+run_local = "uv run python scripts/run.py --target local"
+clean = "uv run python scripts/clean_up.py --yes"   # run it first without --yes: it lists what it would delete
 
 [scenarios]
-main = "main/run.py"
-ext-idempotent-retry = "ext-idempotent-retry/run.py"
+main = "scripts/run.py"
+ext-idempotent-retry = "scripts/run_idempotent_retry.py"
 
 [constraints]                       # what an assistant must keep when it changes this recipe
 no_keys_in_code = true
 name_prefix_env = "PREFIX"
-names_built_in = "main/trips.py table_name(), ext-idempotent-retry/tips.py requests_table_name()"
+names_built_in = "src/trips.py table_name(), src/tips.py requests_table_name()"
 every_shared_write_conditional = "version = :seen"      # do not drop the condition to make a test pass
-race_forced_by = "threading.Barrier in main/race.py"    # keep it: without it the test proves nothing
+race_forced_by = "threading.Barrier in scripts/race.py"    # keep it: without it the test proves nothing
 request_id_made_by = "the client, once per user action, reused on every retry"
-offline_tests = "moto; main/local.py serialises each call as DynamoDB serialises writes to one item"
+offline_tests = "moto; sim/local.py serialises each call as DynamoDB serialises writes to one item"

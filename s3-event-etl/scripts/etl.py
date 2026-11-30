@@ -29,7 +29,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "scripts", ROOT / "pipeline", ROOT / "src"):
+for folder in (ROOT / "scripts", ROOT / "src"):
     sys.path.insert(0, str(folder))
 
 import control  # noqa: E402
@@ -38,7 +38,7 @@ from run_log import ensure_run_log  # noqa: E402
 from tags import prefix, record, recorded, tags  # noqa: E402
 
 REGION = "ca-central-1"
-SCRIPT, CLEAN = "scripts/etl.py up", "clean_up.py --yes"
+SCRIPT, CLEAN = "scripts/etl.py up", "scripts/clean_up.py --yes"
 JOB_SCRIPT_KEY = "jobs/s3-event-etl/etl_job.py"
 PASSED_ON = ("ETL_MIN_GAP_MIN", "MAX_RUNS_PER_DAY")    # your limits, set in the terminal, reach both functions
 GLUE_CONF = ("spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions"
@@ -61,7 +61,7 @@ def package(deps: bool = True) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for f in ("check.py", "control.py", "sweep.py", "etl_job.py", "athena_load.py"):
-            z.write(ROOT / "pipeline" / f, f)
+            z.write(ROOT / "src" / f, f)
         z.write(ROOT / "src" / "rides" / "__init__.py", "rides/__init__.py")
         z.write(ROOT / "src" / "rides" / "events.py", "rides/events.py")
         if deps:
@@ -282,7 +282,7 @@ def up(sess=None, email: str | None = None, deps: bool = True, log=print, sleep=
         for fn in (n["check"], n["sweep"]):
             wait_ready(sess, fn, env, sleep=sleep, log=log)
     if control.engine() == "glue":
-        sess.client("s3").upload_file(str(ROOT / "pipeline" / "etl_job.py"), bucket, JOB_SCRIPT_KEY)
+        sess.client("s3").upload_file(str(ROOT / "src" / "etl_job.py"), bucket, JOB_SCRIPT_KEY)
         create_job(sess, n, bucket, r["glue"])
         log(f"job      {n['job']}: Glue 5.0, 2 G.1X workers, timeout 10 min, no retries, 1 run at a time")
     else:

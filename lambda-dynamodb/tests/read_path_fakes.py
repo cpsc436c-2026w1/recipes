@@ -1,4 +1,4 @@
-"""Stand-ins for ext-read-path's tests and scenarios: the API's URL (main/handler.py inside moto, with a request id
+"""Stand-ins for ext-read-path's tests and scenarios: the API's URL (src/handler.py inside moto, with a request id
 and a REPORT line per call), the function's log group and configuration, and a clock that moves only when asked.
 Nothing here reaches AWS."""
 from __future__ import annotations
@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 RECIPE = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(RECIPE / "ext-read-path"), str(RECIPE / "scripts")]
+sys.path[:0] = [str(RECIPE / "scripts"), str(RECIPE / "sim")]
 
 
 class Clock:
@@ -69,13 +69,13 @@ class FakeLambda:
 
 
 class FakeApi:
-    """The function behind its URL: main/handler.py against moto. Each call gets a request id (the
+    """The function behind its URL: src/handler.py against moto. Each call gets a request id (the
     x-amzn-RequestId header) and a REPORT line in FakeLogs; the first call and the first after a configuration
     change are cold, as is any call while `cold_next` is set."""
 
     def __init__(self, clock: Clock, logs: FakeLogs, lam: FakeLambda | None = None, fail: set[int] = frozenset(),
                  break_at: int | None = None):
-        spec = importlib.util.spec_from_file_location("handler_rp", RECIPE / "main" / "handler.py")
+        spec = importlib.util.spec_from_file_location("handler_rp", RECIPE / "src" / "handler.py")
         self.handler = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.handler)
         self.clock, self.logs, self.lam, self.fail = clock, logs, lam, set(fail)

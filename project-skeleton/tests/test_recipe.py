@@ -23,8 +23,9 @@ def test_recipe_toml_is_filled():
     for f in r["instruments"]["files"]:
         assert (ROOT / f).exists(), f
     assert r["validates"]["command"] and r["validates"]["shows"]
-    for folder in r["representatives"].values():
-        assert (ROOT / folder / "README.md").exists() and (ROOT / folder / "run.py").exists()
+    for shape, folder in r["representatives"].items():
+        assert (ROOT / folder / "README.md").exists()
+        assert (ROOT / "scripts" / f"run_{shape.replace('-', '_')}.py").exists()
     assert {"setup", "test", "run", "clean"} <= set(r["commands"])
     assert r["constraints"]["name_prefix_env"] == "PREFIX"
 

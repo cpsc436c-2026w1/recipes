@@ -8,12 +8,12 @@ import json
 import httpx
 import pytest
 
-from main.app import MisrouteLog, Models, handle
-from main.config import Settings
-from main.model import GatewayModel, StubModel, cost_cad
-from main.paths import STOCK_REPLY
-from main.router import ROUTER_SYSTEM, parse_label
-from main.run import HERE, make_models
+from app import MisrouteLog, Models, handle
+from config import Settings
+from model import GatewayModel, StubModel, cost_cad
+from paths import STOCK_REPLY
+from router import ROUTER_SYSTEM, parse_label
+from run import HERE, make_models
 
 SMALL, LARGE = "qwen3.6-35b-a3b", "qwen3.8-27b"
 
@@ -139,8 +139,8 @@ def test_gateway_needs_url_and_token():
 
 
 def test_main_requests_all_have_stub_labels():
-    stub = json.loads((HERE / "stub_replies.json").read_text())["router"]
-    texts = [t for t in (HERE / "requests.txt").read_text().splitlines() if t.strip()]
+    stub = json.loads((HERE.parent / "sim" / "stub_replies.json").read_text())["router"]
+    texts = [t for t in (HERE.parent / "sim" / "requests.txt").read_text().splitlines() if t.strip()]
     assert set(texts) == set(stub)
 
 
@@ -158,7 +158,7 @@ def test_kb_mcp_token_wins_and_the_older_names_still_work(monkeypatch):
 
 
 def test_no_temperature_for_gpt_models():
-    from main.model import sampling
+    from model import sampling
 
     assert sampling("qwen3.6-35b-a3b") == {"temperature": 0}
     for model in ("gpt-4o", "openai/gpt-4.1", "o3"):

@@ -2,7 +2,7 @@
 of every result."""
 import pytest
 
-from main.contracts import (SCHEMA_KEYS, TOOLS, WRITE_TOOLS, BookDetail, Holds, HoldResult, SearchResult, ToolError,
+from contracts import (SCHEMA_KEYS, TOOLS, WRITE_TOOLS, BookDetail, Holds, HoldResult, SearchResult, ToolError,
                             check_arguments, parse_result, short_name, tool_schema)
 from tests.fakes import MODEL, check_patterns
 from botocore.validate import ParamValidator
@@ -78,7 +78,7 @@ def test_a_result_with_another_shape_is_an_error():
 
 
 def test_the_local_tools_give_the_llm_the_schema_the_gateway_gets(library):
-    from main.agent import local_tools
+    from agent import local_tools
 
     local = {t.tool_name: t.tool_spec for t in local_tools(library)}
     for definition in tool_schema():

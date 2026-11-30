@@ -24,9 +24,9 @@ from behave import given, then, when
 import support
 
 ROOT = Path(__file__).resolve().parents[2]
-EXT = ROOT / "ext-backfill"
-SIM01 = EXT / "sim" / "SIM01-march-sample.csv"
-SIM04 = EXT / "sim" / "SIM04" / "history.csv"
+EXT = ROOT / "scripts"
+SIM01 = ROOT / "sim" / "SIM01-march-sample.csv"
+SIM04 = ROOT / "sim" / "SIM04" / "history.csv"
 LOCAL = Path(".local") / "ext-backfill"
 HISTORY = LOCAL / "lake" / "history" / "trips"
 TABLE = "recipe-trips-by-id"
@@ -45,7 +45,7 @@ def s3():
 
 def backfill(context, args: str) -> None:
     context.marks = getattr(context, "marks", []) + [len(context.calls.made)]
-    support.run_script(context, "ext-backfill/backfill.py", args.split())
+    support.run_script(context, "scripts/backfill.py", args.split())
     context.runs.append(context.last)
 
 
@@ -174,7 +174,7 @@ def step_recopy(context, day):
     backfill(context, "--source files --files raw/history/ --from 2024-03-14 --to 2024-03-15")
 
 
-@given('ext-backfill/backfill.py has run with "{args}"')
+@given('scripts/backfill.py has run with "{args}"')
 def step_has_run(context, args):
     backfill(context, args)
     assert context.exit_code == 0, context.printed
@@ -411,8 +411,6 @@ def step_live_catalog(context):
 
 @then("trips_history counts {a:d}, {b:d} and {c:d} trips for zones 48, 161 and 230")
 def step_live_counts(context, a, b, c):
-    import sys
-    sys.path.insert(0, str(EXT))
     from engines import AthenaEngine
     import os
     sess = boto3.session.Session(region_name="ca-central-1")

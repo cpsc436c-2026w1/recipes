@@ -1,11 +1,30 @@
 # Write behind a person's confirmation
 
-Read the recipe README first. This extension builds on `main/` and gives an agent tools that must change data,
+Read the recipe README first. This extension builds on the main scenario and gives an agent tools that must change data,
 under L17's rule that a write waits for a person.
+
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/write_server.py` | the write server: the two read tools of the main server and the write tool `record_refund` |
+| `src/confirm.py` | the confirmation code: the change it is made for (`Refund`), how it is made and how it is checked |
+| `src/store.py` | `RefundStore`: the DuckDB file the approved refunds are written to, one row per request id |
+| `scripts/approve.py` | the person's side, on their own machine: shows one change, asks yes or no, prints the code |
+| `scripts/walk.py` | walks the flow against the running write server and plays both the model and the person |
+| `features/confirmed_write.feature`, `features/steps/write_steps.py` | the scenarios of R80 to R91 and their steps |
+| `tests/test_confirmed_write.py` | the offline tests of the extension |
+
+Its scripts also import `src/server.py`, `src/config.py`, `src/data.py`, `src/engine.py` and `scripts/client.py` of the
+main scenario; `src/server.py` in turn imports `src/auth.py`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
 
 ## What it changes in the main scenario
 
-A third tool, `record_refund`, sits beside `get_schema` and `query`. It writes one row to `output/refunds.duckdb`
+A third tool, `record_refund`, sits beside `get_schema` and `query`. It writes one row to `evidence/refunds.duckdb`
 only when the call carries a confirmation code that a person made for exactly that change.
 
 1. The model returns a tool call `record_refund` with a request id, an order id, an amount and a reason, and no
@@ -76,7 +95,7 @@ EARS has six forms. The forms and the form of these sentences are explained in t
 
 ## Copy and test in your project
 
-Start with [mcp-server-minimal](../README.md). This extension builds on `main/` and `ext-confirmed-write/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `write_server.py`, `confirm.py`, `approve.py`, `store.py` and `walk.py`.
+Start with [mcp-server-minimal](../README.md). This extension builds on files in `src/` and `scripts/`: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.py`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are `write_server.py`, `confirm.py`, `approve.py`, `store.py` and `walk.py`.
 
 Borrow the base read-only query service. The sample adds a local DuckDB store for approved refunds. Use your write schema and verify that the same approval cannot authorize a changed request or a second write.
 
@@ -93,7 +112,7 @@ Borrow the base read-only query service. The sample adds a local DuckDB store fo
    export MCP_SERVER_TOKEN=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
    export APPROVAL_SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
    echo "$MCP_SERVER_TOKEN"; echo "$APPROVAL_SECRET"     # copy both for the second terminal
-   uv run python ext-confirmed-write/write_server.py
+   uv run python src/write_server.py
    ```
 
 2. In a second terminal, in `mcp-server-minimal`, set the same two values (`read` does not show a prompt: paste, then
@@ -102,23 +121,23 @@ Borrow the base read-only query service. The sample adds a local DuckDB store fo
    ```bash
    read -s MCP_SERVER_TOKEN && export MCP_SERVER_TOKEN
    read -s APPROVAL_SECRET && export APPROVAL_SECRET
-   uv run python ext-confirmed-write/walk.py --approver ana
+   uv run python scripts/walk.py --approver ana
    ```
 
 3. With an assistant, use a terminal that has `APPROVAL_SECRET` set. The person runs the command from the tool
    result to approve by hand. The command shows the change, asks `Approve this refund? [y/N]`, and prints the code after `y`:
 
    ```bash
-   uv run python ext-confirmed-write/approve.py --request-id 2026-11-12-late-1042 --order-id 1042 \
+   uv run python scripts/approve.py --request-id 2026-11-12-late-1042 --order-id 1042 \
        --amount 12.50 --reason 'arrived two days late' --approver ana
    ```
 
-Clean-up and cost: stop the server with Ctrl-C. The run cost nothing. It wrote `output/refunds.duckdb`;
-`uv run python clean_up.py` (it lists what it would delete), then `uv run python clean_up.py --yes` deletes it, with the sample Parquet files.
+Clean-up and cost: stop the server with Ctrl-C. The run cost nothing. It wrote `evidence/refunds.duckdb`;
+`uv run python scripts/clean_up.py` (it lists what it would delete), then `uv run python scripts/clean_up.py --yes` deletes it, with the sample Parquet files.
 
 ## What you should see
 
-From `output/confirmed-write-local.txt` (a run on a laptop, 2026-11-12), shortened
+From `evidence/confirmed-write-local.txt` (a run on a laptop, 2026-11-12), shortened
 :
 
 ```

@@ -8,13 +8,13 @@ import zipfile
 
 import pytest
 
-from main import handler
-from main.config import Settings
-from main.envs import LocalEnv, stream_records
-from main.infra import function_zip
-from main.mappings import index_body, keyword_query
-from main.run import AFTER_BAD, BAD, run_local, write
-from main.standin import StandInIndex
+import handler
+from config import Settings
+from envs import LocalEnv, stream_records
+from infra import function_zip
+from mappings import index_body, keyword_query
+from run import AFTER_BAD, BAD, run_local, write
+from standin import StandInIndex
 
 
 @pytest.fixture
@@ -187,7 +187,7 @@ def test_temporary_errors_lose_no_good_record(env, n, how):
 
 def test_temporary_errors_that_never_clear_end_in_the_queue_after_the_retries(env):
     """Bounded: after MAX_RETRIES tries the records go to the failure queue (the record age caps it too)."""
-    from main.infra import MAX_RETRIES
+    from infra import MAX_RETRIES
 
     env.post, before = Flaky(env.index, 10 ** 6), env.mapping.invocations
     for item in GOOD[:3]:

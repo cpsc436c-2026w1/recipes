@@ -19,7 +19,7 @@ def _ids(text: str) -> list[str]:
 
 
 def _engine(context, comments_path):
-    from main.engine import Engine
+    from engine import Engine
 
     return Engine({"trips": context.comment_paths["SIM01"]["trips"], "rider_comments": comments_path})
 
@@ -96,7 +96,7 @@ def prompt_says(context):
 def calls_run_sql(context):
     from comments_chat import CommentAnswer, Seen, _run_tool
 
-    from main.model import ToolCall
+    from model import ToolCall
 
     ran = []
     real_run = context.c_engine.run
@@ -260,7 +260,7 @@ def chat_answers_stand_in(context):
     import httpx
     from comments_chat import guarded_comments_answer
 
-    from main.model import GatewayModel
+    from model import GatewayModel
 
     context.requests = []
 
@@ -388,7 +388,7 @@ def eval_runs(context):
     import redteam
     from comment_redteam import eval_line, eval_result
 
-    from main.config import Settings
+    from config import Settings
 
     os.environ.update(context.live_env)  # before_scenario removes them again for the next scenario
     model = redteam.gateway_model(Settings())

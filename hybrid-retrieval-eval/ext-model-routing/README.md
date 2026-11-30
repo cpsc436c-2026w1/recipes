@@ -1,6 +1,26 @@
 # Model routing, cheap model first
 
-Read the recipe README first. The extension "Model routing, cheap model first" builds on `main/`.
+Read the recipe README first. The extension "Model routing, cheap model first" builds on the main scenario.
+
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/router.py` | the router: the label prompt (`ROUTER_SYSTEM`), the mapping from label to model in code (`ROUTE`), and `run_policy`, which answers the requests under one policy |
+| `scripts/routing_eval.py` | the run, from your terminal: the three policies on the labelled requests, with accuracy and cost for each |
+| `evals/requests.jsonl` | the ten requests, each with a hand label (`simple` or `hard`) and its relevant product ids |
+| `sim/stub_replies.json` | the stub models' replies for the offline run, written by hand |
+| `features/routing.feature`, `features/steps/steps.py` | the scenarios of R80 to R86 and their steps |
+| `tests/test_extensions.py` | the offline tests |
+
+Its script also imports `scripts/run.py` and `scripts/evaluate.py` of the main scenario and, through them,
+`src/answer.py`, `src/bm25.py`, `src/config.py`, `src/embed.py`, `src/fusion.py`, `src/llm.py`,
+`src/opensearch_store.py`, `src/search.py`, `src/text.py` and `src/vector.py`; it searches the products of
+`sim/products.jsonl`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
 
 ## What it changes in the main scenario
 
@@ -15,13 +35,13 @@ and reports accuracy and cost for each, the router's own cost included.
 |---|---|---|---|
 | Who decides (R81, R82) | The model labels the request. App code picks the model from the label | The mapping stays in code you can test and change; the model only answers a narrow question | AI Engineering ch. 10 (routers and intent classifiers); L17 |
 | Router size (R80) | The cheaper model, reply capped at 8 tokens | The router runs on every request: it must cost much less than the call it saves. The captured gateway runs of [`model-routing`](../../model-routing/README.md) got a label under the same cap every time | [GENCOST01-BP01](https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/gencost01-bp01.html) (right-size the model); [GENCOST03-BP02](https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/gencost03-bp02.html) (control response length) |
-| Reply cap per model (R85) | 150 tokens for the cheaper model's answer, 600 for the stronger model's | `qwen3.8-27b` reasons before it answers and the reasoning counts against `max_tokens`: with 150 its reply came back empty. 600 is the cap the [`model-routing`](../../model-routing/README.md) recipe gives the same model | Measured: `output/routing-gateway-150-cap.txt`; [GENCOST03-BP02](https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/gencost03-bp02.html) (control response length) |
+| Reply cap per model (R85) | 150 tokens for the cheaper model's answer, 600 for the stronger model's | `qwen3.8-27b` reasons before it answers and the reasoning counts against `max_tokens`: with 150 its reply came back empty. 600 is the cap the [`model-routing`](../../model-routing/README.md) recipe gives the same model | Measured: `evidence/routing-gateway-150-cap.txt`; [GENCOST03-BP02](https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/gencost03-bp02.html) (control response length) |
 | Empty reply (R86) | The run reports an empty reply under the table as not scored and gives its `finish_reason`. It leaves the reply out of the accuracy | A reply with no text does not say anything about what the model knows: scored as wrong, it makes a token limit look like a weak model | Course choice, after the run of 2026-11-14 |
 | Unexpected label (R81) | Anything but `simple` goes to the stronger model | A router mistake then costs money, not a wrong answer to a hard request | Course choice |
 | What is measured (R83, R84) | Accuracy and cost per policy on the same requests, with a hand label per request | Routing saves money while keeping accuracy close to all-strong only if its cost is lower. The hand labels also measure the router itself | GENCOST01-BP01 (right-size the model); [GENPERF01-BP01](https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/genperf01-bp01.html) (ground truth) |
 
 Prices are the course LLM gateway's (0.05 and 0.10 CAD per million input and output tokens for the cheaper model,
-0.10 and 0.20 for the stronger; `main/llm.py`).
+0.10 and 0.20 for the stronger; `src/llm.py`).
 
 ## Requirements
 
@@ -46,7 +66,7 @@ The form table and the rules are in the [recipe README](../README.md#requirement
 
 ## Copy and test in your project
 
-Start with [hybrid-retrieval-eval](../README.md). This extension builds on `main/` and `ext-model-routing/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `router.py`, `routing_eval.py` and both evaluation fixtures.
+Start with [hybrid-retrieval-eval](../README.md). This extension builds on files in `src/`, `scripts/`, `sim/` and `evals/`: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.py`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are `router.py`, `routing_eval.py` and both evaluation fixtures.
 
 Use the base search and gateway client, or the stub offline. The routing eval adds no deployment. Label representative simple and hard requests and compare all-cheap, all-strong and routed answers on those same requests.
 
@@ -56,18 +76,18 @@ For the gateway run, set `COURSE_GATEWAY_URL` and `KB_MCP_TOKEN` as in the recip
 [part 2](../README.md#2-laptop-with-the-course-llm-gateway). Run the commands:
 
 ```bash
-uv run python ext-model-routing/routing_eval.py                    # stub replies from stub_replies.json
-uv run python ext-model-routing/routing_eval.py --model gateway    # 40 calls on the course LLM gateway
+uv run python scripts/routing_eval.py                    # stub replies from stub_replies.json
+uv run python scripts/routing_eval.py --model gateway    # 40 calls on the course LLM gateway
 ```
 
-The gateway run writes `output/routing-gateway.json` (`--out DIR` writes elsewhere). The gateway run makes 10 router calls and produces 30 answers (10 per policy). `output/routing-stub.txt` is the stub run. The
+The gateway run writes `evidence/routing-gateway.json` (`--out DIR` writes elsewhere). The gateway run makes 10 router calls and produces 30 answers (10 per policy). `evidence/routing-stub.txt` is the stub run. The
 one gateway run we have, of 2026-11-14, was made when every answer was capped at 150 tokens
-([`../output/routing-gateway-150-cap.txt`](../output/routing-gateway-150-cap.txt)). **Not run by us yet
+([`../evidence/routing-gateway-150-cap.txt`](../evidence/routing-gateway-150-cap.txt)). **Not run by us yet
 (2026-11-14)** against the course LLM gateway with the stronger model's cap of 600.
 
 ## What you should see
 
-The offline stand-in run in `output/routing-stub.txt` uses replies written by hand, so its numbers come from
+The offline stand-in run in `evidence/routing-stub.txt` uses replies written by hand, so its numbers come from
 stand-ins:
 
 ```
@@ -84,7 +104,7 @@ model and one hard request to the cheaper one. The table reports accuracy and co
 costs a third of a cheap answer, which is why routing saves little here; it pays when answers are long or the
 stronger model costs many times more. Run with `--model gateway` for the numbers to report.
 
-**Measured with a 150 cap** (`../output/routing-gateway-150-cap.txt`, gateway run of 2026-11-14, before the
+**Measured with a 150 cap** (`../evidence/routing-gateway-150-cap.txt`, gateway run of 2026-11-14, before the
 stronger model had its own cap):
 
 ```
@@ -113,7 +133,7 @@ all-strong: 4 of 10 answers NOT SCORED, accuracy is over the other 6
 ```
 
 (R86; the lines are those of the scenario, not of a gateway run). If you see such lines, raise the cap in
-`main/config.py` (`ANSWER_MAX_TOKENS`), and change R85 and its scenario with it, before you compare the
+`src/config.py` (`ANSWER_MAX_TOKENS`), and change R85 and its scenario with it, before you compare the
 policies. A larger cap costs more only when the model returns more tokens: you pay for the tokens that come back, reasoning
 included.
 

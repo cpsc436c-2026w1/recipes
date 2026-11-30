@@ -1,7 +1,7 @@
 """The folder as a student gets it: recipe.toml, the commands the README names, and what a run leaves behind.
 
 Offline: every command here runs on the stub or a local stand-in, in a copy of this folder under a temporary
-directory, so the captured runs in output/ are not touched. The checks do not read anything outside this folder
+directory, so the captured runs in evidence/ are not touched. The checks do not read anything outside this folder
 (a student copies one folder).
 """
 
@@ -76,7 +76,7 @@ def test_recipe_toml_has_the_fields_of_the_template():
     assert r["validates"]["command"] == "uv run pytest -q" and r["validates"]["shows"].strip()
     assert r["commands"]["setup"] == "uv sync" and r["commands"]["test"] == "uv run pytest -q"
     assert r["commands"]["run"].startswith("uv run python")
-    assert r["commands"].get("clean", "") == ("uv run python clean_up.py --yes" if (ROOT / "clean_up.py").exists() else "")
+    assert r["commands"].get("clean", "") == ("uv run python scripts/clean_up.py --yes" if (ROOT / "scripts/clean_up.py").exists() else "")
     assert r["constraints"]["no_keys_in_code"] is True
     for name, command in {**r["commands"], **r.get("extension_commands", {})}.items():
         for target in re.findall(r"uv run python (?:-m )?(\S+)", command):
@@ -106,43 +106,43 @@ def test_every_command_in_the_readmes_names_a_file_in_the_folder():
 
 # --- this recipe ---
 RUN_PRODUCTS = ("runs",)                                  # what a run writes (README, Cost and clean-up)
-README_GIVES = [["-m", "main.run"], ["ext-gepa-direct/optimize_direct.py"], ["ext-eval-matrix/matrix.py"],
-                ["ext-eval-matrix/matrix.py", "--case", "rides"], ["ext-eval-matrix/groups.py"], ["clean_up.py"], ["clean_up.py", "--yes"]]
+README_GIVES = [["scripts/run.py"], ["scripts/optimize_direct.py"], ["scripts/matrix.py"],
+                ["scripts/matrix.py", "--case", "rides"], ["scripts/groups.py"], ["scripts/clean_up.py"], ["scripts/clean_up.py", "--yes"]]
 
 
 def test_offline_runs_twice_and_clean_up_leaves_nothing(tmp_path):
     copy = fresh_copy(tmp_path)
     before = inventory(copy)
     for attempt in ("first run", "run right after the clean-up"):
-        main = python(copy, "-m", "main.run", "--runs", "1")
+        main = python(copy, "scripts/run.py", "--runs", "1")
         assert main.returncode == 0, main.stderr[-2000:]
         assert "| after |" in main.stdout and "The search ended at:" in main.stdout
-        again = python(copy, "-m", "main.run", "--runs", "1", "--max-reflection-calls", "1")   # a second run
+        again = python(copy, "scripts/run.py", "--runs", "1", "--max-reflection-calls", "1")   # a second run
         assert again.returncode == 0, again.stderr[-2000:]
-        direct = python(copy, "ext-gepa-direct/optimize_direct.py", "--runs", "1")
+        direct = python(copy, "scripts/optimize_direct.py", "--runs", "1")
         assert direct.returncode == 0, direct.stderr[-2000:]
         after_file = next((copy / "runs").glob("2*/instructions_after.txt"))
-        matrix = python(copy, "ext-eval-matrix/matrix.py", "--runs", "1", "--prompt", f"after={after_file}")
+        matrix = python(copy, "scripts/matrix.py", "--runs", "1", "--prompt", f"after={after_file}")
         assert matrix.returncode == 0, matrix.stderr[-2000:]
-        rides = python(copy, "ext-eval-matrix/matrix.py", "--case", "rides", "--runs", "1",
+        rides = python(copy, "scripts/matrix.py", "--case", "rides", "--runs", "1",
                        "--compare", "qwen3.6-35b-a3b/seed,qwen3.8-27b/seed", "--out", str(copy / "runs" / "rides"))
         assert rides.returncode == 0, rides.stderr[-2000:]
         saved = copy / "runs" / "rides" / "cases.jsonl"
-        again = python(copy, "ext-eval-matrix/groups.py", str(saved), "--compare", "qwen3.6-35b-a3b/seed,qwen3.8-27b/seed")
+        again = python(copy, "scripts/groups.py", str(saved), "--compare", "qwen3.6-35b-a3b/seed,qwen3.8-27b/seed")
         assert again.returncode == 0 and "| all |" in again.stdout, again.stderr[-2000:]
         created = set(inventory(copy)) - set(before)
         assert created and all(name.startswith("runs/") for name in created), sorted(created)[:5]
-        clean = python(copy, "clean_up.py", "--yes")
+        clean = python(copy, "scripts/clean_up.py", "--yes")
         assert clean.returncode == 0 and "removed" in clean.stdout, attempt
         assert inventory(copy) == before, attempt
-    assert "nothing to remove" in python(copy, "clean_up.py", "--yes").stdout     # a clean-up with nothing left still succeeds
+    assert "nothing to remove" in python(copy, "scripts/clean_up.py", "--yes").stdout     # a clean-up with nothing left still succeeds
 
 
 def test_gateway_run_without_the_environment_stops_before_any_call(tmp_path):
     copy = fresh_copy(tmp_path)
-    for argv in (["-m", "main.run", "--target", "gateway"],
-                 ["ext-gepa-direct/optimize_direct.py", "--target", "gateway"],
-                 ["ext-eval-matrix/matrix.py", "--target", "gateway"]):
+    for argv in (["scripts/run.py", "--target", "gateway"],
+                 ["scripts/optimize_direct.py", "--target", "gateway"],
+                 ["scripts/matrix.py", "--target", "gateway"]):
         done = python(copy, *argv)
         assert done.returncode != 0 and "set COURSE_GATEWAY_URL" in done.stderr and "Traceback" not in done.stderr, argv
     assert not (copy / "runs").exists()

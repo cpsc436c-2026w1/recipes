@@ -45,9 +45,9 @@ itself; use this recipe to feed it and check it.
    `<PREFIX>-live-check` to send the probe SIM03, to count its 20 trips `CHECK_DELAY_MIN` later into the run log and
    metric `LiveCheck/CheckPassed`, and at 00:15 to email the team through SNS when the day just ended had no passing
    check. `scripts/check.py alarm` adds a backstop alarm.
-6. `clean_up.py` lists what the recipe made and deletes nothing; `clean_up.py --yes` deletes it. After every recipe
+6. `scripts/clean_up.py` lists what the recipe made and deletes nothing; `scripts/clean_up.py --yes` deletes it. After every recipe
    that uses the shared bucket and workgroups has run its own clean-up, `scripts/lake.py down --yes` deletes them;
-   `clean_up.py --check` lists what is left by schedule group and by name prefix.
+   `scripts/clean_up.py --check` lists what is left by schedule group and by name prefix.
 
 ## Decisions
 
@@ -60,11 +60,11 @@ itself; use this recipe to feed it and check it.
 | The same seed gives the same bytes (R20) | one `random.Random(seed)`, SIM04 draws SIM01's picks first, sorted keys | a scenario can name exact numbers, and SIM04's faults leave SIM01's six touched trips alone | ours: a Then needs a value known before the run |
 | The run id in front of every id of a replay (R60) | `r1-t-0001`, `r1-ev-000001`, `r1-dl-000001` | a second replay into a system that keeps event ids would be dropped as repeats, so its data latency would measure the deduplication | L13 (data latency) |
 | Send times written down (R60) | `evidence/<run-id>/sent.jsonl`: `delivery_id`, `event_id`, `sent_time`, `target`, `result` | data latency is measured from when a delivery was sent, and a stored item is joined to its send by `delivery_id` | L13 (data latency, p95) |
-| A slow call does not push later sends later (R60) | the replayer waits for the next delivery's time, then sends it with every later delivery already due, up to the target's limit per call: 500 records for Kinesis ([PutRecords](https://docs.aws.amazon.com/kinesis/latest/APIReference/API_PutRecords.html)), 10 messages for SQS ([SendMessageBatch](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_SendMessageBatch.html)), and 100 deliveries a POST for a function URL (the recipe's own batch size, not an AWS limit) | at speed 60 a call per delivery would fall behind; batching what is due keeps each send within 1 s (the latest send was 0.042 s after its planned time, measured, `output/main.txt`) | REL05-BP03 for the retries (backoff with jitter) |
+| A slow call does not push later sends later (R60) | the replayer waits for the next delivery's time, then sends it with every later delivery already due, up to the target's limit per call: 500 records for Kinesis ([PutRecords](https://docs.aws.amazon.com/kinesis/latest/APIReference/API_PutRecords.html)), 10 messages for SQS ([SendMessageBatch](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_SendMessageBatch.html)), and 100 deliveries a POST for a function URL (the recipe's own batch size, not an AWS limit) | at speed 60 a call per delivery would fall behind; batching what is due keeps each send within 1 s (the latest send was 0.042 s after its planned time, measured, `evidence/main.txt`) | REL05-BP03 for the retries (backoff with jitter) |
 | One file per slot for the bucket (R60) | `--to s3` writes one JSON Lines object per `--slot-min` minutes at `raw/trip-events/dt=<UTC day>/<slot start>-<run id>.jsonl`, sent when the slot's last delivery is due | a lake ingests files, and one PUT per delivery is 2,515 PUTs a run against 110; the 1 s rule applies to the per-delivery targets | course lake layout (raw files by arrival day) |
 | Offline stand-ins and what they do not show (R70) | moto for Kinesis, SQS, S3, DynamoDB, SNS, Lambda and the Scheduler; DuckDB for the `SELECT` and aggregates; Athena-only statements (`MERGE`, `OPTIMIZE`, CTAS `WITH`) only under `@live` | the offline run is free and repeatable. It does not show a stream's or a batching window's delay, IAM refusals, throttling, Lambda's concurrency limit, cold starts, Athena's 10 MB minimum, or what `MERGE`, `OPTIMIZE` and CTAS `WITH` produce | course constraint 5 |
 | What "the deployed system" is in this recipe's own live run (R80) | the records on a 1-shard stream and the slot files in the bucket, read back and counted with the same SQL as offline | the recipe has no pipeline of its own to deploy; your `@live` step reads your deployed tables instead | ours |
-| The live stream is deleted at once (R80) | `scripts/live_run.py stream-up`, the replay, then `stream-down`; the ledger records it so `clean_up.py` deletes it if a run stops halfway | a provisioned shard bills by the hour whether or not anything is sent | course constraint 2 |
+| The live stream is deleted at once (R80) | `scripts/live_run.py stream-up`, the replay, then `stream-down`; the ledger records it so `scripts/clean_up.py` deletes it if a run stops halfway | a provisioned shard bills by the hour whether or not anything is sent | course constraint 2 |
 | Two schedules, the read `CHECK_DELAY_MIN` after the send (R90) | send at `CHECK_CRON`, read at the send time plus `CHECK_DELAY_MIN` (default 90: a data latency of 75 min at p95 plus 15); a read past midnight is refused | a waiting function bills its wait and Lambda stops it at 30 minutes ([timeout](https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html)); a fixed 15 minutes fails every day for a pipeline that merges hourly | Lambda timeout (AWS docs) |
 | A second send of one day changes nothing (R90) | no check that a call is still running; the probe's ids are the same in both sends | the Scheduler delivers at least once; the deployed system keeps one row per event id, so the count stays 20 | L14 (idempotent writes) |
 | The function carries only boto3 code (R90) | the zip holds `live_check.py`, `replay.py` and the probe's 60 deliveries; no Pydantic | the Lambda Python runtime has boto3 and not Pydantic, so the function needs no layer and no build step | ours: smallest deploy |
@@ -77,7 +77,7 @@ itself; use this recipe to feed it and check it.
 | CI offline only (R120) | `.github/workflows/offline.yml` runs `uv run pytest` and `uv run behave` without `@live` and `@eval`, and holds no AWS secret or role | a lease sign-in ends after a few hours; a role for an outside service is not on record as allowed; an `@eval` scenario spends the team's gateway pool | course constraint 4 |
 | Every create recorded (R130) | `scripts/tags.py`: the course tags in each create call, and one line per create, borrow or delete in `state/ledger.jsonl` | clean-up deletes what this recipe created and keeps what was there before; a resource that takes no tags (a schedule) is still on the list | AWS tagging best practices: tag in the create call |
 | The shared bucket and workgroups are deleted last, by one script (R130) | a bare `scripts/lake.py down` lists what it would delete; `scripts/lake.py down --yes` deletes `<PREFIX>-wg`, `<PREFIX>-ctas-wg` and the bucket only when the ledger records them `created`, and refuses while another recipe's objects are left outside `raw/trip-events/` and `athena-results/` | other recipes borrow them; run it only after every recipe that uses them has run its own clean-up | ours |
-| Clean-up deletes only this recipe's files in the shared prefix (R130) | `clean_up.py` deletes the slot files under `raw/trip-events/` whose run id is one this recipe used (a ledger `s3-replay` row, written by `live_run.py run --to s3`, or a folder of `evidence/`) and the probe's files when this ledger deployed the check | other recipes (s3-event-etl, cdc-to-lake, streaming-ingestion) replay into the same prefix; deleting all of it would delete their data | ours |
+| Clean-up deletes only this recipe's files in the shared prefix (R130) | `scripts/clean_up.py` deletes the slot files under `raw/trip-events/` whose run id is one this recipe used (a ledger `s3-replay` row, written by `live_run.py run --to s3`, or a folder of `evidence/`) and the probe's files when this ledger deployed the check | other recipes (s3-event-etl, cdc-to-lake, streaming-ingestion) replay into the same prefix; deleting all of it would delete their data | ours |
 | The DS01 sample as CSV | `sim/source/ds01_sample.csv`, 837 rows, 70 KB | readable in a diff and with no Parquet package; `sim/source/extract_seed.sql` wrote it from the published TLC Parquet file (DuckDB) | ours |
 
 ## Requirements
@@ -130,9 +130,9 @@ pipeline shape. The numbers are this recipe's own.
   to the same topic.
 - **R120** (event) When a commit is pushed, the recipe shall run `uv run pytest` and `uv run behave` without the
   `@live` and `@eval` scenarios in GitHub Actions, with no AWS credentials.
-- **R130** (event) When `clean_up.py --yes` and then `scripts/lake.py down --yes` run, the recipe shall delete every
+- **R130** (event) When `scripts/clean_up.py --yes` and then `scripts/lake.py down --yes` run, the recipe shall delete every
   resource its ledger records `created` and keep every one it records `borrowed`.
-- **R131** (event) When `clean_up.py --yes` runs, the recipe shall delete under `raw/trip-events/` only the files
+- **R131** (event) When `scripts/clean_up.py --yes` runs, the recipe shall delete under `raw/trip-events/` only the files
   whose run id one of its own replays used (or the probe's, when its ledger deployed the check), and keep every other
   file.
 
@@ -222,7 +222,7 @@ uv run python scripts/live_run.py run SIM01 --to s3 --speed 0 --run-id "$RUN_ID"
 
 - **Small run.** The accelerated SIM01 stream replay expects 2,515 deliveries and a passing read-back check.
 - **Idle resource.** One provisioned Kinesis shard costs USD 2.77 (CAD 4.02) for 168 hours, even with no records. This is the AWS bulk price list rate for ca-central-1 over 168 hours (CAD at 1.45 per USD), before storage. The team lease budget is USD 30.
-- **Remove and verify.** Run `uv run python scripts/live_run.py stream-down` immediately after the replay, even if the check fails. With the same `PREFIX`, list with `uv run python clean_up.py`, then run `uv run python clean_up.py --yes`. `aws kinesis describe-stream-summary --region ca-central-1 --stream-name "${PREFIX}-trip-events"` should return `ResourceNotFoundException` after deletion finishes.
+- **Remove and verify.** Run `uv run python scripts/live_run.py stream-down` immediately after the replay, even if the check fails. With the same `PREFIX`, list with `uv run python scripts/clean_up.py`, then run `uv run python scripts/clean_up.py --yes`. `aws kinesis describe-stream-summary --region ca-central-1 --stream-name "${PREFIX}-trip-events"` should return `ResourceNotFoundException` after deletion finishes.
 
 The `@live` scenario checks delivery to and read-back from this recipe's own stream; it does not read your project's
 tables until you replace its Then step. `live_run.py run` ends with `same` when the counts it read back equal the
@@ -295,7 +295,7 @@ is called.
 | Lake bucket and workgroups (`scripts/lake.py`) | `s3:CreateBucket`, `s3:TagResource` (tags in the create call), `s3:PutBucketPublicAccessBlock`, `s3:PutLifecycleConfiguration`, `s3:ListBucket`, `s3:ListBucketVersions`, `s3:DeleteObject`, `s3:DeleteObjectVersion`, `s3:DeleteBucket`; `athena:CreateWorkGroup`, `athena:GetWorkGroup`, `athena:ListWorkGroups`, `athena:DeleteWorkGroup`, `athena:TagResource`; `sts:GetCallerIdentity` |
 | Replay (`sim/replay.py`, `scripts/live_run.py`) | `kinesis:CreateStream`, `kinesis:AddTagsToStream`, `kinesis:DescribeStreamSummary`, `kinesis:PutRecords`, `kinesis:ListShards`, `kinesis:GetShardIterator`, `kinesis:GetRecords`, `kinesis:DeleteStream`; `sqs:GetQueueUrl`, `sqs:SendMessage` (for `--to sqs`); `s3:PutObject`, `s3:GetObject`; `lambda:InvokeFunctionUrl` (for `--to url`) |
 | Daily check (`scripts/check.py`) | `dynamodb:CreateTable`, `dynamodb:DescribeTable`, `dynamodb:TagResource`; `sns:CreateTopic`, `sns:TagResource`, `sns:Subscribe`; `iam:CreateRole`, `iam:TagRole`, `iam:GetRole`, `iam:PutRolePolicy`, `iam:PassRole`; `logs:CreateLogGroup`, `logs:TagResource`, `logs:PutRetentionPolicy`; `lambda:CreateFunction`, `lambda:TagResource`, `lambda:GetFunction`, `lambda:UpdateFunctionCode`, `lambda:UpdateFunctionConfiguration`, `lambda:PutFunctionEventInvokeConfig`, `lambda:InvokeFunction`; `scheduler:CreateScheduleGroup`, `scheduler:TagResource`, `scheduler:CreateSchedule`, `scheduler:UpdateSchedule`; `cloudwatch:PutMetricAlarm`, `cloudwatch:TagResource`, `cloudwatch:DescribeAlarms` |
-| Clean-up and its proof (`clean_up.py`) | `sts:GetCallerIdentity`; the look-ups `kinesis:DescribeStreamSummary`, `scheduler:GetScheduleGroup`, `scheduler:GetSchedule`, `cloudwatch:DescribeAlarms`, `lambda:GetFunction`, `logs:DescribeLogGroups`, `sns:GetTopicAttributes`, `iam:GetRole`, `dynamodb:DescribeTable`, `s3:ListBucket`; the deletes (`kinesis:DeleteStream`, `scheduler:DeleteScheduleGroup`, `scheduler:DeleteSchedule` for schedules in group `default`, `cloudwatch:DeleteAlarms`, `lambda:DeleteFunction`, `logs:DeleteLogGroup`, `sns:DeleteTopic`, `iam:ListRolePolicies`, `iam:DeleteRolePolicy`, `iam:DeleteRole`, `dynamodb:DeleteTable`, `s3:DeleteObject`), and for `--check`: `scheduler:ListSchedules`, `tag:GetResources`, `scheduler:ListScheduleGroups`, `lambda:ListFunctions`, `logs:DescribeLogGroups`, `kinesis:ListStreams`, `dynamodb:ListTables`, `sns:ListTopics`, `iam:ListRoles`, `athena:ListWorkGroups`, `s3:ListAllMyBuckets` |
+| Clean-up and its proof (`scripts/clean_up.py`) | `sts:GetCallerIdentity`; the look-ups `kinesis:DescribeStreamSummary`, `scheduler:GetScheduleGroup`, `scheduler:GetSchedule`, `cloudwatch:DescribeAlarms`, `lambda:GetFunction`, `logs:DescribeLogGroups`, `sns:GetTopicAttributes`, `iam:GetRole`, `dynamodb:DescribeTable`, `s3:ListBucket`; the deletes (`kinesis:DeleteStream`, `scheduler:DeleteScheduleGroup`, `scheduler:DeleteSchedule` for schedules in group `default`, `cloudwatch:DeleteAlarms`, `lambda:DeleteFunction`, `logs:DeleteLogGroup`, `sns:DeleteTopic`, `iam:ListRolePolicies`, `iam:DeleteRolePolicy`, `iam:DeleteRole`, `dynamodb:DeleteTable`, `s3:DeleteObject`), and for `--check`: `scheduler:ListSchedules`, `tag:GetResources`, `scheduler:ListScheduleGroups`, `lambda:ListFunctions`, `logs:DescribeLogGroups`, `kinesis:ListStreams`, `dynamodb:ListTables`, `sns:ListTopics`, `iam:ListRoles`, `athena:ListWorkGroups`, `s3:ListAllMyBuckets` |
 
 You have used EventBridge Scheduler with its role and SNS email subscriptions (Assignment 3), and Lambda with its
 execution role (Assignment 1). Three calls may be refused in your lease; each has a fallback, and the script prints
@@ -304,17 +304,17 @@ execution role (Assignment 1). Three calls may be refused in your lease; each ha
 - `lambda:PutFunctionEventInvokeConfig` refused: `check.py up` goes on, and Lambda's asynchronous retries stay at 2.
   A retried send repeats the probe's ids, so the count stays 20.
 - `scheduler:CreateScheduleGroup` with tags (`scheduler:TagResource`) refused: the three schedules go in group
-  `default`. `clean_up.py` then needs `scheduler:GetSchedule` and `scheduler:DeleteSchedule` to delete them by the
+  `default`. `scripts/clean_up.py` then needs `scheduler:GetSchedule` and `scheduler:DeleteSchedule` to delete them by the
   name prefix `$PREFIX-check-`; if those are refused too, delete the three schedules in the EventBridge Scheduler
-  console and run `clean_up.py --check` again.
-- `tag:GetResources` refused: `clean_up.py --check` lists by name prefix only.
+  console and run `scripts/clean_up.py --check` again.
+- `tag:GetResources` refused: `scripts/clean_up.py --check` lists by name prefix only.
 
-If any other call is refused, the script stops with the AWS error. Run `uv run python clean_up.py` to list what this
-attempt created, then `uv run python clean_up.py --yes` to delete it, before you try again.
+If any other call is refused, the script stops with the AWS error. Run `uv run python scripts/clean_up.py` to list what this
+attempt created, then `uv run python scripts/clean_up.py --yes` to delete it, before you try again.
 
 ## What you should see
 
-One run's output, for example, from [`output/main.txt`](output/main.txt) (account masked; your resource names begin
+One run's output, for example, from [`evidence/main.txt`](evidence/main.txt) (account masked; your resource names begin
 with your own `PREFIX`):
 
 ```text
@@ -331,7 +331,7 @@ and the line ends `same`. At a speed above 0, compare the latest send delay with
 slow network can exceed it, and that is a finding about the replay, not a failed pipeline. At speed 0 every send is
 planned at 0, so "after its planned time" is how long the whole replay took. In the same run the check's day item read
 `run_state` `finished` with `checked_count` 20, the metric took the point 1.0, and the verdict of a date without an
-item published `2026-11-20: no check`. [`output/clean-up.txt`](output/clean-up.txt) shows the bare clean-up listing, the
+item published `2026-11-20: no check`. [`evidence/clean-up.txt`](evidence/clean-up.txt) shows the bare clean-up listing, the
 clean-up with `--yes`, `lake.py down` and the proof: by schedule group, by tag and by name prefix, nothing left, and
 each service asked by name answers "not found".
 
@@ -347,7 +347,7 @@ Prices: USD, ca-central-1, free tier left out. S3, Lambda and DynamoDB rates are
 `436c-student/prices.md` on the course server); Kinesis and CloudWatch rates, which the sheet does not carry, are from
 AWS's public price list files for ca-central-1 (`AmazonKinesis`, `AmazonCloudWatch`), the source the sheet names for
 such rates. CAD at 1.45 per USD, the course's planning rate. 1 GB = 2^30 bytes (the course convention); no rate below is per GB. The units are from the run in
-`output/main.txt` and `output/clean-up.txt` (measured):
+`evidence/main.txt` and `evidence/clean-up.txt` (measured):
 
 | Part | Units in the captured run | USD |
 |---|---|---|
@@ -376,10 +376,13 @@ From the sandbox terminal, in the recipe folder, with the same `PREFIX` the run 
 
 ```bash
 export PREFIX=recipe-yourname
-uv run python clean_up.py                # lists what it would remove; ends "Nothing deleted. Run again with --yes"
-uv run python clean_up.py --yes          # deletes it; every line reads "removed" or "absent"
-uv run python clean_up.py --check        # by schedule group and by name prefix: "0 left" once lake.py down has run
+uv run python scripts/clean_up.py                # lists what it would remove; ends "Nothing deleted. Run again with --yes"
+uv run python scripts/clean_up.py --yes          # deletes it; every line reads "removed" or "absent"
+uv run python scripts/clean_up.py --check        # by schedule group and by name prefix: "0 left" once lake.py down has run
 ```
+
+`bash scripts/teardown.sh` starts the same script with the same options (`teardown.sh` is the name a team repository
+gives its teardown).
 
 Clean-up deletes, hourly parts first: a stream the ledger records `created`, the schedule group (its schedules go
 with it), the alarm, the function, its log group, the topic and its subscriptions, the roles and the run log the

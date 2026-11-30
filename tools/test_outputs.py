@@ -1,4 +1,4 @@
-"""Nothing under any recipe's output/ gives away an account, an endpoint or a key.
+"""Nothing under any recipe's output/ (or evidence/) gives away an account, an endpoint or a key.
 
     python3 -m pytest -q tools/test_outputs.py        # or: uv run --with pytest pytest -q tools/
 
@@ -8,6 +8,7 @@ in code, commits or outputs). It reads files only; it needs no account and no ne
 """
 import pathlib
 import re
+import subprocess
 
 import pytest
 
@@ -57,9 +58,25 @@ TOKENS = {
 }
 
 
+def ignored_by_git(paths: list[pathlib.Path]) -> set[pathlib.Path]:
+    """Those of the paths that git ignores. A recipe whose captures are in evidence/ also writes a run's own files
+    there (evidence/<run id>/, ignored): they are not captures. Nothing when this tree is not a clone (an export)."""
+    if not paths or not (ROOT / ".git").exists():
+        return set()
+    done = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-z", "--stdin"],
+                          input="\0".join(str(p) for p in paths).encode(), capture_output=True)
+    return {pathlib.Path(p) for p in done.stdout.decode().split("\0") if p}
+
+
 def output_files() -> list[pathlib.Path]:
-    return sorted(p for p in ROOT.glob("**/output/**/*")
-                  if p.is_file() and ".venv" not in p.parts and "node_modules" not in p.parts)
+    """Every captured run: the files under output/, and under evidence/ in a recipe that has the team layout."""
+    def under(folder: str) -> list[pathlib.Path]:
+        return [p for p in ROOT.glob(f"**/{folder}/**/*")
+                if p.is_file() and ".venv" not in p.parts and "node_modules" not in p.parts]
+
+    evidence = under("evidence")
+    ignored = ignored_by_git(evidence)
+    return sorted(under("output") + [p for p in evidence if p not in ignored])
 
 
 def findings(text: str) -> list[str]:

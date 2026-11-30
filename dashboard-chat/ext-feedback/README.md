@@ -1,20 +1,36 @@
 # User's verdict on an answer
 
 This extension is not on the proposal page's list of extensions. It records which answers users mark down. It builds on
-`main/`; read the recipe README first.
+the main scenario; read the recipe README first.
+
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/feedback.py` | the verdict on a trace item: `mark` and the report, for a local trace file and for the table `$PREFIX-chat-traces` |
+| `scripts/feedback_run.py` | the commands `mark` and `report`, from your terminal |
+| `features/feedback.feature`, `features/steps/app_steps.py` | the scenarios of R110 to R114 and their steps (the steps file also holds those of the web page) |
+| `tests/test_feedback.py` | the offline tests of the verdict |
+
+Its script also imports `src/config.py` and `src/traces.py` of the main scenario. The trace items it marks are
+written by a run of `scripts/run.py`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
 
 ## What it changes in the main scenario
 
-After step 7, the person who asked can mark the answer `up` or `down`. `feedback.py` stores the verdict and its time
+After step 7, the person who asked can mark the answer `up` or `down`. `src/feedback.py` stores the verdict and its time
 on the trace item of that question (`feedback`, `feedback_at`):
 
 1. In a real run it is one `UpdateItem` on the table `$PREFIX-chat-traces`, with three conditions: the item exists,
    its `user_hash` is that of the user who gives the verdict, and its `expires_at` has not passed.
-2. In a local run the line of that request in `output/traces.jsonl` is rewritten, under the same conditions.
-3. `feedback_run.py report` counts the verdicts and lists the answers marked `down`, each with its question, its SQL
+2. In a local run the line of that request in `evidence/traces.jsonl` is rewritten, under the same conditions.
+3. `scripts/feedback_run.py report` counts the verdicts and lists the answers marked `down`, each with its question, its SQL
    and its reply.
 
-It does not create anything new in AWS, so `clean_up.py` already removes everything it writes: the verdict goes with the
+It does not create anything new in AWS, so `scripts/clean_up.py` already removes everything it writes: the verdict goes with the
 trace table, or with the item when its time to live passes. DynamoDB deletes an expired item within a few days of
 its expiry time, not at that second;
 in between, the item is still in the table, and a verdict for it is refused as if it were gone.
@@ -40,16 +56,16 @@ The scenarios are in `features/feedback.feature`.
   refuse it and leave the trace item as it was.
 - **R112** (complex) Where `ext-feedback` is used, if no trace item has the request id of a verdict, or the item has
   passed its `expires_at`, then the recipe shall refuse the verdict and create no item.
-- **R113** (complex) Where `ext-feedback` is used, when `feedback_run.py report` runs, the recipe shall print the
+- **R113** (complex) Where `ext-feedback` is used, when `scripts/feedback_run.py report` runs, the recipe shall print the
   count of each verdict and, for each answer marked `down`, its question, its SQL and its reply.
 - **R114** (complex) Where `ext-feedback` is used, if the user who gives a verdict is not the user who asked the
   question, then the recipe shall refuse the verdict and leave the trace item as it was.
 
 ## Copy and test in your project
 
-1. Start with [dashboard-chat/main/](../README.md). This extension builds on `main/` and `scripts/` and `ext-feedback/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
+1. Start with the [main scenario of dashboard-chat](../README.md). This extension builds on its settings and its traces and on its own files: [Files of this extension](#files-of-this-extension) names them. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use).
 2. Use the existing CLI trace store. The vote updates the item's feedback field and uses the same trace key.
-3. Pass the question's trace ID from your UI to `feedback.py` and use the report to check that a down vote can be found again. Run the offline check below on the original fixture before changing your inputs.
+3. Pass the question's trace ID from your UI to `src/feedback.py` and use the report to check that a down vote can be found again. Run the offline check below on the original fixture before changing your inputs.
 
 ## Run it
 
@@ -57,16 +73,16 @@ On your laptop, in `dashboard-chat`, offline. The first command prints one line 
 replace `REQUEST-ID` with one of them:
 
 ```bash
-uv run python -m main.run --target local --model stub
-uv run python ext-feedback/feedback_run.py mark REQUEST-ID down
-uv run python ext-feedback/feedback_run.py report
+uv run python scripts/run.py --target local --model stub
+uv run python scripts/feedback_run.py mark REQUEST-ID down
+uv run python scripts/feedback_run.py report
 ```
 
-`mark` gives the verdict as customer `c-0007`, the default asker of `main/run.py`; `--user` names another. Against your team sandbox, after a run with `--target aws` (same `PREFIX` and credentials):
+`mark` gives the verdict as customer `c-0007`, the default asker of `scripts/run.py`; `--user` names another. Against your team sandbox, after a run with `--target aws` (same `PREFIX` and credentials):
 
 ```bash
-uv run python ext-feedback/feedback_run.py --target aws mark REQUEST-ID down
-uv run python ext-feedback/feedback_run.py --target aws report
+uv run python scripts/feedback_run.py --target aws mark REQUEST-ID down
+uv run python scripts/feedback_run.py --target aws report
 ```
 
 ## What you should see
@@ -81,8 +97,8 @@ uv run python ext-feedback/feedback_run.py --target aws report
 ```
 
 A verdict for a request id that has no trace item, for another user's answer, for an item past its expiry time, or
-a verdict other than `up` and `down`, prints `not stored: ...` and exits with code 1. A run against a course sandbox on 2026-11-14, after `main/run.py --target aws`, is in
-`../output/feedback-aws.txt`: `mark` stored the verdict on the trace item and `report` counted 6 answers, 1 marked
+a verdict other than `up` and `down`, prints `not stored: ...` and exits with code 1. A run against a course sandbox on 2026-11-14, after `scripts/run.py --target aws`, is in
+`../evidence/feedback-aws.txt`: `mark` stored the verdict on the trace item and `report` counted 6 answers, 1 marked
 down.
 
 ## Cost
@@ -93,5 +109,5 @@ One verdict is one DynamoDB write (0.6875 USD per million write request units in
 ## Adapt it
 
 In a dashboard, put two buttons under the reply and call `DynamoFeedback(...).mark(request_id, "up", user_id)` or
-`"down"` from their handlers, with the id of the signed-in user; `main.chat.answer` returns the `request_id`. Tell your users that their verdicts are stored
+`"down"` from their handlers, with the id of the signed-in user; `chat.answer` (`src/chat.py`) returns the `request_id`. Tell your users that their verdicts are stored
 with their questions. Copy the questions marked `down` into your eval set with the answer you expected.

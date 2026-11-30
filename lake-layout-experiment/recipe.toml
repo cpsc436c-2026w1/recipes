@@ -9,7 +9,7 @@ lectures = ["L2", "L10", "L11"]
 core = ["Athena", "S3", "Parquet", "Iceberg", "DuckDB", "Lambda"]
 secondary = ["Glue Data Catalog", "boto3"]
 region = "ca-central-1"
-cost_one_run = "measured 2026-11-23 (sizes 1, 8 and 32 copies): Athena 0.33 USD and Lambda 0.0035 USD for the run that is the result, under 0.67 USD (0.97 CAD) for both runs with S3 (output/live.txt); before the run, computed from the course price sheet (ca-central-1, 2026-11-18) at the assumed sizes 1, 4 and 16 copies: about 0.52 USD (0.76 CAD) estimated, at most 2.19 USD (3.18 CAD); MAX_USD (default 2.00) bounds the Athena part before the final tables are built"
+cost_one_run = "measured 2026-11-23 (sizes 1, 8 and 32 copies): Athena 0.33 USD and Lambda 0.0035 USD for the run that is the result, under 0.67 USD (0.97 CAD) for both runs with S3 (evidence/live.txt); before the run, computed from the course price sheet (ca-central-1, 2026-11-18) at the assumed sizes 1, 4 and 16 copies: about 0.52 USD (0.76 CAD) estimated, at most 2.19 USD (3.18 CAD); MAX_USD (default 2.00) bounds the Athena part before the final tables are built"
 summary = "A layout experiment that is valid on a small table: grow it until Athena's 10 MB minimum stops hiding the difference, keep every run, and read medians with their IQR and cost per 1,000 queries from one SQL file"
 
 [[practices]]
@@ -29,19 +29,19 @@ name = "Compare engines with the same clock at the caller, service times beside 
 source = "Athena QueryExecutionStatistics; L2 (Lambda REPORT lines, cold starts)"
 
 [instruments]
-files = ["layout.py", "experiment.py", "backends.py", "store.py", "summary.sql", "duckdb_fn/handler.py", "function.py", "report_lines.py", "experiments/lake-layout.md"]
+files = ["scripts/layout.py", "scripts/experiment.py", "scripts/backends.py", "scripts/store.py", "scripts/summary.sql", "src/handler.py", "scripts/function.py", "scripts/report_lines.py", "experiments/lake-layout.md"]
 
 [validates]
 command = "uv run pytest -q && uv run behave"
-shows = "the growth rule and spend bound pick the sizes, the statements carry the layouts' properties, every run is stored with its billed MB and exclusion, and summary.sql gives medians, IQR overlap marks and costs"
+shows = "the growth rule and spend bound pick the sizes, the statements carry the layouts' properties, every run is stored with its billed MB and exclusion, and scripts/summary.sql gives medians, IQR overlap marks and costs"
 
 [commands]
 setup = "uv sync"
 test = "uv run pytest -q"
 scenarios = "uv run behave"
-run = "uv run python experiment.py build && uv run python experiment.py run && uv run python experiment.py summary"
-run_offline = "uv run python experiment.py build --offline && uv run python experiment.py run --offline && uv run python experiment.py summary --offline"
-clean = "uv run python clean_up.py --yes"
+run = "uv run python scripts/experiment.py build && uv run python scripts/experiment.py run && uv run python scripts/experiment.py summary"
+run_offline = "uv run python scripts/experiment.py build --offline && uv run python scripts/experiment.py run --offline && uv run python scripts/experiment.py summary --offline"
+clean = "uv run python scripts/clean_up.py --yes"
 
 [env]
 PREFIX = "first part of every AWS resource name; default recipe"

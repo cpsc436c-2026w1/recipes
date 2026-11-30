@@ -3,20 +3,38 @@
 > ⚠️ Run dry runs on your laptop and AWS commands in a sandbox terminal. The scripts are in your clone; DynamoDB is
 > a service AWS runs.
 
-`bash ext-vector-search/run.sh` ends by deleting the whole recipe (`clean_up.sh`), its tables and the vector index
-with them. With `KEEP=1` it keeps everything, and you run `bash clean_up.sh` (it lists what it would delete), then `bash clean_up.sh --yes` yourself when you are done.
+`bash scripts/run_vector_search.sh` ends by deleting the whole recipe (`scripts/clean_up.sh`), its tables and the vector index
+with them. With `KEEP=1` it keeps everything, and you run `bash scripts/clean_up.sh` (it lists what it would delete), then `bash scripts/clean_up.sh --yes` yourself when you are done.
 
 Extension of the [dynamodb recipe](../README.md). Riders write short messages about their trips: a lost phone, a
 driver at the wrong corner, a fare above the quote. Support staff want the messages that mean the same as a new one,
 whatever words they use, and often only for some trips (a fare range, a few pickup zones). The trips are already in
 DynamoDB, so the vectors and the search stay there too.
 
-## What it changes in main/
+## Files of this extension
 
-- Run `main/run.sh` first with `KEEP=1`. The extension does not change it.
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `scripts/run_vector_search.sh` | the run, from your terminal: adds the vector index, writes the messages and their vectors, searches |
+| `scripts/vectors.py` | what the run starts for the vectors: makes them through the course LLM gateway, writes the values of each call, adds up the bytes and their price |
+| `sim/messages.json` | the riders' messages and the two questions, written for the recipe |
+| `sim/vectors.json` | their vectors, made through the course LLM gateway on 2026-11-21 |
+| `features/vector_search.feature`, `features/steps/vector_steps.py`, `features/steps/run_steps.py` | the scenarios of R70 to R76 and their steps (`run_steps.py` also serves the other features) |
+| `tests/test_dry_run.py` | the offline tests: the order of the commands, and that the shipped vectors match the messages (the file also holds the other scenarios' tests) |
+
+Its script also reads `scripts/lib.sh` of the main scenario, and without `KEEP=1` it ends by starting
+`scripts/clean_up.sh`. `scripts/vectors.py` imports no other file of the recipe.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
+## What it changes in the main scenario
+
+- Run `scripts/run.sh` first with `KEEP=1`. The extension does not change it.
 - Each of the 50 trips gets two attributes: `message`, the rider's message, and `message_vector`, its vector.
 - `$PREFIX-trips` gets a vector index, `trip-messages`, added with `update-table`. The table and its other index
-  stay as `main/` made them, and `clean_up.sh` removes the index with the table.
+  stay as the main scenario made them, and `scripts/clean_up.sh` removes the index with the table.
 
 Words used here. An **embedding model** turns a text into a **vector** (an embedding): a list of numbers, here 1,024,
 such that texts with similar meaning get vectors that are close. A **vector index** keeps the vectors of a table's
@@ -47,7 +65,7 @@ that match a condition while the index is searched.
 | filters (R74) | `pickup_zone` (String) and `fare_quote` (Number) as inline filters; no vector index partition key | a search can filter only on the attributes the index declares as `INLINE_FILTER` in its `SearchSchema` (and in `AttributeDefinitions`), at most 18, chosen when the index is created: decide them before you build it. On them, `=`, `<>` and `IN` work on String, Number and Binary attributes, `<`, `<=`, `>`, `>=` and `BETWEEN` on Number attributes only, with `attribute_exists`, `attribute_not_exists`, `AND`, `OR` and `NOT`. A partition key accepts only `=`, so a search with a partition key covers one zone, and a question over two zones would be two searches. A partition key fits a value every search names, such as a team or a tenant. It is not an access boundary: anyone allowed `SearchVectors` on the index can search every value. The filter applies during the search, so the search still returns up to 5 matching trips; a filter applied to the results afterwards can return fewer | [SearchConditionExpression reference](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchFilterReference.html); [quotas, vector indexes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ServiceQuotas.html) |
 | embeddings (R72) | `qwen3-embedding-0.6b` through the course LLM gateway with your own course token; the same vectors shipped in `vectors.json` | DynamoDB stores and searches vectors; it does not make them. The query and the stored vectors must come from the same model and have the dimensions of the index (the dimensions are fixed when the index is created, at most 4,096). The shipped file lets the extension run in CloudShell without a token | course constraint (model calls through the course LLM gateway, `KB_MCP_TOKEN`); developer guide, "Generating vector embeddings" |
 | distance and projection | cosine distance; projection `ALL`; each search returns `trip_id`, `pickup_zone`, `fare_quote` and `message`, not the vector | the gateway's vectors have length 1 (measured on 2026-11-21), and cosine ignores length. A search does not return the vector unless asked; returning it, or a larger projection, adds bytes. For a large table, project only what the app reads from the results | developer guide, "Generating vector embeddings" and [Storage considerations](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchStorage.html) |
-| writes (R73) | one `update-item` per trip with `--return-consumed-capacity INDEXES` | `INDEXES` is the level at which a write reports `VectorWriteRequestBytes`. An update keeps the status, driver and fare that `main/` gave the trip; a batch Put would replace the item | [Monitoring vector index capacity](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchMonitoring.html) |
+| writes (R73) | one `update-item` per trip with `--return-consumed-capacity INDEXES` | `INDEXES` is the level at which a write reports `VectorWriteRequestBytes`. An update keeps the status, driver and fare that the main scenario gave the trip; a batch Put would replace the item | [Monitoring vector index capacity](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchMonitoring.html) |
 | cost (R76) | the run prints the bytes DynamoDB reported and multiplies them by the ca-central-1 prices, each request billed at 1 KB at least, with 1 GB = 2^30 bytes | vector writes and searches are billed in bytes, separately from read and write units. AWS says not to estimate the bill from the number of dimensions: measure the bytes of a sample of your own data. "All size measurements in DynamoDB" are binary, so a GB is 2^30 bytes | same page, "Per-request metering minimum"; [quotas](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ServiceQuotas.html); AWS bulk price list, ca-central-1 |
 | AWS CLI (R75) | the run stops before it changes anything when the CLI does not know `search-vectors` | the command needs AWS CLI v2 2.36.16 or later. The pip package `awscli` (version 1, 1.46.3 on 2026-11-21) does not have it | developer guide, "Filtering with SearchConditionExpression" |
 | throughput | the table's maximum of 100 write units per second (`MAX_UNITS`) also bounds the vector writes; the vector index does not take a throughput setting of its own | every vector write is a write to the table. Each search is billed: a loop that searches without end bills about 30 KB per search, about 0.06 USD a million (30,208 bytes per search measured on an index of 50 items, 2026-11-21) | [on-demand maximum throughput](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode-max-throughput.html); the vector index parameters of `update-table` do not include a throughput field |
@@ -63,7 +81,7 @@ The scenarios are in `features/vector_search.feature`.
 - **R71** (complex) Where `ext-vector-search` is used, when the vector index is not `ACTIVE`, the recipe shall wait
   for it before it writes a vector or searches.
 - **R72** (complex) Where `ext-vector-search` is used, when no course token is set, the recipe shall load the vectors
-  of `ext-vector-search/vectors.json` without a call to the course LLM gateway.
+  of `sim/vectors.json` without a call to the course LLM gateway.
 - **R73** (complex) Where `ext-vector-search` is used, when it writes a trip's message and vector, the recipe shall
   ask for the consumed capacity of every index and print the vector write bytes.
 - **R74** (complex) Where `ext-vector-search` is used, when it searches with a filter, the recipe shall send
@@ -75,15 +93,15 @@ The scenarios are in `features/vector_search.feature`.
 
 ## Copy and test in your project
 
-Start with [dynamodb](../README.md). This extension builds on `main/` and `lib.sh` and `ext-vector-search/`. Its clean-up is the recipe's `clean_up.sh`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `run.sh`, `vectors.py` and the JSON fixtures.
+Start with [dynamodb](../README.md). This extension builds on the main scenario (`scripts/run.sh`), on `scripts/lib.sh` and on its own files: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.sh`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are `scripts/run_vector_search.sh`, `scripts/vectors.py` and the JSON fixtures in `sim/`.
 
 The AWS path uses the trips table and creates its vector index. Swap in your message text and query vector. Check that the similar messages rank above unrelated ones.
 
 ## Run it
 
-Run by us on 2026-11-21 in a course sandbox, with a course staff role (`../output/ext-vector-search.txt`); a run with
+Run by us on 2026-11-21 in a course sandbox, with a course staff role (`../evidence/ext-vector-search.txt`); a run with
 the student role is still to be done (not yet run with the student role). The extension calls `dynamodb:UpdateTable`,
-`dynamodb:DescribeTable`, `dynamodb:UpdateItem` and `dynamodb:SearchVectors`; `main/` adds `dynamodb:CreateTable` and
+`dynamodb:DescribeTable`, `dynamodb:UpdateItem` and `dynamodb:SearchVectors`; the main scenario adds `dynamodb:CreateTable` and
 `dynamodb:BatchWriteItem`, and the clean-up `dynamodb:DeleteTable` and `dynamodb:ListTables` (the recipe README,
 [AWS permissions](../README.md#aws-permissions), has the full list): check that your team's role allows them before
 you run. The vectors in `vectors.json` were made through the course LLM gateway the same
@@ -101,17 +119,17 @@ From your sandbox terminal in `dynamodb`, use your own name in place of `ana`. T
 
 ```bash
 export PREFIX=recipe-ana AWS_REGION=ca-central-1
-KEEP=1 bash main/run.sh                       # first, once: the trips table stays
-DRY=1 bash ext-vector-search/run.sh           # prints every command, runs nothing
-bash ext-vector-search/run.sh                 # runs the seven steps, then cleans up the whole recipe
+KEEP=1 bash scripts/run.sh                        # first, once: the trips table stays
+DRY=1 bash scripts/run_vector_search.sh           # prints every command, runs nothing
+bash scripts/run_vector_search.sh                 # runs the seven steps, then cleans up the whole recipe
 ```
 
-A run without `KEEP=1` ends with clean-up. Otherwise, run `bash clean_up.sh` (it lists what it would delete), then `bash clean_up.sh --yes` in the same terminal with the same
+A run without `KEEP=1` ends with clean-up. Otherwise, run `bash scripts/clean_up.sh` (it lists what it would delete), then `bash scripts/clean_up.sh --yes` in the same terminal with the same
 `PREFIX`: deleting `$PREFIX-trips` also deletes its vector index. Cost: see below.
 
 ## What you should see
 
-Captured: [../output/ext-vector-search.txt](../output/ext-vector-search.txt) (2026-11-21, run with `KEEP=1`). Step 1
+Captured: [../evidence/ext-vector-search.txt](../evidence/ext-vector-search.txt) (2026-11-21, run with `KEEP=1`). Step 1
 prints `dimensions: 1024`. In step 2 the index was `CREATING`, then backfilling from 33 s, and `ACTIVE` after 514 s,
 for a table of 50 small items. The first search succeeded at once. In step 3 each write used 5.0 write units and
 4,203 to 4,263 vector write bytes.
@@ -177,8 +195,8 @@ storage and 125% on requests", and the table's own Standard-IA prices are on the
 
 ## Clean up
 
-The captured run used `KEEP=1`; the clean-up was run separately the same day with `bash clean_up.sh` (it lists what it would delete), then `bash clean_up.sh --yes` and its output is
-at the end of [../output/ext-vector-search.txt](../output/ext-vector-search.txt), under "== Clean up". To check that the
+The captured run used `KEEP=1`; the clean-up was run separately the same day with `bash scripts/clean_up.sh` (it lists what it would delete), then `bash scripts/clean_up.sh --yes` and its output is
+at the end of [../evidence/ext-vector-search.txt](../evidence/ext-vector-search.txt), under "== Clean up". To check that the
 table and its index are gone:
 
 ```bash

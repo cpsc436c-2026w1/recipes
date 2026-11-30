@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 
 import routing_eval
-from main.app import MisrouteLog
-from main.config import Settings
-from main.run import make_models
+from app import MisrouteLog
+from config import Settings
+from run import make_models
 
 HERE = Path(routing_eval.__file__).resolve().parent
 ROOT = HERE.parent
@@ -20,7 +20,7 @@ ROOT = HERE.parent
 
 @pytest.fixture
 def result(tmp_path):
-    models = make_models("stub", Settings(), stub_file=HERE / "stub_replies.json")
+    models = make_models("stub", Settings(), stub_file=ROOT / "sim" / "stub_replies_eval.json")
     return routing_eval.run_eval(routing_eval.load(HERE / "labelled.jsonl"), models,
                                  MisrouteLog(tmp_path / "m.jsonl"))
 
@@ -44,16 +44,16 @@ def test_large_model_calls_on_out_of_scope_requests_are_counted_by_the_hand_labe
 
 
 def test_every_labelled_request_has_a_stub_label():
-    stub = json.loads((HERE / "stub_replies.json").read_text())["router"]
+    stub = json.loads((ROOT / "sim" / "stub_replies_eval.json").read_text())["router"]
     assert {r["text"] for r in routing_eval.load(HERE / "labelled.jsonl")} == set(stub)
 
 
 def test_report_and_gate(tmp_path):
     out = tmp_path / "eval.md"
-    ok = subprocess.run([sys.executable, "ext-eval/routing_eval.py", "--out", str(out), "--min-accuracy", "0.8"],
+    ok = subprocess.run([sys.executable, "evals/routing_eval.py", "--out", str(out), "--min-accuracy", "0.8"],
                         cwd=ROOT, capture_output=True, text=True)
     assert ok.returncode == 0, ok.stderr
     assert "| routed |" in out.read_text() and "Label accuracy: 0.88" in out.read_text()
-    fail = subprocess.run([sys.executable, "ext-eval/routing_eval.py", "--out", str(out), "--min-accuracy", "0.95"],
+    fail = subprocess.run([sys.executable, "evals/routing_eval.py", "--out", str(out), "--min-accuracy", "0.95"],
                           cwd=ROOT, capture_output=True, text=True)
     assert fail.returncode == 1 and "FAIL" in fail.stdout

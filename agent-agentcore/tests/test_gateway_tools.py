@@ -5,12 +5,12 @@ import boto3
 import httpx
 import pytest
 
-from main.agent import run_request
-from main.contracts import TOOLS
-from main.gateway_tools import GatewayLibrary, GatewaySigV4
-from main.invoke import SESSION_ID_CHARS, ask_person, conversation
-from main.model import StubModel
-from main.request_key import request_key
+from agent import run_request
+from contracts import TOOLS
+from gateway_tools import GatewayLibrary, GatewaySigV4
+from invoke import SESSION_ID_CHARS, ask_person, conversation
+from model import StubModel
+from request_key import request_key
 from tests.fakes import FakeGatewayClient
 
 REQUEST = "Which is shorter, Dune or Emma? Place a hold on the shorter one for me."

@@ -1,7 +1,7 @@
 """The folder as a student gets it: recipe.toml, the commands the README names, and what a run leaves behind.
 
 Offline: every command here runs on the stub or a local stand-in, in a copy of this folder under a temporary
-directory, so the captured runs in output/ are not touched. The checks do not read anything outside this folder
+directory, so the captured runs in evidence/ are not touched. The checks do not read anything outside this folder
 (a student copies one folder).
 """
 
@@ -96,8 +96,7 @@ def test_every_command_in_the_readmes_names_a_file_in_the_folder():
     assert commands, "no `uv run python` command found in README.md"
     for readme, line in commands:
         target = re.search(r"uv run python (?:-m )?(\S+)", line).group(1)
-        base = ROOT / "ext-deploy" if readme.startswith("ext-deploy") else ROOT
-        assert _target(base, line, target).exists(), f"{readme}: `{line}` names {target}, which is not in the folder"
+        assert _target(ROOT, line, target).exists(), f"{readme}: `{line}` names {target}, which is not in the folder"
     # The commands this test file runs offline are commands the READMEs give.
     given = " ".join(line for _, line in commands)
     for argv in README_GIVES:
@@ -106,13 +105,13 @@ def test_every_command_in_the_readmes_names_a_file_in_the_folder():
 
 # --- this recipe ---
 RUN_PRODUCTS = ()                                          # main creates nothing; ext-deploy states its own
-README_GIVES = [["main/call_gateway.py"], ["tests/local_run.py"]]
+README_GIVES = [["scripts/call_gateway.py"], ["scripts/local_run.py"]]
 
 
 def test_the_client_without_the_environment_stops_before_any_call(tmp_path):
     copy = fresh_copy(tmp_path)
     before = inventory(copy)
-    done = python(copy, "main/call_gateway.py")
+    done = python(copy, "scripts/call_gateway.py")
     assert done.returncode != 0 and "Set COURSE_GATEWAY_URL and KB_MCP_TOKEN" in done.stderr
     assert "Traceback" not in done.stderr
     assert inventory(copy) == before
@@ -123,7 +122,7 @@ def test_the_local_run_of_the_gateway_runs_twice_and_leaves_nothing(tmp_path):
     copy = fresh_copy(tmp_path)
     before = inventory(copy)
     for _ in range(2):
-        done = python(copy / "ext-deploy", "tests/local_run.py", env=clean_env(PYTHONPATH=str(copy / "ext-deploy" / "src")))
+        done = python(copy, "scripts/local_run.py", env=clean_env(PYTHONPATH=str(copy / "src" / "model-gateway" / "src")))
         assert done.returncode == 0, done.stdout[-1500:] + done.stderr[-1500:]
         assert "budget_exhausted" in done.stdout
     assert inventory(copy) == before

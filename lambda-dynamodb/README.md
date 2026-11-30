@@ -2,7 +2,7 @@
 
 ## What you build
 
-A Lambda function that runs [main/handler.py](main/handler.py) behind a public HTTPS address, with a role that may do
+A Lambda function that runs [src/handler.py](src/handler.py) behind a public HTTPS address, with a role that may do
 only what the handler does. You call it with `curl` the way an app would, and read what each call was billed.
 
 ## Use it when
@@ -20,7 +20,7 @@ Words used here. A **Lambda function** is code that AWS runs on each request and
 of configured memory. Its **role** (an IAM role; IAM is AWS Identity and Access Management) says what the code may do
 in your account. A **function URL** is an HTTPS address for the function.
 
-`main/run.sh` does these steps in your sandbox (L2–L3, L12); "Run it" has the commands:
+`scripts/run.sh` does these steps in your sandbox (L2–L3, L12); "Run it" has the commands:
 
 1. Run the handler in your terminal first, against your tables (Python and boto3, the AWS library for Python). The
    scripts set `AWS_DEFAULT_REGION` to the Region of `AWS_REGION`, because boto3 reads the first and the AWS CLI the
@@ -82,7 +82,7 @@ from 220.
 When you change what the recipe does, change the requirement and its scenario with it:
 Run `python3 tools/check_requirements.py` from the repo root to check that they match. The check fails when they do not match.
 
-**API** (`main/handler.py`)
+**API** (`src/handler.py`)
 
 - **R10** (event) When a caller sends the action `get` with a trip id, the recipe shall return HTTP 200 with the
   trip and the read units of the read.
@@ -102,19 +102,19 @@ Run `python3 tools/check_requirements.py` from the repo root to check that they 
   shall answer HTTP 400 without a call to DynamoDB.
 - **R18** (ubiquitous) The recipe shall return a DynamoDB number as a JSON number.
 
-**Deploying the API** (`main/run.sh`)
+**Deploying the API** (`scripts/run.sh`)
 
-- **R20** (event) When `main/run.sh` runs, the recipe shall create the function `$PREFIX-api` from `main/handler.py`
+- **R20** (event) When `scripts/run.sh` runs, the recipe shall create the function `$PREFIX-api` from `src/handler.py`
   with Python 3.12 on arm64, 128 MB of memory and a timeout of 10 seconds.
 - **R21** (ubiquitous) The recipe shall let the function read and update its three tables and write its own log
   group, and nothing else.
-- **R22** (event) When `main/run.sh` creates the function URL, the recipe shall let a caller without AWS credentials
+- **R22** (event) When `scripts/run.sh` creates the function URL, the recipe shall let a caller without AWS credentials
   call the function only through that URL.
 - **R23** (event) When the URL is up, the recipe shall send it the five requests of an app: a trip, a rider's
   history, a claim, an accept, an unknown action.
 - **R24** (event) When the five requests are sent, the recipe shall print the `REPORT` lines of the function's log
   group.
-- **R25** (event) When `main/run.sh` ends without `KEEP=1`, the recipe shall remove the URL, the function, its log
+- **R25** (event) When `scripts/run.sh` ends without `KEEP=1`, the recipe shall remove the URL, the function, its log
   group and its role, the URL first.
 - **R26** (optional) Where `KEEP=1` is set, the recipe shall leave the API in place and print the clean-up command.
 - **R27** (optional) Where `ROLE_ARN` is set, the recipe shall run the function as that role.
@@ -122,9 +122,9 @@ Run `python3 tools/check_requirements.py` from the repo root to check that they 
 
 **Second run**
 
-- **R30** (event) When `main/run.sh` runs and the function of an earlier run exists, the recipe shall replace the
+- **R30** (event) When `scripts/run.sh` runs and the function of an earlier run exists, the recipe shall replace the
   function's code.
-- **R31** (event) When `main/run.sh` runs and the function of an earlier run exists, the recipe shall keep its role,
+- **R31** (event) When `scripts/run.sh` runs and the function of an earlier run exists, the recipe shall keep its role,
   its URL and its two permissions.
 - **R32** (unwanted) If Lambda refuses a create because another change to the function is in progress, then the
   recipe shall try again 5 seconds later, in at most 6 attempts, and stop with Lambda's error after the 6th.
@@ -139,7 +139,7 @@ Run `python3 tools/check_requirements.py` from the repo root to check that they 
   recipe shall print that error and exit with code 1.
 - **R42** (event) When a script runs with `DRY=1`, the recipe shall print its commands, also the five requests to
   the URL with `<url>` in its place, without a call to AWS or to the URL.
-- **R43** (event) When `main/run.sh` starts, the recipe shall run the handler in the terminal against the tables
+- **R43** (event) When `scripts/run.sh` starts, the recipe shall run the handler in the terminal against the tables
   of the dynamodb recipe before it creates anything.
 
 **Course constraints**
@@ -151,11 +151,11 @@ Run `python3 tools/check_requirements.py` from the repo root to check that they 
 
 **Clean-up**
 
-- **R60** (event) When `clean_up.sh --yes` runs, the recipe shall delete the URL, the function, its log group, the role's
+- **R60** (event) When `scripts/clean_up.sh --yes` runs, the recipe shall delete the URL, the function, its log group, the role's
   policy and the role of this `PREFIX`, the URL first.
-- **R61** (unwanted) If AWS refuses a delete of `clean_up.sh`, then the recipe shall exit with code 1 after it has
+- **R61** (unwanted) If AWS refuses a delete of `scripts/clean_up.sh`, then the recipe shall exit with code 1 after it has
   tried every other delete and printed `FAILED` for the refused one.
-- **R62** (event) When `clean_up.sh --yes` runs and AWS answers "not found" for a delete, the recipe shall report that
+- **R62** (event) When `scripts/clean_up.sh --yes` runs and AWS answers "not found" for a delete, the recipe shall report that
   part as already gone, not as a failure.
 - **R63** (unwanted) If the function, the log group or the role of this `PREFIX` is still there after the deletes,
   then the recipe shall print `FAILED: still there` with its name and exit with code 1.
@@ -191,19 +191,19 @@ Run `python3 tools/check_requirements.py` from the repo root to check that they 
 ### Where each part runs
 
 "Laptop" is your own machine. "Sandbox terminal" is a terminal signed in to your team sandbox: AWS CloudShell, or
-your laptop with AWS CLI v2, Python 3 and boto3. One file of this recipe runs inside AWS: `main/handler.py`, in
+your laptop with AWS CLI v2, Python 3 and boto3. One file of this recipe runs inside AWS: `src/handler.py`, in
 Lambda. Everything else runs in your terminal and sends requests.
 
 | Part | Files | Laptop, offline | Sandbox terminal | Runs in AWS |
 |---|---|---|---|---|
-| Handler | `main/handler.py` | in the tests and scenarios, against moto | step 1 of `main/run.sh` runs it in your terminal against your tables | yes: Lambda runs this file, zipped as `handler.py`, for the direct call in step 5 and each request to the function URL in step 8 |
-| Deploying | `main/run.sh`, `lib.sh` | `DRY=1` prints the commands | yes: it creates the role, the function and the URL, and calls the URL with `curl` | no |
-| Redeploy | `ext-redeploy/run.sh` | `DRY=1` | yes: it uploads the handler again | no |
-| Logs and metrics | `ext-metrics/run.sh` | `DRY=1` | yes: it reads CloudWatch | no |
-| Dashboard page | `ext-dashboard-page/` | the tests and scenarios against moto, the page in headless Chromium; `DRY=1` | yes: `run.sh` deploys, loads the counts, opens and closes the URL; `serve_local.py` shows the page | yes: `page.py` behind its URL, and in the lake variant `refresh.py` every hour |
-| Read path | `ext-read-path/` | the tests and scenarios against a fake URL; `DRY=1` | yes: `run.sh` calls the URL with `curl` and reads the `REPORT` lines | no: it calls `main/handler.py` |
-| Clean-up of the extensions | `clean_up.py` | the tests against moto | yes, with the `PREFIX` of the run | no |
-| Clean-up | `clean_up.sh` | `DRY=1` | yes, with the `PREFIX` of the run | no |
+| Handler | `src/handler.py` | in the tests and scenarios, against moto | step 1 of `scripts/run.sh` runs it in your terminal against your tables | yes: Lambda runs this file, zipped as `handler.py`, for the direct call in step 5 and each request to the function URL in step 8 |
+| Deploying | `scripts/run.sh`, `scripts/lib.sh` | `DRY=1` prints the commands | yes: it creates the role, the function and the URL, and calls the URL with `curl` | no |
+| Redeploy | `scripts/run_redeploy.sh` | `DRY=1` | yes: it uploads the handler again | no |
+| Logs and metrics | `scripts/run_metrics.sh` | `DRY=1` | yes: it reads CloudWatch | no |
+| Dashboard page | `scripts/run_dashboard_page.sh`, `scripts/deploy.py`, `scripts/bench.py`, `sim/load_counts.py`, `sim/serve_local.py`, `src/page.py`, `src/page.html`, `src/slots.py`, `src/refresh.py` | the tests and scenarios against moto, the page in headless Chromium; `DRY=1` | yes: `run_dashboard_page.sh` deploys, loads the counts, opens and closes the URL; `serve_local.py` shows the page | yes: `page.py` behind its URL, and in the lake variant `refresh.py` every hour |
+| Read path | `scripts/run_read_path.sh`, `scripts/read_path.py`, `scripts/report_lines.py`, `scripts/summary.sql`, `scripts/variants.toml`, `sim/writer.py` | the tests and scenarios against a fake URL; `DRY=1` | yes: `run_read_path.sh` calls the URL with `curl` and reads the `REPORT` lines | no: it calls `src/handler.py` |
+| Clean-up of the extensions | `scripts/clean_up.py` (`scripts/teardown.sh` starts it) | the tests against moto | yes, with the `PREFIX` of the run | no |
+| Clean-up | `scripts/clean_up.sh` | `DRY=1` | yes, with the `PREFIX` of the run | no |
 | Tables | `../dynamodb/` | that recipe's dry run | that recipe's scripts, with `KEEP=1` | no: DynamoDB is a service AWS runs |
 | Tests and scenarios | `tests/`, `features/` | yes, and in CI | never against AWS | no |
 
@@ -221,7 +221,7 @@ Your sign-in needs these IAM actions to run the scripts and the clean-up. The ro
 |---|---|
 | Main scenario and clean-up | `dynamodb:DescribeTable`, `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:UpdateItem`, `iam:CreateRole`, `iam:DeleteRole`, `iam:DeleteRolePolicy`, `iam:ListRoles`, `iam:PassRole`, `iam:PutRolePolicy`, `lambda:AddPermission`, `lambda:CreateFunction`, `lambda:CreateFunctionUrlConfig`, `lambda:DeleteFunction`, `lambda:DeleteFunctionUrlConfig`, `lambda:GetFunction`, `lambda:GetFunctionUrlConfig`, `lambda:InvokeFunction`, `lambda:ListFunctions`, `lambda:UpdateFunctionCode`, `logs:CreateLogGroup`, `logs:DeleteLogGroup`, `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:PutRetentionPolicy` |
 | `ext-metrics/` adds | `cloudwatch:GetMetricStatistics` |
-| `ext-dashboard-page/` adds, with `clean_up.py` (recorded by `tests/test_dashboard_page.py::test_operations_the_extension_calls`; a second run adds the two updates, tags and `PassRole` go with the creates) | `athena:CreateWorkGroup`, `athena:ListWorkGroups`, `dynamodb:CreateTable`, `dynamodb:DeleteTable`, `dynamodb:DescribeTable`, `dynamodb:ListTables`, `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:TagResource`, `iam:CreateRole`, `iam:DeleteRole`, `iam:DeleteRolePolicy`, `iam:GetRole`, `iam:ListRolePolicies`, `iam:ListRoles`, `iam:PassRole`, `iam:PutRolePolicy`, `iam:TagRole`, `lambda:AddPermission`, `lambda:CreateFunction`, `lambda:CreateFunctionUrlConfig`, `lambda:DeleteFunction`, `lambda:DeleteFunctionUrlConfig`, `lambda:GetFunction`, `lambda:GetFunctionUrlConfig`, `lambda:ListFunctions`, `lambda:PutFunctionEventInvokeConfig`, `lambda:RemovePermission`, `lambda:TagResource`, `lambda:UpdateFunctionCode`, `lambda:UpdateFunctionConfiguration`, `logs:CreateLogGroup`, `logs:DeleteLogGroup`, `logs:DescribeLogGroups`, `logs:PutRetentionPolicy`, `logs:TagResource`, `scheduler:CreateSchedule`, `scheduler:CreateScheduleGroup`, `scheduler:DeleteSchedule`, `scheduler:DeleteScheduleGroup`, `scheduler:GetScheduleGroup`, `scheduler:ListScheduleGroups`, `scheduler:TagResource`, `sts:GetCallerIdentity`; `clean_up.py --check` also `tag:GetResources` (a refusal is fine: it lists by name instead); `bench.py` also `lambda:GetFunctionConfiguration` and `lambda:UpdateFunctionConfiguration` for its cold read |
+| `ext-dashboard-page/` adds, with `scripts/clean_up.py` (recorded by `tests/test_dashboard_page.py::test_operations_the_extension_calls`; a second run adds the two updates, tags and `PassRole` go with the creates) | `athena:CreateWorkGroup`, `athena:ListWorkGroups`, `dynamodb:CreateTable`, `dynamodb:DeleteTable`, `dynamodb:DescribeTable`, `dynamodb:ListTables`, `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:TagResource`, `iam:CreateRole`, `iam:DeleteRole`, `iam:DeleteRolePolicy`, `iam:GetRole`, `iam:ListRolePolicies`, `iam:ListRoles`, `iam:PassRole`, `iam:PutRolePolicy`, `iam:TagRole`, `lambda:AddPermission`, `lambda:CreateFunction`, `lambda:CreateFunctionUrlConfig`, `lambda:DeleteFunction`, `lambda:DeleteFunctionUrlConfig`, `lambda:GetFunction`, `lambda:GetFunctionUrlConfig`, `lambda:ListFunctions`, `lambda:PutFunctionEventInvokeConfig`, `lambda:RemovePermission`, `lambda:TagResource`, `lambda:UpdateFunctionCode`, `lambda:UpdateFunctionConfiguration`, `logs:CreateLogGroup`, `logs:DeleteLogGroup`, `logs:DescribeLogGroups`, `logs:PutRetentionPolicy`, `logs:TagResource`, `scheduler:CreateSchedule`, `scheduler:CreateScheduleGroup`, `scheduler:DeleteSchedule`, `scheduler:DeleteScheduleGroup`, `scheduler:GetScheduleGroup`, `scheduler:ListScheduleGroups`, `scheduler:TagResource`, `sts:GetCallerIdentity`; `scripts/clean_up.py --check` also `tag:GetResources` (a refusal is fine: it lists by name instead); `bench.py` also `lambda:GetFunctionConfiguration` and `lambda:UpdateFunctionConfiguration` for its cold read |
 | `ext-read-path/` adds | `dynamodb:BatchWriteItem`, `dynamodb:UpdateItem` and `dynamodb:Query` on `$PREFIX-rider-trips`, `lambda:GetFunctionConfiguration`, `lambda:UpdateFunctionConfiguration` |
 
 ### 1. Laptop, offline: the dry run
@@ -235,14 +235,14 @@ cd lambda-dynamodb
 uv sync
 uv run pytest -q
 uv run behave
-DRY=1 bash main/run.sh
+DRY=1 bash scripts/run.sh
 ```
 
 What you should see, line by line:
 
 1. `uv sync` installs boto3, pytest, behave and moto (a library that stands in for AWS on your machine), and for the
    extensions pydantic, DuckDB and playwright.
-2. `pytest` ends with a line like `100 passed` (28 of them the main scenario's).
+2. `pytest` ends with a line like `115 passed`.
 3. `behave` ends with `0 failed`. One feature runs the dynamodb recipe's scripts and the handler against moto and
    takes about half a minute; without the AWS CLI it is skipped. The extensions' scenarios take about two minutes
    more; the two `@browser` examples are skipped unless Chromium is installed (`uv run playwright install chromium`).
@@ -253,7 +253,7 @@ Clean-up and cost: these commands do not create anything and are not billed.
 
 ### 2. Sandbox terminal: the tables, then the API
 
-Run by us on 2026-11-14 in a course sandbox (`output/main.txt`, `output/clean-up.txt`).
+Run by us on 2026-11-14 in a course sandbox (`evidence/main.txt`, `evidence/clean-up.txt`).
 Sign in to your team sandbox first and check that the account is the one you expect.
 
 In a sandbox terminal:
@@ -268,16 +268,16 @@ aws sts get-caller-identity                   # the account you expect, before a
 
    ```bash
    export PREFIX=recipe-ana AWS_REGION=ca-central-1
-   cd dynamodb && KEEP=1 bash main/run.sh && KEEP=1 bash ext-riders-and-drivers/run.sh && cd ..
+   cd dynamodb && KEEP=1 bash scripts/run.sh && KEEP=1 bash scripts/run_riders_and_drivers.sh && cd ..
    ```
 
 2. Go to this recipe, read the commands of a dry run, then run it. To keep the API up for the extensions, run
-   `KEEP=1 bash main/run.sh` instead of the last line:
+   `KEEP=1 bash scripts/run.sh` instead of the last line:
 
    ```bash
    cd lambda-dynamodb
-   DRY=1 bash main/run.sh             # prints every command, runs nothing
-   bash main/run.sh                   # removes the API at the end
+   DRY=1 bash scripts/run.sh             # prints every command, runs nothing
+   bash scripts/run.sh                   # removes the API at the end
    ```
 
    To run the function as a role you already have, put
@@ -288,7 +288,7 @@ step 4 (`create-log-group`, `put-retention-policy`) should print nothing. The sc
 10 s for the new role, 5 s for the new URL, 15 s for the logs.
 
 Clean-up and cost: the run without `KEEP=1` removes the API itself. After a `KEEP=1` run, in the same terminal with
-the same `PREFIX`: `bash clean_up.sh` (it lists what it would delete), then `bash clean_up.sh --yes`, and `bash ../dynamodb/clean_up.sh` (it lists what it would delete), then `bash ../dynamodb/clean_up.sh --yes` when your team is done with the tables.
+the same `PREFIX`: `bash scripts/clean_up.sh` (it lists what it would delete), then `bash scripts/clean_up.sh --yes`, and `bash ../dynamodb/scripts/clean_up.sh` (it lists what it would delete), then `bash ../dynamodb/scripts/clean_up.sh --yes` when your team is done with the tables.
 While the API is up it is public: anyone who has the URL can claim trips, and nothing limits how many copies of the
 function run at once. A flood of calls is served, and billed, up to the account's own limit on concurrent runs
 ,
@@ -299,19 +299,19 @@ so do not leave it up overnight. One run is well under one cent
 
 Each extension's README has its own part, with the sign-in, the commands, what you should see, the clean-up and the
 cost: [redeploy](ext-redeploy/README.md#run-it) and [metrics](ext-metrics/README.md#run-it). Both start from
-`KEEP=1 bash main/run.sh`. Both were run by us on 2026-11-14 in a course sandbox, after a main run of the same day
-(`output/ext-redeploy.txt`, `output/ext-metrics.txt`).
+`KEEP=1 bash scripts/run.sh`. Both were run by us on 2026-11-14 in a course sandbox, after a main run of the same day
+(`evidence/ext-redeploy.txt`, `evidence/ext-metrics.txt`).
 
 The extensions [dashboard page](ext-dashboard-page/README.md#run-it-live) and
-[read path](ext-read-path/README.md#run-it-live) have their own "Run it live" parts; one run of each is captured in `output/ext-dashboard-page.txt`,
-`output/ext-read-path.txt` and their clean-ups `output/clean-up-ext-*.txt`. Both write the ledger `state/ledger.jsonl`.
-`uv run python clean_up.py --ext dashboard-page` (or `--ext read-path`) lists one extension's resources, and with
-`--yes` removes them and keeps `main/`'s API; `uv run python clean_up.py --yes` removes what both made, then runs
-`clean_up.sh --yes`, which removes `main/`'s API.
+[read path](ext-read-path/README.md#run-it-live) have their own "Run it live" parts; one run of each is captured in `evidence/ext-dashboard-page.txt`,
+`evidence/ext-read-path.txt` and their clean-ups `evidence/clean-up-ext-*.txt`. Both write the ledger `state/ledger.jsonl`.
+`uv run python scripts/clean_up.py --ext dashboard-page` (or `--ext read-path`) lists one extension's resources, and with
+`--yes` removes them and keeps the main scenario's API; `uv run python scripts/clean_up.py --yes` removes what both made, then runs
+`scripts/clean_up.sh --yes`, which removes the main scenario's API.
 
 ## What you should see
 
-The captured run is [output/main.txt](output/main.txt) (2026-11-14, run with `KEEP=1` from the repository root;
+The captured run is [evidence/main.txt](evidence/main.txt) (2026-11-14, run with `KEEP=1` from the repository root;
 account masked as 111122223333, the function URL's id as `<url-id>`).
 
 | Step | Captured |
@@ -344,10 +344,10 @@ charged for the start-up of a new environment).
 
 | Extension | What it adds | Folder | What changes in the main scenario |
 |---|---|---|---|
-| redeploy | deploys a changed `main/handler.py` to the function, keeping its URL, role and logs | [`ext-redeploy/`](ext-redeploy/) | nothing; after `KEEP=1 bash main/run.sh` and after each edit of the handler, run `bash ext-redeploy/run.sh` |
-| metrics | the function's log group, its `REPORT` lines, and the `Invocations` and `Duration` metrics of the last hour | [`ext-metrics/`](ext-metrics/) | nothing; after `KEEP=1 bash main/run.sh`, run `bash ext-metrics/run.sh` |
+| redeploy | deploys a changed `src/handler.py` to the function, keeping its URL, role and logs | [`ext-redeploy/`](ext-redeploy/) | nothing; after `KEEP=1 bash scripts/run.sh` and after each edit of the handler, run `bash scripts/run_redeploy.sh` |
+| metrics | the function's log group, its `REPORT` lines, and the `Invocations` and `Duration` metrics of the last hour | [`ext-metrics/`](ext-metrics/) | nothing; after `KEEP=1 bash scripts/run.sh`, run `bash scripts/run_metrics.sh` |
 | dashboard page | a page of requests by zone with each zone's freshness, from its own function `$PREFIX-page`; a lake variant whose hourly job runs the Athena query; a public URL only during a demonstration; an optional slot list | [`ext-dashboard-page/`](ext-dashboard-page/) | nothing; it makes its own function, role and table |
-| read path | p50, p95 and p99 of each read through the URL, warm, cold, after a quiet time and on a fresh copy, with a writer beside it; results in DuckDB | [`ext-read-path/`](ext-read-path/) | nothing; after `KEEP=1 bash main/run.sh`, it calls the URL and changes only its own test items and one variable, both undone |
+| read path | p50, p95 and p99 of each read through the URL, warm, cold, after a quiet time and on a fresh copy, with a writer beside it; results in DuckDB | [`ext-read-path/`](ext-read-path/) | nothing; after `KEEP=1 bash scripts/run.sh`, it calls the URL and changes only its own test items and one variable, both undone |
 
 ## Cost and clean-up
 
@@ -360,17 +360,19 @@ Prices from the AWS bulk price lists for `ca-central-1` (AWSLambda, AmazonCloudW
 In the terminal of the AWS run, in `lambda-dynamodb`, with the same `PREFIX`:
 
 ```bash
-bash clean_up.sh                   # lists what it would delete; deletes nothing
-bash clean_up.sh --yes             # after a KEEP=1 run: URL, function, log group, role
-bash ../dynamodb/clean_up.sh       # lists what it would delete; deletes nothing
-bash ../dynamodb/clean_up.sh --yes # the tables, when your team is done with them
+bash scripts/clean_up.sh                   # lists what it would delete; deletes nothing
+bash scripts/clean_up.sh --yes             # after a KEEP=1 run: URL, function, log group, role
+bash ../dynamodb/scripts/clean_up.sh       # lists what it would delete; deletes nothing
+bash ../dynamodb/scripts/clean_up.sh --yes # the tables, when your team is done with them
 ```
 
-After the extensions, `uv run python clean_up.py --yes` removes what their ledger lists (the page's URL first) and
-then runs `clean_up.sh`; `--check` lists what is left by tag, schedule group and name.
+After the extensions, `uv run python scripts/clean_up.py --yes` removes what their ledger lists (the page's URL first) and
+then runs `scripts/clean_up.sh`; `--check` lists what is left by tag, schedule group and name.
+`bash scripts/teardown.sh` starts `scripts/clean_up.py` with the same options (`teardown.sh` is the name a team
+repository gives its teardown).
 
 The last checks look for the exact names this recipe made and print `(no ... left)`; a name still there is a
-`FAILED` line. Captured: [output/clean-up.txt](output/clean-up.txt) (2026-11-14, after a second run of the same day).
+`FAILED` line. Captured: [evidence/clean-up.txt](evidence/clean-up.txt) (2026-11-14, after a second run of the same day).
 Every delete is attempted: one that AWS refuses is printed as `FAILED`, and the script then ends with exit code 1.
 Only the API's own "not found" counts as already gone.
 
@@ -382,11 +384,11 @@ Only the API's own "not found" counts as already gone.
   the first run (one direct call, five through the URL, one after the redeploy) and 7 of the second, inside the
   same hour.
 - the new log group held the first run's `REPORT` lines. Step 2 of `ext-metrics` printed eight lines, and the
-  first seven carry the request ids of the first run: six of them in `output/main.txt`, the seventh in
-  `output/ext-metrics.txt`.
+  first seven carry the request ids of the first run: six of them in `evidence/main.txt`, the seventh in
+  `evidence/ext-metrics.txt`.
 
 What we did not keep: the output of the first run's clean-up, and the main output of the second run, where step 9
-printed 13 `REPORT` lines (the first run's seven, then its own six). `output/clean-up.txt` is the second run's.
+printed 13 `REPORT` lines (the first run's seven, then its own six). `evidence/clean-up.txt` is the second run's.
 
 Why the earlier lines were there is not known. The two explanations we can think of, and what speaks about each:
 
@@ -401,10 +403,10 @@ If you need a clean log group for a measurement, use a new `PREFIX` for the next
 
 ## Adapt it
 
-1. Copy `main/handler.py`. Write one Python function per access pattern of your app; keep a condition on every
+1. Copy `src/handler.py`. Write one Python function per access pattern of your app; keep a condition on every
    write two callers can race on.
 2. Add an action to `lambda_handler` for each new Python function, with its fields in `FIELDS`, and nothing else.
-3. Change the policy in `main/run.sh` step 3 to the actions and tables your handler uses. If you add an action to the handler
+3. Change the policy in `scripts/run.sh` step 3 to the actions and tables your handler uses. If you add an action to the handler
    without its IAM action, the action fails with `AccessDeniedException` because the role allows only what the policy names.
 4. Before the URL leaves your team: keep it out of public pages and repositories, remove it when the demo is over, or
    switch to auth type `AWS_IAM` (callers sign their requests). With `NONE`, anyone with the URL can claim trips.

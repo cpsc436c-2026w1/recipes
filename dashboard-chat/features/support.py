@@ -1,7 +1,7 @@
 """Stand-ins and helpers the step files share. None of them opens a network connection.
 
 The LLM stand-ins have the one method the recipe's models have, `chat(messages, tools) -> ModelReply`
-(main/model.py), so main/chat.py cannot tell them from the gateway client.
+(src/model.py), so src/chat.py cannot tell them from the gateway client.
 """
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ import json
 
 import httpx
 
-from main.config import Settings
-from main.model import GatewayModel, ModelReply, ToolCall
+from config import Settings
+from model import GatewayModel, ModelReply, ToolCall
 
 MODEL = "qwen3.6-35b-a3b"
 GATEWAY_URL = "https://gw.example/v1"   # a made-up address: the stand-in's transport never leaves the process
@@ -71,7 +71,7 @@ class FailsSomeQuestions:
 
 
 def gateway_stand_in(status: int, requests: list) -> GatewayModel:
-    """The recipe's own gateway client (main/model.py), with its HTTP transport replaced by one that answers
+    """The recipe's own gateway client (src/model.py), with its HTTP transport replaced by one that answers
     here. The address, the headers and the timeout are the ones the client built, so a scenario sees what the
     recipe would send. 200 answers with a reply; any other status answers with an error body."""
 
@@ -94,7 +94,7 @@ def gateway_stand_in(status: int, requests: list) -> GatewayModel:
 def gateway_that_uses_its_cap(requests: list, query_first: bool) -> GatewayModel:
     """The recipe's gateway client over a stand-in whose reply stops at max_tokens before any text: content "",
     finish_reason "length", every completion token spent (as qwen3.8-27b replied with a cap of 150, in
-    ../../hybrid-retrieval-eval/output/routing-gateway-150-cap.txt). With `query_first`, the first call asks for a
+    ../../hybrid-retrieval-eval/evidence/routing-gateway-150-cap.txt). With `query_first`, the first call asks for a
     query and the second is the empty one."""
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -157,7 +157,7 @@ def over_stand_in(model: GatewayModel, handler) -> GatewayModel:
 
 def refuses_first_call(code: str, retry_after: str | None, requests: list):
     """A gateway that refuses the first call with HTTP 429, the given error code and Retry-After header (None:
-    no header), as the course gateway does (recipes/llm-gateway/ext-deploy/src/gateway/budget.py, upstream.py),
+    no header), as the course gateway does (recipes/llm-gateway/src/model-gateway/src/gateway/budget.py, upstream.py),
     and answers every later call."""
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -229,10 +229,10 @@ def inventory(region: str) -> dict:
 
 
 def real_run_set_up(s: Settings) -> None:
-    """What main/run.py, cache_run.py and trace_run.py --email create in a run with --target aws."""
+    """What scripts/run.py, cache_run.py and trace_run.py --email create in a run with --target aws."""
     from alarms import ensure_alarms
 
-    from main.infra import ensure_table
+    from infra import ensure_table
 
     for name, key, sort_key in ((s.traces_table, "request_id", None), (s.cache_table, "cache_key", None),
                                 (s.spans_table, "trace_id", "span_id")):

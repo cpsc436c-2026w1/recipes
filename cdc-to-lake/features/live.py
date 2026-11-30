@@ -14,7 +14,7 @@ set (`live-fixtures/dt=<day>.json` says which) is kept, `trip_events_parquet` is
 (43,200 small files, about 0.24 USD of PUT requests) are landed once and kept for the next run until `down --yes`.
 
 `down` writes what Athena scanned in the two workgroups (every query, from GetQueryExecution) to
-output/behave-live-cost.txt before it deletes them.
+evidence/behave-live-cost.txt before it deletes them.
 """
 from __future__ import annotations
 
@@ -27,8 +27,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path += [p for p in [str(ROOT / "ext-maintenance"), str(ROOT / "ext-scheduled-merge"), str(ROOT / "scripts"),
-                         str(ROOT / "sim"), str(ROOT / "src"), str(ROOT)] if p not in sys.path]
+sys.path += [p for p in [str(ROOT / "scripts"), str(ROOT / "sim"), str(ROOT / "src"), str(ROOT)] if p not in sys.path]
 
 REGION = "ca-central-1"
 MASK = "111122223333"
@@ -209,7 +208,7 @@ class LiveLake:
 
     # -- SIM03: an Iceberg copy of the change log with many small files ---------------------------------------
     def iceberg_copy(self, table: str, files: dict[str, int], rows_each: int = 5) -> None:
-        """`table` in the database of the lake, with the columns of trip_changes (main/sql/create_table.sql) and
+        """`table` in the database of the lake, with the columns of trip_changes (scripts/sql/create_table.sql) and
         `files[day]` data files on each day, written by PyIceberg in one commit."""
         import pyarrow as pa
         from pyiceberg.io.pyarrow import _dataframe_to_data_files
@@ -220,7 +219,7 @@ class LiveLake:
         except self.glue.exceptions.EntityNotFoundException:
             pass
         delete_prefix(self.s3, self.bucket, loc_prefix)
-        ddl = (ROOT / "main" / "sql" / "create_table.sql").read_text()
+        ddl = (ROOT / "scripts" / "sql" / "create_table.sql").read_text()
         ddl = "\n".join(line for line in ddl.splitlines() if not line.lstrip().startswith("--"))
         self.athena.run(ddl.format(database=self.db, table=table, location=f"s3://{self.bucket}/{loc_prefix}"),
                         self.cfg().workgroup, self.db)
@@ -285,7 +284,7 @@ def thirty_days(today: date):
 
 
 def capture(context, scenario) -> None:
-    """Append the example's lines (and Athena's Data scanned of each statement) to output/behave-live.txt."""
+    """Append the example's lines (and Athena's Data scanned of each statement) to evidence/behave-live.txt."""
     lake = getattr(context, "lake", None)
     lines = [f"--- {scenario.name} ({scenario.status.name}) {datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"]
     if lake is not None:
@@ -295,7 +294,7 @@ def capture(context, scenario) -> None:
         lines += ["  printed: " + line for line in context.printed.splitlines()]
     account = os.environ.get("LIVE_ACCOUNT") or session().client("sts").get_caller_identity()["Account"]
     os.environ["LIVE_ACCOUNT"] = account
-    with open(ROOT / "output" / "behave-live.txt", "a") as f:
+    with open(ROOT / "evidence" / "behave-live.txt", "a") as f:
         f.write("\n".join(line.replace(account, MASK) for line in lines) + "\n")
 
 
@@ -343,7 +342,7 @@ def down(yes: bool, log=print) -> int:
     verb = "removed " if yes else "would remove"
     say = lambda text: log(text.replace(account, MASK))      # noqa: E731
     if yes:
-        out = ROOT / "output" / "behave-live-cost.txt"
+        out = ROOT / "evidence" / "behave-live-cost.txt"
         out.write_text("\n".join(athena_spent(sess, [f"{use}-wg", f"{use}-ctas-wg"])) + "\n")
         say(f"wrote    {out.relative_to(ROOT)}")
     try:

@@ -5,12 +5,29 @@ by side, each update in exactly one window) by **event time**, when the phone to
 window's end before the window is final, as measured by progress in event time. A stated rule says what happens to a **late record**, one that arrives
 for a window that is already final.
 
-## What changes in main/
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/windows.py` | the second consumer of the stream: Lambda runs it as the function `$PREFIX-windows` |
+| `sim/timeline.py` | the simulated half hour of updates with fixed event times, and the true count of each window |
+| `scripts/run_windowed_aggregates.py` | the run, from your terminal: creates the function and its table, sends the timeline, prints each window beside its true count |
+| `features/extensions.feature`, `features/steps/steps.py` | the scenarios of R70 to R76 and their steps (the file also holds those of fan-out) |
+| `tests/test_ext_windowed_aggregates.py` | the offline tests of the windows and the late rule |
+
+Its run also imports `scripts/producer.py`, `sim/updates.py`, `sim/local_poller.py`, `scripts/infra.py` and
+`scripts/clean_up.py` of the main scenario; `scripts/clean_up.py` in turn imports `scripts/request_count.py` and `scripts/tags.py`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
+## What changes in the main scenario
 
 | Main scenario | This extension |
 |---|---|
 | producer stamps each update's event time when it sends | `timeline.py` sets the event times of a simulated half hour (600 updates); 1 in 15 arrives 30 s to 10 min late |
-| one consumer, `main/consumer.py` | adds `windows.py` as the function `$PREFIX-windows` on the same stream (a second consumer of the shard) |
+| one consumer, `src/consumer.py` | adds `windows.py` as the function `$PREFIX-windows` on the same stream (a second consumer of the shard) |
 | table `$PREFIX-updates`, one item per update | table `$PREFIX-windows`: one item per zone and window, one watermark item per shard recording the newest event time seen minus the close delay, and one marker per update to prevent counting it again |
 
 ## Rule for late records
@@ -55,14 +72,14 @@ The scenarios are in `features/extensions.feature`.
   shall count each of its updates once.
 - **R75** (optional) Where `ext-windowed-aggregates` is used, the recipe shall give each marker an `expires_at` 2
   days after it is written and turn on time to live for `expires_at` in the table `$PREFIX-windows`.
-- **R76** (complex) Where `ext-windowed-aggregates` is used, when `run.py --target aws` runs, the recipe shall
-  create the function `$PREFIX-windows` from `windows.py` alone as a second consumer of the stream
+- **R76** (complex) Where `ext-windowed-aggregates` is used, when `scripts/run_windowed_aggregates.py --target aws`
+  runs, the recipe shall create the function `$PREFIX-windows` from `src/windows.py` alone as a second consumer of the stream
   `$PREFIX-updates`, with batches of at most 25 records and the late rule and close delay of the run.
 
 ## Copy and test in your project
 
-1. Start with [streaming-ingestion/main/](../README.md). This extension builds on `main/` (producer, infrastructure and base consumer) and `ext-windowed-aggregates/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
-2. The AWS run deploys the base pipeline if needed and adds a second Lambda consumer on the same stream, with a separate windows table.
+1. Start with the [main scenario of streaming-ingestion](../README.md). This extension builds on its producer and infrastructure and on its own files: [Files of this extension](#files-of-this-extension) names them. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use).
+2. The AWS run creates the stream `$PREFIX-updates` if it is not there and adds the function `$PREFIX-windows` on it, with its own table `$PREFIX-windows`; it does not need the main scenario's consumer.
 3. Adapt the zone key and event-time window in `windows.py`. Reconcile counted and dropped records with the fixed timeline in `timeline.py`. Run the offline check below on the original fixture before changing your inputs.
 
 ## Run it
@@ -70,12 +87,12 @@ The scenarios are in `features/extensions.feature`.
 On your laptop, run the extension offline from `streaming-ingestion`:
 
 ```bash
-uv run python ext-windowed-aggregates/run.py --target local
-uv run python ext-windowed-aggregates/run.py --target local --late-rule correct --close-delay 300
+uv run python scripts/run_windowed_aggregates.py --target local
+uv run python scripts/run_windowed_aggregates.py --target local --late-rule correct --close-delay 300
 ```
 
-In a sandbox terminal (the recipe README says what that is). Run by us on 2026-11-12
-(`../output/ext-windowed-aggregates.txt`). In a sandbox terminal, sign in and check the account:
+Run by us on 2026-11-12 (`../evidence/ext-windowed-aggregates.txt`). In a sandbox terminal (the recipe README says
+what that is), sign in and check the account:
 
 ```bash
 aws sso login                                 # or the sign-in your team uses; not needed in CloudShell
@@ -84,23 +101,23 @@ aws sts get-caller-identity                   # the account you expect, before a
 
 ```bash
 export PREFIX=recipe-yourname AWS_REGION=ca-central-1
-uv run python ext-windowed-aggregates/run.py --target aws
+uv run python scripts/run_windowed_aggregates.py --target aws
 ```
 
 **First deploy**
 
 - **Small run.** Use the included 600-record timeline. The last line should say `every window: count + late dropped = truth: yes`.
 - **Idle resource.** One provisioned Kinesis shard costs USD 2.77 (CAD 4.02) for 168 hours, even with no records. This is the AWS bulk price list rate for ca-central-1 over 168 hours (CAD at 1.45 per USD), before storage. The team lease budget is USD 30.
-- **Remove and verify.** The run cleans up by default. From `streaming-ingestion/`, with the same `PREFIX`, list with `uv run python clean_up.py`, then run `uv run python clean_up.py --yes`. `aws kinesis describe-stream-summary --region ca-central-1 --stream-name "${PREFIX}-updates"` should return `ResourceNotFoundException` after deletion finishes.
+- **Remove and verify.** Unless you pass `--keep`, an AWS run ends by calling `clean()` of `scripts/clean_up.py`, which deletes every name of this recipe under `$PREFIX`, the stream and table `$PREFIX-updates` included. In your own project, pass `--keep`, or keep only your part in the clean-up you take. From `streaming-ingestion/`, with the same `PREFIX`, list with `uv run python scripts/clean_up.py`, then run `uv run python scripts/clean_up.py --yes`. `aws kinesis describe-stream-summary --region ca-central-1 --stream-name "${PREFIX}-updates"` should return `ResourceNotFoundException` after deletion finishes.
 
-`windows.py` runs in Lambda, as the function `$PREFIX-windows`. `run.py` and `timeline.py` run in your terminal.
-Clean-up: the run removes what it created unless you pass `--keep`; `uv run python clean_up.py` (it lists what it would delete), then `uv run python clean_up.py --yes` in
+`windows.py` runs in Lambda, as the function `$PREFIX-windows`. `scripts/run_windowed_aggregates.py` and `sim/timeline.py` run in your terminal.
+Clean-up: Unless you pass `--keep`, an AWS run ends by calling `clean()` of `scripts/clean_up.py`, which deletes every name of this recipe under `$PREFIX`, the stream and table `$PREFIX-updates` included. In your own project, pass `--keep`, or keep only your part in the clean-up you take. To clean up by hand: `uv run python scripts/clean_up.py` (it lists what it would delete), then `uv run python scripts/clean_up.py --yes` in
 `streaming-ingestion` removes what is left. Cost: a shard-hour and about 2,400 write units, under 0.01 USD (from
 the price list, not measured).
 
 ## What you should see
 
-From `output/ext-windowed-aggregates.txt` (a run on AWS, 2026-11-12, rule `drop`), first and last lines:
+From `evidence/ext-windowed-aggregates.txt` (a run on AWS, 2026-11-12, rule `drop`), first and last lines:
 
 ```text
 zone  window start (UTC)   count late dropped corrections truth  state

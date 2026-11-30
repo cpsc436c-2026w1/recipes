@@ -19,5 +19,5 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-pythonpath = [".", "ext-confirmed-write"]
+pythonpath = ["src", "scripts", "."]
 testpaths = ["tests"]

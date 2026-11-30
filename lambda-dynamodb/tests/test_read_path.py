@@ -1,4 +1,4 @@
-"""ext-read-path offline: REPORT parsing, the curl call against a local server, the plan, and clean_up.py for a
+"""ext-read-path offline: REPORT parsing, the curl call against a local server, the plan, and scripts/clean_up.py for a
 stopped run."""
 import json
 import sys
@@ -9,7 +9,7 @@ import pytest
 
 from conftest import RECIPE
 
-sys.path[:0] = [str(RECIPE / "ext-read-path"), str(RECIPE / "scripts")]
+sys.path[:0] = [str(RECIPE / "scripts"), str(RECIPE / "sim")]
 
 CAPTURED = ("REPORT RequestId: 3b93f44a-7fe9-40ee-b778-c5e1937b2692\tDuration: 316.02 ms\tBilled Duration: 810 ms\t"
             "Memory Size: 128 MB\tMax Memory Used: 92 MB\tInit Duration: 493.18 ms\t")
@@ -27,7 +27,7 @@ def test_report_line_of_the_captured_run():
 def test_the_captured_output_parses():
     """The REPORT lines of the recipe's captured ext-metrics run: one has an Init Duration (the first call)."""
     import report_lines
-    text = (RECIPE / "output" / "ext-metrics.txt").read_text()
+    text = (RECIPE / "evidence" / "ext-metrics.txt").read_text()
     found = [r for r in (report_lines.parse("REPORT" + part) for part in text.split("REPORT")[1:]) if r]
     assert len(found) >= 7 and report_lines.call_class(found[0]) == "cold"
     assert {report_lines.call_class(r) for r in found[1:]} >= {"warm"}
@@ -138,6 +138,6 @@ def test_run_sh_dry_calls_nothing(tmp_path):
         (fake / tool).write_text("#!/bin/sh\necho called >&2\nexit 99\n")
         (fake / tool).chmod(0o755)
     env = os.environ | {"DRY": "1", "PATH": f"{fake}:{os.environ['PATH']}"}
-    p = subprocess.run(["bash", str(RECIPE / "ext-read-path" / "run.sh"), "--busy-rider"], env=env,
+    p = subprocess.run(["bash", str(RECIPE / "scripts" / "run_read_path.sh"), "--busy-rider"], env=env,
                        capture_output=True, text=True, timeout=30)
     assert p.returncode == 0 and "called" not in p.stderr and "$ aws " in p.stdout

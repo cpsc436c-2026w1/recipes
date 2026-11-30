@@ -3,7 +3,23 @@
 > ⚠️ Run commands on your local device or in AWS CloudShell. Offline runs use moto; sandbox runs use a DynamoDB table.
 
 This is the trace half of the extension "Trace analysis and alarms". The alarms are in `limits-and-alarms`.
-Read the recipe README first. This extension builds on `main/`.
+Read the recipe README first. This extension builds on the main scenario.
+
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/trace_store.py` | the trace store: `Tracer`, whose `call(...)` your request handler puts around each model call and tool call, and `calls_of` |
+| `scripts/trace_run.py` | the run, from your terminal: creates the table, traces the model calls and tool calls of one request with stubs, reads them back in order |
+| `features/traces.feature`, `features/local_runs.feature`, `features/steps/extension_steps.py`, `features/steps/run_steps.py` | the scenarios of R60 to R66 and their steps (`local_runs.feature` and the step files also hold those of the answer cache and of the main scenario) |
+| `tests/test_extensions.py`, `tests/test_runs.py` | the offline tests of the trace store and of the run (both files also hold those of the answer cache) |
+
+Its run also imports `src/config.py`, `scripts/tables.py` and `scripts/run.py` of the main scenario; `scripts/run.py`
+in turn imports `src/history.py`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
 
 ## What it changes in the main scenario
 
@@ -44,7 +60,7 @@ The extension's requirements go on from the recipe's and the answer cache's (in 
 
 ## Copy and test in your project
 
-Start with [llm-state-dynamodb](../README.md). This extension builds on `main/` and `ext-traces/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `trace_store.py` and `trace_run.py`.
+Start with [llm-state-dynamodb](../README.md). This extension builds on files in `src/` and `scripts/`: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.py`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are `trace_store.py` and `trace_run.py`.
 
 Use the DynamoDB trace store on AWS. The offline run stores its items in moto. Carry one request ID through the model and tool calls so the trace can be read back for that request.
 
@@ -54,16 +70,16 @@ Read the [recipe README](../README.md#run-it) for where each part runs and how t
 `llm-state-dynamodb`:
 
 ```bash
-uv run python ext-traces/trace_run.py --target local    # offline, moto
-uv run python ext-traces/trace_run.py --target aws      # your sandbox: the table $PREFIX-llm-traces
+uv run python scripts/trace_run.py --target local    # offline, moto
+uv run python scripts/trace_run.py --target aws      # your sandbox: the table $PREFIX-llm-traces
 ```
 
-Clean-up and cost: `uv run python clean_up.py` (it lists what it would delete), then `uv run python clean_up.py --yes` removes the table with the recipe's other tables; one run makes five
+Clean-up and cost: `uv run python scripts/clean_up.py` (it lists what it would delete), then `uv run python scripts/clean_up.py --yes` removes the table with the recipe's other tables; one run makes five
 DynamoDB requests.
 
 ## What you should see
 
-`output/ext-traces.txt` (a run on AWS, 2026-11-14; the request id changes every run):
+`evidence/ext-traces.txt` (a run on AWS, 2026-11-14; the request id changes every run):
 
 ```
 request e5994556c36d464998a366d02d155f79

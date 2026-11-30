@@ -2,9 +2,9 @@ import json
 
 import httpx
 
-from main.chat import MAX_MODEL_CALLS, answer
-from main.model import GatewayModel, ModelReply, StubModel, ToolCall
-from main.traces import LocalTraces
+from chat import MAX_MODEL_CALLS, answer
+from model import GatewayModel, ModelReply, StubModel, ToolCall
+from traces import LocalTraces
 
 
 def test_number_comes_from_duckdb(engine, stub, plain_duckdb, version):
@@ -182,7 +182,7 @@ class FailsOnSecondCall:
 
 
 def test_run_prints_the_reason_of_an_error_and_exits_1(engine, tmp_path, monkeypatch, capsys):
-    import main.run as run
+    import run as run
 
     traces = LocalTraces(tmp_path / "t.jsonl")
     monkeypatch.setattr(run, "build", lambda target, kind, settings: (
@@ -196,7 +196,7 @@ def test_run_prints_the_reason_of_an_error_and_exits_1(engine, tmp_path, monkeyp
 
 
 def test_run_without_errors_prints_no_error_field_and_exits_0(engine, stub, capsys, monkeypatch, tmp_path):
-    import main.run as run
+    import run as run
 
     monkeypatch.setattr(run, "build", lambda target, kind, settings: (
         engine, stub, LocalTraces(tmp_path / "t.jsonl"), "v1"))
@@ -209,7 +209,7 @@ def test_kb_mcp_token_wins_and_the_older_names_still_work(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("GATEWAY_URL", "https://older.example/v1/")
     monkeypatch.setenv("COURSE_MCP_TOKEN", "older-token")
-    from main import config
+    import config
 
     s = config.Settings()
     assert (s.gateway_url, s.token) == ("https://older.example/v1", "older-token")
@@ -220,7 +220,7 @@ def test_kb_mcp_token_wins_and_the_older_names_still_work(monkeypatch):
 
 
 def test_no_temperature_for_gpt_models():
-    from main.model import sampling
+    from model import sampling
 
     assert sampling("qwen3.6-35b-a3b") == {"temperature": 0}
     for model in ("gpt-4o", "openai/gpt-4.1", "o3"):

@@ -1,7 +1,7 @@
 """A refused or failed model call ends the run and says so; it is never scored as a wrong answer.
 
 GEPA (ext-gepa-direct, raise_on_exception=False) logs an exception from an evaluation and starts the next
-iteration; DSPy (main/) scores it 0. Without a stop condition that sees the refusal, the direct run never ends.
+iteration; DSPy (the main scenario) scores it 0. Without a stop condition that sees the refusal, the direct run never ends.
 """
 
 import json
@@ -14,16 +14,16 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from conftest import ROOT, load_script
-from main import run
-from main.models import Budget, BudgetExceeded, ModelCallFailed, gateway_chat, make_lm
-from main.report import evaluate
+import run
+from models import Budget, BudgetExceeded, ModelCallFailed, gateway_chat, make_lm
+from report import evaluate
 
 # The run with a cap of 40 task-model calls: the seed's 6 validation calls fit, the search runs out part-way.
 SMALL_CAP = """
 import sys
 sys.path.insert(0, "tests")
 from conftest import load_script
-direct = load_script("ext-gepa-direct/optimize_direct.py")
+direct = load_script("scripts/optimize_direct.py")
 real = direct.Budget
 direct.Budget = lambda **kw: real(**{**kw, "max_task_calls": 40})
 direct.main(["--runs", "1", "--out", sys.argv[1]])
@@ -113,7 +113,7 @@ FLAKY = """
 import sys, threading
 sys.path.insert(0, "tests")
 from conftest import load_script
-from main import stub
+import stub
 real, n, lock = stub.task_reply, [0], threading.Lock()
 def flaky(*a):
     with lock:
@@ -124,9 +124,9 @@ def flaky(*a):
     return real(*a)
 stub.task_reply = flaky
 if sys.argv[1] == "direct":
-    m = load_script("ext-gepa-direct/optimize_direct.py")
+    m = load_script("scripts/optimize_direct.py")
 else:
-    from main import run as m
+    import run as m
 m.main(["--runs", "1", "--out", sys.argv[2]])
 """
 
@@ -151,7 +151,7 @@ def test_report_says_what_ended_the_search(tmp_path):
     out = run.main(["--runs", "1", "--out", str(tmp_path / "b"), "--max-metric-calls", "20",
                     "--max-reflection-calls", "50"])
     assert "The search ended at: the budget of metric calls" in (out / "report.md").read_text()
-    direct = load_script("ext-gepa-direct/optimize_direct.py")
+    direct = load_script("scripts/optimize_direct.py")
     out = direct.main(["--runs", "1", "--out", str(tmp_path / "c")])
     assert "The search ended at: reflection cap (8 calls)" in (out / "report.md").read_text()
 
@@ -160,7 +160,7 @@ def test_a_model_without_a_price_is_refused_before_any_call(tmp_path):
     with pytest.raises(SystemExit) as stopped:
         run.main(["--runs", "1", "--out", str(tmp_path), "--task-model", "some-other-model"])
     assert "no price for model 'some-other-model'" in str(stopped.value)
-    direct = load_script("ext-gepa-direct/optimize_direct.py")
+    direct = load_script("scripts/optimize_direct.py")
     with pytest.raises(SystemExit):
         direct.main(["--runs", "1", "--out", str(tmp_path), "--task-model", "some-other-model"])
     assert not list(tmp_path.iterdir())
@@ -210,7 +210,7 @@ def test_refused_gateway_call_is_an_error_not_a_failed_answer(refusing_gateway):
 
 def test_refused_gateway_call_ends_the_direct_run(refusing_gateway, tmp_path):
     # The seed's validation run is refused: there is no search result, so the run ends with one line.
-    direct = load_script("ext-gepa-direct/optimize_direct.py")
+    direct = load_script("scripts/optimize_direct.py")
     with pytest.raises(SystemExit) as stopped:
         direct.main(["--target", "gateway", "--runs", "1", "--out", str(tmp_path)])
     assert "401" in str(stopped.value) and "the search stopped before it had a result" in str(stopped.value)
@@ -219,7 +219,7 @@ def test_refused_gateway_call_ends_the_direct_run(refusing_gateway, tmp_path):
 
 
 def test_test_runs_that_fail_still_leave_the_search_result_and_a_report(tmp_path, monkeypatch):
-    from main import stub
+    import stub
 
     real = stub.task_reply
 
@@ -230,7 +230,7 @@ def test_test_runs_that_fail_still_leave_the_search_result_and_a_report(tmp_path
 
     refuse_tests.testing = False
     monkeypatch.setattr(stub, "task_reply", refuse_tests)
-    direct = load_script("ext-gepa-direct/optimize_direct.py")
+    direct = load_script("scripts/optimize_direct.py")
     load_test = direct.load_test
 
     def start_tests():
@@ -247,8 +247,8 @@ def test_test_runs_that_fail_still_leave_the_search_result_and_a_report(tmp_path
 
 
 def test_refused_dspy_call_is_recorded_and_not_scored(refusing_gateway, tmp_path):
-    from main.program import SQLAnswerer
-    from main.report import program_answer
+    from program import SQLAnswerer
+    from report import program_answer
 
     budget = Budget()
     lm = make_lm("qwen3.6-35b-a3b", "test-before", budget, offline=False)

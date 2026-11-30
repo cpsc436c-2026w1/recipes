@@ -4,11 +4,11 @@ import math
 import httpx
 import numpy as np
 
-from main.bm25 import BM25Index
-from main.embed import GatewayEmbedder, StubEmbedder
-from main.evaluate import evaluate, recall_at, reciprocal_rank
-from main.fusion import rrf
-from main.text import tokens
+from bm25 import BM25Index
+from embed import GatewayEmbedder, StubEmbedder
+from evaluate import evaluate, recall_at, reciprocal_rank
+from fusion import rrf
+from text import tokens
 
 
 def test_tokens_keep_codes_whole():
@@ -62,7 +62,7 @@ def test_eval_shape_and_relations(search, queries):
 
 
 def test_answer_eval_is_separate(search, queries):
-    from main.answer import FirstProductAnswerer, evaluate_answers, judge
+    from answer import FirstProductAnswerer, evaluate_answers, judge
 
     assert judge("Try [P01] or [P99].", ["P01"], {"P01"}) == {"cited": ["P01", "P99"], "correct": True,
                                                              "grounded": False}

@@ -70,7 +70,7 @@ Feature: The text log, gw-admin, the template and the clean-up
 
   @R120
   Scenario: The template creates nothing in IAM
-    Then no resource of infra/template.yaml has a type that starts with "AWS::IAM::"
+    Then no resource of src/model-gateway/infra/template.yaml has a type that starts with "AWS::IAM::"
     And the template takes the function's role as the parameter "FunctionRoleArn"
 
   @R121

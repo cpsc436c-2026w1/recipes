@@ -32,17 +32,17 @@ the median and 95th percentile (p95) of their lag.
 
 ## Main scenario
 
-1. The producer (`main/producer.py`) stamps each update with its event time and sends it to the stream
+1. The producer (`scripts/producer.py`) stamps each update with its event time and sends it to the stream
    `$PREFIX-updates` with `PutRecords`, keyed by `driver_id`.
 2. Kinesis Data Streams keeps the records in one shard. Each driver's records land in that shard in the order they
    were written. `PutRecords` and its retries can write them out of the order sent, so the event time decides which
    update is newer.
-3. Lambda's event source mapping reads the shard and calls the function `$PREFIX-consumer` (`main/consumer.py`) with
+3. Lambda's event source mapping reads the shard and calls the function `$PREFIX-consumer` (`src/consumer.py`) with
    batches of up to 100 records.
 4. The function writes each update to the DynamoDB table `$PREFIX-updates`, with its event, entered and arrival times,
    unless an update with the same `update_id` is already there.
-5. The run reads the table and prints the median and p95 of the lag and of its two parts (`main/lag.py`).
-6. The run removes everything it created (`clean_up.py`), unless you pass `--keep`.
+5. The run reads the table and prints the median and p95 of the lag and of its two parts (`scripts/lag.py`).
+6. The run removes everything it created (`scripts/clean_up.py`), unless you pass `--keep`.
 
 ## Decisions
 
@@ -61,10 +61,10 @@ the median and 95th percentile (p95) of their lag.
 | Function role (R42, R43) | its own role, allowed to read this stream, write this table, send to its failure queue and write its own logs | a mistake in the function cannot touch other tables or streams | [SEC03-BP02](https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_permissions_least_privileges.html) grant least privilege access |
 | Log lines (R46) | each function's log group is made before the function, with a retention of 7 days | Lambda makes the group itself on the first call. That group keeps every line until somebody deletes it. After `--keep`, the lines would be stored and billed for as long as the group exists | Serverless Applications Lens, [logging ingestion and storage](https://docs.aws.amazon.com/wellarchitected/latest/serverless-applications-lens/logging-ingestion-and-storage.html): set log retention periods |
 | Watching a real pipeline | Lambda's `IteratorAge` metric (age of the records the consumer reads) | a rising age says the consumer falls behind, before users notice stale data | consumer too slow: L14; [REL06-BP01](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_monitor_aws_resources_monitor_resources.html) |
-| Offline tests (R37) | moto, a library that stands in for AWS inside the process, for Kinesis and DynamoDB; `main/local_poller.py` calls the handler with events structured like those Lambda sends | `uv run pytest -q` and `uv run behave` pass without an AWS account | course constraint: offline tests |
+| Offline tests (R37) | moto, a library that stands in for AWS inside the process, for Kinesis and DynamoDB; `sim/local_poller.py` calls the handler with events structured like those Lambda sends | `uv run pytest -q` and `uv run behave` pass without an AWS account | course constraint: offline tests |
 
 The phone delays in the simulation (50 to 400 ms for most updates, 30 to 120 s for 1 update in 10) are **assumed**,
-not measured. Change them in `main/updates.py`.
+not measured. Change them in `sim/updates.py`.
 
 ## Requirements
 
@@ -88,7 +88,7 @@ runs them offline. The requirements of an extension are in its own README, and t
 requirement and its scenario with it: `python3 tools/check_requirements.py` (repo root) fails when they do not
 match.
 
-**Producer** (`main/producer.py`, in your terminal)
+**Producer** (`scripts/producer.py`, in your terminal)
 
 - **R10** (event) When an update is sent, the recipe shall put it on the stream `$PREFIX-updates` with its
   `driver_id` as partition key and with its `update_id`, its `event_time` and its `sent_time`.
@@ -98,7 +98,7 @@ match.
 - **R13** (unwanted) If records are still refused after the 5th call, then the recipe shall stop the run, without a
   further wait, with an error that says how many, and remove what the run created.
 
-**Consumer** (`main/consumer.py`, in Lambda)
+**Consumer** (`src/consumer.py`, in Lambda)
 
 - **R20** (event) When the function receives a batch of stream records, the recipe shall store each update in the
   table `$PREFIX-updates` with its event time, its entered time, its arrival time and its lag, in milliseconds.
@@ -107,7 +107,7 @@ match.
 - **R22** (unwanted) If a record cannot be stored, then the recipe shall report its sequence number to Lambda as
   the first failed one and store none of the records after it in that batch.
 
-**Run** (`main/run.py`, in your terminal)
+**Run** (`scripts/run.py`, in your terminal)
 
 - **R30** (event) When a run ends, the recipe shall print how many updates were sent, how many the producer sent
   again, how many were stored, and the median and the p95 of the lag and of its two parts.
@@ -122,10 +122,10 @@ match.
   with code 1.
 - **R36** (state) While the stream of an earlier run is still being deleted, the recipe shall wait until it is gone
   before it creates the stream again.
-- **R37** (ubiquitous) The recipe shall run `main/run.py --target local` without an AWS account, credentials or a
+- **R37** (ubiquitous) The recipe shall run `scripts/run.py --target local` without an AWS account, credentials or a
   Region setting.
 
-**Pipeline in the sandbox** (`main/run.py --target aws`, `main/infra.py`)
+**Pipeline in the sandbox** (`scripts/run.py --target aws`, `scripts/infra.py`)
 
 - **R40** (event) When a run with `--target aws` starts, the recipe shall create the stream `$PREFIX-updates` with
   1 shard in provisioned mode.
@@ -137,7 +137,7 @@ match.
 - **R43** (optional) Where `LAMBDA_ROLE_ARN` is set, the recipe shall run the function with that role and create no
   role.
 - **R44** (event) When a run with `--target aws` starts, the recipe shall create the function from
-  `main/consumer.py` alone, with Python 3.12 on arm64, 128 MB of memory and a timeout of 30 seconds.
+  `src/consumer.py` alone, with Python 3.12 on arm64, 128 MB of memory and a timeout of 30 seconds.
 - **R45** (ubiquitous) The recipe shall keep what Lambda gave up on in a failures queue for 14 days.
 - **R46** (ubiquitous) The recipe shall create each function's log group before the function and keep its lines
   for 7 days.
@@ -149,18 +149,18 @@ match.
 - **R51** (ubiquitous) The recipe shall send every call to the Region in `AWS_REGION`, and to `ca-central-1` if it
   is not set.
 
-**Clean-up** (`clean_up.py`)
+**Clean-up** (`scripts/clean_up.py`)
 
-- **R60** (event) When `clean_up.py --yes` runs, the recipe shall remove every mapping, function, log group, role, topic,
+- **R60** (event) When `scripts/clean_up.py --yes` runs, the recipe shall remove every mapping, function, log group, role, topic,
   queue, table and stream that the main scenario and both extensions create for `$PREFIX`.
-- **R61** (complex) While nothing of the recipe is left, when `clean_up.py --yes` runs, the recipe shall report every
+- **R61** (complex) While nothing of the recipe is left, when `scripts/clean_up.py --yes` runs, the recipe shall report every
   resource as absent and exit with code 0.
 - **R62** (unwanted) If AWS refuses a step of the clean-up, then the recipe shall print that step as `FAILED`,
   attempt every other step, and exit with code 1.
 - **R63** (ubiquitous) The recipe shall remove only resources with the exact names it builds from `$PREFIX`.
 - **R64** (complex) While the stream, a table, a mapping or the schedule group is still being deleted, when
-  `clean_up.py --yes` runs, the recipe shall report it as already being deleted and not ask for its deletion again.
-- **R65** (event) When `clean_up.py` runs without `--yes` (or with `--dry-run`), the recipe shall look up each
+  `scripts/clean_up.py --yes` runs, the recipe shall report it as already being deleted and not ask for its deletion again.
+- **R65** (event) When `scripts/clean_up.py` runs without `--yes` (or with `--dry-run`), the recipe shall look up each
   resource it would remove, print `would remove` or `absent` for it, and delete nothing.
 
 ## Run it
@@ -169,19 +169,19 @@ match.
 
 "Laptop" is your own machine. "Sandbox terminal" is a terminal with credentials for your team sandbox: AWS
 CloudShell, or your laptop after its sign-in. Three files of this recipe run inside AWS, in Lambda:
-`main/consumer.py`, and in the extensions `windows.py` and `fanout_consumer.py`. The other moving parts are
+`src/consumer.py`, and in the extensions `src/windows.py` and `src/fanout_consumer.py`. The other moving parts are
 services AWS runs (Kinesis Data Streams, DynamoDB, SNS, SQS); the scripts in your terminal create them, send the
 updates and read the tables.
 
 | Part | Files | Laptop, offline | Sandbox terminal | Runs in AWS |
 |---|---|---|---|---|
-| Producer | `main/producer.py`, `main/updates.py` | `--target local`: sends to moto's stream | `--target aws`: sends to your stream from the terminal | no |
-| Consumer | `main/consumer.py` | `main/local_poller.py` reads moto's stream and calls it | `main/infra.py` zips it and creates the function | yes: Lambda runs it on every batch of stream records |
-| Creating the pipeline | `main/infra.py` | no | yes: stream, table, failure queue, role, function, event source mapping | no |
-| Run and lag report | `main/run.py`, `main/lag.py` | `--target local` | `--target aws`: reads the table from the terminal | no |
-| Windowed aggregates | `ext-windowed-aggregates/run.py`, `timeline.py`, `windows.py` | `--target local`: the poller calls `windows.py` | `--target aws` creates the function and its table | `windows.py`: Lambda runs it as a second consumer of the stream |
-| Fan-out | `ext-fan-out/run.py`, `fanout_consumer.py` | `--target local`: `run.py` reads moto's queues and calls it | `--target aws` creates the topic, the queues and two functions | `fanout_consumer.py`: Lambda runs it once per queue |
-| Clean-up | `clean_up.py` | no: it always calls AWS | yes, with the `PREFIX` of the run | no |
+| Producer | `scripts/producer.py`, `sim/updates.py` | `--target local`: sends to moto's stream | `--target aws`: sends to your stream from the terminal | no |
+| Consumer | `src/consumer.py` | `sim/local_poller.py` reads moto's stream and calls it | `scripts/infra.py` zips it and creates the function | yes: Lambda runs it on every batch of stream records |
+| Creating the pipeline | `scripts/infra.py` | no | yes: stream, table, failure queue, role, function, event source mapping | no |
+| Run and lag report | `scripts/run.py`, `scripts/lag.py` | `--target local` | `--target aws`: reads the table from the terminal | no |
+| Windowed aggregates | `scripts/run_windowed_aggregates.py`, `sim/timeline.py`, `src/windows.py` | `--target local`: the poller calls `windows.py` | `--target aws` creates the function and its table | `windows.py`: Lambda runs it as a second consumer of the stream |
+| Fan-out | `scripts/run_fan_out.py`, `src/fanout_consumer.py` | `--target local`: `run_fan_out.py` reads moto's queues and calls it | `--target aws` creates the topic, the queues and two functions | `fanout_consumer.py`: Lambda runs it once per queue |
+| Clean-up | `scripts/clean_up.py` (`scripts/teardown.sh` starts it) | no: it always calls AWS | yes, with the `PREFIX` of the run | no |
 | Tests and scenarios | `tests/`, `features/` | yes, and in CI | never against AWS | no |
 
 This recipe does not have a container or an instance.
@@ -209,13 +209,13 @@ cd streaming-ingestion
 uv sync
 uv run pytest -q
 uv run behave
-uv run python main/run.py --target local
+uv run python scripts/run.py --target local
 ```
 
 What you should see, line by line:
 
 1. `uv sync` installs boto3, pytest, behave and moto (a library that stands in for AWS inside the process).
-2. `pytest` ends with a line like `52 passed`.
+2. `pytest` ends with a line like `110 passed`.
 3. `behave` ends with `0 failed`. It takes about five minutes.
 4. The run prints a report of the shape in [What you should see](#what-you-should-see), with `target: local`.
 
@@ -223,7 +223,7 @@ Clean-up and cost: the offline run does not create anything and is not billed.
 
 ### 2. Sandbox terminal: the pipeline
 
-Run by us on 2026-11-12 (`output/main.txt`). Sign in to your team sandbox first, and check that the account is the
+Run by us on 2026-11-12 (`evidence/main.txt`). Sign in to your team sandbox first, and check that the account is the
 one you expect:
 
 ```bash
@@ -236,27 +236,27 @@ In `streaming-ingestion`, with a short name of your own in place of `yourname` (
 
 ```bash
 export PREFIX=recipe-yourname AWS_REGION=ca-central-1
-uv run python main/run.py --target aws
+uv run python scripts/run.py --target aws
 ```
 
 **First deploy**
 
 - **Small run.** Add `--updates 10` and look for 10 sent and 10 stored in the lag report.
 - **Idle resource.** One provisioned Kinesis shard costs USD 2.77 (CAD 4.02) for 168 hours, even with no records. This is the AWS bulk price list rate for ca-central-1 over 168 hours (CAD at 1.45 per USD), before storage. The team lease budget is USD 30.
-- **Remove and verify.** The run cleans up by default. After `--keep` or an interruption, with the same `PREFIX`, list with `uv run python clean_up.py`, then run `uv run python clean_up.py --yes`. `aws kinesis describe-stream-summary --region ca-central-1 --stream-name "${PREFIX}-updates"` should return `ResourceNotFoundException` after deletion finishes.
+- **Remove and verify.** Unless you pass `--keep`, an AWS run ends by calling `clean()` of `scripts/clean_up.py`, which deletes every name of this recipe under `$PREFIX`, the stream and table `$PREFIX-updates` included. In your own project, pass `--keep`, or keep only your part in the clean-up you take. After `--keep` or an interruption, with the same `PREFIX`, list with `uv run python scripts/clean_up.py`, then run `uv run python scripts/clean_up.py --yes`. `aws kinesis describe-stream-summary --region ca-central-1 --stream-name "${PREFIX}-updates"` should return `ResourceNotFoundException` after deletion finishes.
 
 1. The run creates one IAM role per function (`$PREFIX-consumer-role` and, in the extensions, one for each of
    their functions), which a sandbox user may do. To use a role you already have, also export `LAMBDA_ROLE_ARN`:
    every function then runs with it, no role is created, and the role must allow what each function's statements
-   in `main/infra.py` and the extensions' `run.py` allow.
+   in `scripts/infra.py` and the extensions' run scripts (`scripts/run_<extension>.py`) allow.
 2. The run sends 300 updates at 10 a second. It waits until the consumer has stored them. It prints the report.
    It removes what it created. Sending takes about 30 seconds;
    the deploy before it and the wait and the clean-up after it take a few minutes more, which we did not time.
 3. Add options to the run command to change it: `--updates 600 --rate 20` sets the number and rate of updates, `--from-file my-updates.jsonl` reads updates from a file, `--wait 300` sets the wait, and `--keep` leaves the resources in place.
 
-Clean-up and cost: the run removes what it created unless you pass `--keep`. After `--keep`, or after a run that
+Clean-up and cost: Unless you pass `--keep`, an AWS run ends by calling `clean()` of `scripts/clean_up.py`, which deletes every name of this recipe under `$PREFIX`, the stream and table `$PREFIX-updates` included. In your own project, pass `--keep`, or keep only your part in the clean-up you take. After `--keep`, or after a run that
 was interrupted, clean up the same day in the same terminal with the same `PREFIX`:
-`uv run python clean_up.py` (it lists what it would delete), then `uv run python clean_up.py --yes`. One run is under 0.01 USD ([Cost and clean-up](#cost-and-clean-up)).
+`uv run python scripts/clean_up.py` (it lists what it would delete), then `uv run python scripts/clean_up.py --yes`. One run is under 0.01 USD ([Cost and clean-up](#cost-and-clean-up)).
 
 ### 3. Sandbox terminal: the extensions
 
@@ -267,7 +267,7 @@ were run by us on 2026-11-12; [source poller](ext-source-poller/README.md#run-it
 
 ## What you should see
 
-From `output/main.txt` (a run on AWS, 2026-11-12):
+From `evidence/main.txt` (a run on AWS, 2026-11-12):
 
 ```text
 target: aws, prefix: recipe, sent: 300, retried by the producer: 0
@@ -312,11 +312,12 @@ The stream is priced per hour for as long as it exists, whether or not anything 
 Remove everything the recipe and its extensions create:
 
 ```bash
-PREFIX=recipe-yourname uv run python clean_up.py               # read the list first: would remove, absent; deletes nothing
-PREFIX=recipe-yourname uv run python clean_up.py --yes
+PREFIX=recipe-yourname uv run python scripts/clean_up.py               # read the list first: would remove, absent; deletes nothing
+PREFIX=recipe-yourname uv run python scripts/clean_up.py --yes
 ```
 
-It removes the schedule group, mappings, functions, log groups, roles, topic, queues, tables, stream and the
+`bash scripts/teardown.sh` starts the same script with the same options (`teardown.sh` is the name a team repository
+gives its teardown). It removes the schedule group, mappings, functions, log groups, roles, topic, queues, tables, stream and the
 poller's `feed/` objects with your prefix (the lake bucket and its `raw/trip-events/` stay: the lake owns them). It does not touch
 resources with another prefix. It is safe to run twice. Every step is attempted: one that is refused is printed as
 `FAILED`, the others still run, and the exit code is then 1 (R60 to R64).
@@ -324,11 +325,11 @@ resources with another prefix. It is safe to run twice. Every step is attempted:
 ## Adapt it
 
 - **Your own updates**: write them as JSON lines with `update_id`, a partition key and `event_time`, and send them with
-  `--from-file`. `main/updates.py` `read_jsonl` already reads stream-sim stream files (`event_id`, `partition_key`).
-- **Your own fields**: `store` in `main/consumer.py` builds the item. Add your fields there, and keep `update_id` and
+  `--from-file`. `sim/updates.py` `read_jsonl` already reads stream-sim stream files (`event_id`, `partition_key`).
+- **Your own fields**: `store` in `src/consumer.py` builds the item. Add your fields there, and keep `update_id` and
   the three times.
 - **Your own key**: if the dashboard reads the latest update per driver, key a second table by `driver_id` and write
   with the condition that the stored `event_ms` is older, so a late update does not replace a newer one.
 - **More load**: one shard takes 1,000 records a second. Add shards, or set the stream to on-demand, before you send
   more; the partition key must spread the load over the shards.
-- **Names and region**: Set `PREFIX` and `AWS_REGION`. Change how names are built in `main/infra.py` `names`, which builds all names.
+- **Names and region**: Set `PREFIX` and `AWS_REGION`. Change how names are built in `scripts/infra.py` `names`, which builds all names.

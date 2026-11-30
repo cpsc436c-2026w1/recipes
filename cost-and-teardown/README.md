@@ -16,7 +16,7 @@ of this recipe are one way to have them before the first deploy. Its cost (R30 t
 and teardown (R70 to R74) serve the final hand-in (Tue Dec 15), where `docs/resources.md` shows everything deleted.
 If you adopt it, try it first in its folder of your clone. Then put its files into your repository's existing
 structure: its folders have the names your repository uses (`scripts/`, `sim/`, `src/`, `features/`, `tests/`),
-so each file goes to your folder of the same name, `function/` to `src/`, `clean_up.py` to `scripts/`, `prices.toml`
+so each file goes to your folder of the same name, `prices.toml`
 to the root and its packages into your `pyproject.toml`. Where a file has the name of one of yours (for example `scripts/teardown.sh` or
 `sim/generate.py`), merge the two by hand, and rerun the recipe's tests in your repository before the first deploy
 ([Where recipe parts go in your repository](../README.md#where-recipe-parts-go-in-your-repository)). The shared helpers `scripts/tags.py`, `scripts/lake.py` and
@@ -56,7 +56,7 @@ to the root and its packages into your `pyproject.toml`. Where a file has the na
 | A ledger from elsewhere (R70) | a ledger row whose ARN names another account, or whose `prefix` is not the current `PREFIX`, is skipped and printed | a copied ledger, or one from an earlier lease, names resources the teardown must not delete by name in this account | delete only what is surely this system's |
 | A refused inventory route (R74) | the route is printed as refused and the teardown ends `NOT complete` with exit code 1 | what only that route finds is missing from the list, so "nothing left" cannot be shown | a delete is proved by the service, not by a list of candidates |
 | Units (R30) | each unit marked *measured*, *computed* or *assumed*, and "not measured" for a billed part without a reader | shard-hours from timestamps and S3 requests from the scripts' counts are worked out, not read from a bill; a missing reader must show, not shrink the total | course cost tags |
-| Glue DPU (R30) | a data processing unit (DPU) is Glue's unit of compute capacity, billed per DPU-hour; the recipe uses `DPUSeconds` when Glue returns it, else `ExecutionTime` × workers × the worker's DPU, at least 1 minute | the docs say the field is set for Flex and auto-scaling runs ([JobRun](https://docs.aws.amazon.com/glue/latest/webapi/API_JobRun.html)); a standard Glue 5.0 run returned it too (194 DPU-seconds for a 97 s run on 2 workers, measured, `../s3-event-etl/output/session-2026-11-23.txt`) | Glue docs |
+| Glue DPU (R30) | a data processing unit (DPU) is Glue's unit of compute capacity, billed per DPU-hour; the recipe uses `DPUSeconds` when Glue returns it, else `ExecutionTime` × workers × the worker's DPU, at least 1 minute | the docs say the field is set for Flex and auto-scaling runs ([JobRun](https://docs.aws.amazon.com/glue/latest/webapi/API_JobRun.html)); a standard Glue 5.0 run returned it too (194 DPU-seconds for a 97 s run on 2 workers, measured, `../s3-event-etl/evidence/session-2026-11-23.txt`) | Glue docs |
 | Where the price comes from (R40) | units × the course price sheet's rates in `prices.toml` | the free tier is shared by every account in the course organisation, so the bill is not a team's cost; the Cost Explorer API is charged per request and updated a few times a day ([Cost Explorer API best practices](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-api-best-practices.html)) | price sheet, "How to use the sheet" |
 | A part with no rate (R40) | "unpriced", and the total called a subtotal | a total that leaves a part out must say so | ours: no quiet zero |
 | The horizon (R60) | a year from 4 busy months (a run a day) and 245 idle days, both columns, with the month that passes the limit | a busy and an idle month show the choice between always on and on demand | Checkpoint 1 question on a long-term horizon |
@@ -149,7 +149,7 @@ uv --version                         # install uv first if this fails (CloudShel
 ```
 
 `TEAM` (the `Team` tag) defaults to `PREFIX` and `OWNER` to your login name; set them only to override. The whole run
-takes about 17 minutes (measured, `output/main.txt`). One command runs all of it, the deletes included:
+takes about 17 minutes (measured, `evidence/main.txt`). One command runs all of it, the deletes included:
 
 ```bash
 bash scripts/live_run.sh
@@ -157,7 +157,7 @@ bash scripts/live_run.sh
 
 `live_run.sh` probes the list calls, creates the demonstration system, replays SIM01, measures the units, prices them,
 writes the inventory, lists what the teardown would delete and then runs `scripts/teardown.sh --yes`; its output goes
-to `output/main.txt`, and it ends with `teardown complete: 0 still there, 0 by hand` when nothing is left. If it stops
+to `evidence/main.txt`, and it ends with `teardown complete: 0 still there, 0 by hand` when nothing is left. If it stops
 partway, run the bare `bash scripts/teardown.sh`, read the list, then `bash scripts/teardown.sh --yes`.
 
 Or step by step, from the same terminal:
@@ -231,12 +231,12 @@ step     shared bucket and workgroups: exit 0
 teardown complete: 0 still there, 0 by hand -> docs/resources.md
 ```
 
-One live run's output, for example, is in `output/main.txt`: every probe call allowed, the demonstration system up,
+One live run's output, for example, is in `evidence/main.txt`: every probe call allowed, the demonstration system up,
 SIM01 replayed, the inventory finding 10 resources, all by the ledger and a second route, none outside it, and the
 teardown deleting them with every service answering not found. Your counts may differ. Check that every resource
 you created appears in `docs/resources.md`, that each row reads `deleted` after `--yes`, and that the run ends
 `0 still there, 0 by hand`. The same teardown, run with a steps file and another system's ledger, is in
-`output/teardown-backfill.txt` and `output/teardown-s3etl.txt`.
+`evidence/teardown-backfill.txt` and `evidence/teardown-s3etl.txt`.
 
 ## Data
 
@@ -313,7 +313,7 @@ bash scripts/teardown.sh          # lists what it would delete; ends "Nothing de
 bash scripts/teardown.sh --yes    # deletes; ends "teardown complete: 0 still there, 0 by hand" or exits 1
 ```
 
-`uv run python clean_up.py` lists the demonstration system and `uv run python clean_up.py --yes` deletes it alone; it
+`uv run python scripts/clean_up.py` lists the demonstration system and `uv run python scripts/clean_up.py --yes` deletes it alone; it
 keeps the bucket and workgroups for `scripts/lake.py down`. The teardown runs `lake.py down --yes` last. That step
 deletes the bucket and workgroups only when this ledger records them `created`, and refuses while another recipe's
 objects are left outside `raw/trip-events/` and `athena-results/`; it does delete everything under those two

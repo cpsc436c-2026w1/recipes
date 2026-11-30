@@ -1,4 +1,4 @@
-"""Steps for clean_up.py and the routing eval (ext-eval/routing_eval.py)."""
+"""Steps for scripts/clean_up.py and the routing eval (evals/routing_eval.py)."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ from behave import given, then, when
 from support import patch, run_captured
 
 import clean_up
-import main.model as model_module
-from main.config import ROOT, Settings
+import model as model_module
+from config import ROOT, Settings
 
 LOGS = ("misroutes.jsonl", "routes.jsonl", "eval-misroutes.jsonl")
 
@@ -23,40 +23,40 @@ def _hashes(folder) -> dict[str, str]:
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(folder.iterdir()) if p.is_file()}
 
 
-@given("a copy of the recipe's output folder with the logs a run writes")
+@given("a copy of the recipe's evidence folder with the logs a run writes")
 def output_copy(context):
     context.copy = context.tmp / "recipe"
-    shutil.copytree(ROOT / "output", context.copy / "output", ignore=shutil.ignore_patterns(*LOGS))
-    context.kept_runs = _hashes(context.copy / "output")
-    assert context.kept_runs, "the recipe's output folder has no captured run"
+    shutil.copytree(ROOT / "evidence", context.copy / "evidence", ignore=shutil.ignore_patterns(*LOGS))
+    context.kept_runs = _hashes(context.copy / "evidence")
+    assert context.kept_runs, "the recipe's evidence folder has no captured run"
     for name in LOGS:
-        (context.copy / "output" / name).write_text('{"reason": "a line a run wrote"}\n')
+        (context.copy / "evidence" / name).write_text('{"reason": "a line a run wrote"}\n')
 
 
-@when("clean_up.py runs")
+@when("scripts/clean_up.py runs")
 def clean_up_runs(context):
     # the clean-up contract: a bare run only lists; a run that deletes passes --yes
     run_captured(context, clean_up.main, ["--yes"], root=context.copy)
 
 
-@when('clean_up.py runs with "{args}"')
+@when('scripts/clean_up.py runs with "{args}"')
 def clean_up_runs_with(context, args):
     run_captured(context, clean_up.main, shlex.split(args), root=context.copy)
 
 
 @then('the copy has no ".jsonl" file')
 def no_logs(context):
-    assert not list((context.copy / "output").glob("*.jsonl"))
+    assert not list((context.copy / "evidence").glob("*.jsonl"))
 
 
 @then("the copy still has the logs")
 def still_logs(context):
-    assert sorted(p.name for p in (context.copy / "output").glob("*.jsonl")) == sorted(LOGS)
+    assert sorted(p.name for p in (context.copy / "evidence").glob("*.jsonl")) == sorted(LOGS)
 
 
 @then("the captured runs in the copy are as they were")
 def captured_as_before(context):
-    assert _hashes(context.copy / "output") == context.kept_runs
+    assert _hashes(context.copy / "evidence") == context.kept_runs
 
 
 # ---- the eval ----

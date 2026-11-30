@@ -1,5 +1,5 @@
 """ext-source-poller: the dates a run reads, the conditional claim on its own, the slot states, the HEAD path for a
-feed without a manifest, and latency.py's arithmetic. Offline; moto for DynamoDB."""
+feed without a manifest, and latency_source_poller.py's arithmetic. Offline; moto for DynamoDB."""
 import importlib.util
 import io
 import math
@@ -15,7 +15,7 @@ import poller
 import slots
 
 ROOT = Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("source_poller_latency", ROOT / "ext-source-poller" / "latency.py")
+spec = importlib.util.spec_from_file_location("source_poller_latency", ROOT / "scripts" / "latency_source_poller.py")
 latency = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(latency)
 

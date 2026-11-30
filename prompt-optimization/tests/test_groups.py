@@ -1,4 +1,4 @@
-"""ext-eval-matrix/groups.py against the worked numbers of the README's examples (counted by hand, p and interval
+"""scripts/groups.py against the worked numbers of the README's examples (counted by hand, p and interval
 computed with the method the README states)."""
 
 import math
@@ -6,7 +6,7 @@ import math
 import pytest
 from conftest import load_script
 
-groups = load_script("ext-eval-matrix/groups.py")
+groups = load_script("scripts/groups.py")
 
 
 def cases(group_runs: list[tuple[str, str, int]], runs: int = 3) -> list[dict]:

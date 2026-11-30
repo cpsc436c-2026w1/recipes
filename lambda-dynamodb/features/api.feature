@@ -1,4 +1,4 @@
-Feature: The API: what main/handler.py answers
+Feature: The API: what src/handler.py answers
   The handler is loaded inside moto with the three tables of the dynamodb recipe, and called the way a function
   URL calls it: the request is the JSON body. README, "Requirements": R10 to R18, R70, R74, R75.
 

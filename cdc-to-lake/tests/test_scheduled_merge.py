@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path += [p for p in [str(ROOT / "ext-scheduled-merge"), str(ROOT / "scripts"), str(ROOT / "sim")] if p not in sys.path]   # appended: the recipe's clean_up.py stays first
+sys.path += [p for p in [str(ROOT / "src"), str(ROOT / "scripts"), str(ROOT / "sim")] if p not in sys.path]
 
 import merge  # noqa: E402
 import merge_run as m  # noqa: E402
@@ -19,9 +19,9 @@ DAY = "2026-11-23"
 
 
 def load_clean_up():
-    """This extension's clean_up.py, under a name of its own (the recipe's clean_up.py is another module)."""
+    """This extension's scripts/clean_up_scheduled_merge.py, under a name of its own (the recipe's scripts/clean_up.py is another module)."""
     import importlib.util
-    spec = importlib.util.spec_from_file_location("merge_clean_up", ROOT / "ext-scheduled-merge" / "clean_up.py")
+    spec = importlib.util.spec_from_file_location("merge_clean_up", ROOT / "scripts" / "clean_up_scheduled_merge.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -118,7 +118,7 @@ def test_the_source_has_one_row_per_trip():
 
 def test_the_source_reads_the_run_s_events_once():
     # Athena does not keep a WITH result: each reference to the events read the objects again (the live MERGE of
-    # 2026-11-23 scanned 4 x 695,906 B with four references; output/ext-scheduled-merge.txt).
+    # 2026-11-23 scanned 4 x 695,906 B with four references; evidence/ext-scheduled-merge.txt).
     assert m.sql_text("trips_source").count("{events}") == 1
     assert m.sql_text("trips_source").count("FROM once") == 1
 

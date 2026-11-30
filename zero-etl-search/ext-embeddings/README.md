@@ -9,7 +9,7 @@ fails three times moves to the dead-letter queue.
 **What changes in the main scenario.** After the main scenario, this extension adds a second function on the same stream, two queues, a
 VECTORSEARCH collection in its own collection group (`$PREFIX-search-vectors`) because a collection group holds one type
 of collection, the index `item-vectors-v1`. The keyword index and the
-indexing function are unchanged. Run `main/run.py --target aws` first: this extension uses its table.
+indexing function are unchanged. Run `scripts/run.py --target aws` first: this extension uses its table.
 
 | Decision | What we chose | Why | Constraint or best practice (source) |
 |---|---|---|---|
@@ -24,9 +24,26 @@ indexing function are unchanged. Run `main/run.py --target aws` first: this exte
 | Where the worker runs | Your laptop or CloudShell, with your course Model Context Protocol (MCP) token in the shell | The token is never stored in AWS. A team service would run the worker on Lambda with the token in Secrets Manager | Course constraint (no keys in code; model calls through the course LLM gateway) |
 | Visibility timeout | 120 s (course default) | Longer than one embedding call with retries, so two workers do not take the same message | AWS docs, SQS visibility timeout |
 
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/enqueue.py` | the function on the table's stream: Lambda runs it as `$PREFIX-reembed-enqueue`; it queues an item when its embedded text changed |
+| `src/embed.py` | the embedders: the course LLM gateway's embedding model for a real run, a deterministic stand-in offline |
+| `scripts/worker.py` | the worker and its set-up, from your terminal: `--setup --target aws` creates the queues, the enqueue function and the vector index; a run without `--setup` drains the queue |
+| `features/extensions.feature`, `features/steps/steps.py` | the scenarios of R80 to R83 and their steps |
+| `tests/test_embeddings.py` | the offline tests |
+
+Its script also imports `src/config.py`, `src/mappings.py` and `scripts/infra.py` of the main scenario; offline it
+writes the items of `sim/items.jsonl` to its table, and `scripts/clean_up.py` removes what a run in AWS made.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
 ## Copy and test in your project
 
-Start with [zero-etl-search](../README.md). This extension builds on `main/`, `data/` and `ext-embeddings/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `enqueue.py`, `embed.py` and `worker.py`.
+Start with [zero-etl-search](../README.md). This extension builds on files in `src/`, `scripts/` and `sim/`: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.py`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are `enqueue.py`, `embed.py` and `worker.py`.
 
 Borrow the source table and stream. Add a Lambda enqueue function, SQS queues and a separate vector search collection and index. Select which fields determine the embedding. Verify that a text change re-embeds the item and a price-only change does not.
 
@@ -45,29 +62,29 @@ The form table and the rules are in the [recipe README](../README.md#requirement
   on, after 10 retries or when its records are an hour old, to the dead-letter queue.
 
 **Run it.** Run by us on 2026-11-14 in a course sandbox, right after the main scenario
-(`output/embeddings-aws.txt`). Before `--setup`, sign in to your team sandbox and check the account with
-`aws sts get-caller-identity`; run the main scenario's part 2 first, and `clean_up.py` the same day.
+(`evidence/embeddings-aws.txt`). Before `--setup`, sign in to your team sandbox and check the account with
+`aws sts get-caller-identity`; run the main scenario's part 2 first, and `scripts/clean_up.py` the same day.
 
 `--setup` creates the enqueue function's role (read the table's stream, send to the queue, write its logs). To use a
 role you already have instead, set `LAMBDA_ROLE_ARN` to its ARN.
 
 ```bash
-uv run python ext-embeddings/worker.py                                  # offline: moto, stub embedder
+uv run python scripts/worker.py                                  # offline: moto, stub embedder
 export COURSE_GATEWAY_URL='https://YOUR-GATEWAY-BASE-URL/v1'   # from the course page, or your team repo on github.students
 read -s KB_MCP_TOKEN && export KB_MCP_TOKEN
-PREFIX=recipe-yourname uv run python ext-embeddings/worker.py --setup --target aws   # creates $PREFIX-reembed-enqueue-role
-PREFIX=recipe-yourname uv run python ext-embeddings/worker.py --target aws  # drains the queue once
+PREFIX=recipe-yourname uv run python scripts/worker.py --setup --target aws   # creates $PREFIX-reembed-enqueue-role
+PREFIX=recipe-yourname uv run python scripts/worker.py --target aws  # drains the queue once
 ```
 
 **First deploy**
 
 - **Small run.** After the base scenario, drain the queue and look for a worker summary followed by `still queued 0; dead letters 0`. The captured run embedded 10 records.
 - **Idle resource.** After 10 minutes without requests, the configured NextGen group scales to zero, so one fully idle week after scale-down costs USD 0 (CAD 0) for compute. Storage stays billed. For each GB retained for 7 days, allow about USD 0.006 (CAD 0.009), based on a 30-day month. Compute resumes on requests. Rates are from the AWS bulk price list, ca-central-1 (CAD at 1.45 per USD).
-- **Remove and verify.** Export the same `PREFIX` first. With the same `PREFIX`, list with `uv run python clean_up.py`, then run `uv run python clean_up.py --yes`. `aws opensearchserverless list-collections --region ca-central-1 --collection-filters name="${PREFIX}-item-vectors" --query collectionSummaries --output json` should return `[]`.
+- **Remove and verify.** Export the same `PREFIX` first. With the same `PREFIX`, list with `uv run python scripts/clean_up.py`, then run `uv run python scripts/clean_up.py --yes`. `aws opensearchserverless list-collections --region ca-central-1 --collection-filters name="${PREFIX}-item-vectors" --query collectionSummaries --output json` should return `[]`.
 
 The older names `GATEWAY_URL` and `COURSE_MCP_TOKEN` still work when the new ones are not set.
 
-**What you should see** (`output/embeddings-local.txt`):
+**What you should see** (`evidence/embeddings-local.txt`):
 
 ```
 initial items                      queued 8, skipped 0; worker {'embedded': 7, 'failed': 3}
@@ -80,7 +97,7 @@ dead-letter queue: ['I08'] (the stub model fails on it; 3 tries, then moved)
 The stub model is set to fail on one item, so its message is tried three times and then moved to the dead-letter
 queue. The other seven are embedded. The price change does not call the model.
 
-In a sandbox (`output/embeddings-aws.txt`, 2026-11-14):
+In a sandbox (`evidence/embeddings-aws.txt`, 2026-11-14):
 
 ```
 collection let you in 71 s after it was ACTIVE
@@ -101,4 +118,4 @@ what holds is `still queued 0` and `dead letters 0` after a run with a working m
 **Cost.** Course LLM gateway: 8 short texts are a few hundred tokens at the course LLM gateway's embedding price (well under 0.01 CAD,
 assumed token count). SQS and Lambda for a few messages: well under 0.01 USD (assumed). The vector collection's own
 group adds up to 4 OCU while it is busy, 1.06 USD an hour at most, and nothing after 10 idle minutes (see the main
-README). `clean_up.py` removes the function, the queues and the collection.
+README). `scripts/clean_up.py` removes the function, the queues and the collection.

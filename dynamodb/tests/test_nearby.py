@@ -6,15 +6,11 @@ import json
 import math
 import os
 import shutil
-import sys
 
 import pytest
 
+import nearby
 from conftest import RECIPE
-
-EXT = RECIPE / "ext-nearby"
-sys.path.insert(0, str(EXT))
-import nearby  # noqa: E402
 
 
 def test_geohash_of_known_points():
@@ -50,13 +46,13 @@ def test_quantile_cont_is_linear_between_ranks():
 
 
 def test_the_data_sets_are_made_again_the_same(tmp_path):
-    spec = importlib.util.spec_from_file_location("generate", EXT / "sim" / "generate.py")
+    spec = importlib.util.spec_from_file_location("generate", RECIPE / "sim" / "generate.py")
     gen = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gen)
     gen.main(tmp_path)
     for f in ("SIM01/requests.csv", "SIM02/drivers.csv", "SIM02/positions.csv", "SIM02/_truth/events.jsonl",
               "SIM02/_truth/faults.jsonl", "SIM03/points.csv", "SIM04/points.csv"):
-        assert (tmp_path / f).read_text() == (EXT / "sim" / "data" / f).read_text(), f
+        assert (tmp_path / f).read_text() == (RECIPE / "sim" / "data" / f).read_text(), f
     assert not (tmp_path / "SIM02" / "truth.json").exists() and not (tmp_path / "SIM02" / "faults.json").exists()
     assert nearby.sim_answer(tmp_path) == {"drivers": 60, "positions": 7200, "late": 72, "older_kept": 69,
                                            "cell_changes": 96, "cell_change_share": 0.0133}
@@ -73,7 +69,7 @@ def test_sim01_has_the_zones_of_the_rush_hour():
 
 
 def test_run_sh_runs_dry(dry):
-    out = dry("ext-nearby/run.sh", KEEP="1").stdout
+    out = dry("scripts/run_nearby.sh", KEEP="1").stdout
     for cmd in ("nearby.py tables", "nearby.py expect", "nearby.py seed", "nearby.py replay --speed 5",
                 "nearby.py load", "nearby.py bench"):
         assert cmd in out, cmd
@@ -82,14 +78,14 @@ def test_run_sh_runs_dry(dry):
 
 def test_clean_up_sh_runs_the_extension_clean_up_when_it_has_a_ledger(dry, tmp_path):
     ledger = tmp_path / "ledger.jsonl"
-    assert "ext-nearby/clean_up.py" not in dry("clean_up.sh", LEDGER=str(ledger)).stdout
+    assert "scripts/clean_up.py" not in dry("scripts/clean_up.sh", LEDGER=str(ledger)).stdout
     ledger.write_text('{"type": "dynamodb-table", "name": "recipe-drivers-by-cell", "state": "created"}\n')
-    assert "ext-nearby/clean_up.py --yes" in dry("clean_up.sh", LEDGER=str(ledger)).stdout
+    assert "scripts/clean_up.py --yes" in dry("scripts/clean_up.sh", LEDGER=str(ledger)).stdout
 
 
 def test_the_shared_helper_copy_is_there():
     # the copy must stay byte-for-byte the shared one; tools/check_shared.py compares it once it is listed
-    assert (EXT / "scripts" / "tags.py").read_text().startswith('"""The course tags for every create call')
+    assert (RECIPE / "scripts" / "tags.py").read_text().startswith('"""The course tags for every create call')
 
 
 class _Cancelling:

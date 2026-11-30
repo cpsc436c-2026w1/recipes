@@ -27,7 +27,7 @@ from tags import prefix, record, recorded, tags  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 REGION = "ca-central-1"
 SCRIPT = "scripts/demo_up.py"
-CLEAN = "clean_up.py --yes"
+CLEAN = "scripts/clean_up.py --yes"
 
 
 def names(p: str | None = None) -> dict:
@@ -40,7 +40,7 @@ def names(p: str | None = None) -> dict:
 def package() -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
-        z.write(ROOT / "function" / "handler.py", "handler.py")
+        z.write(ROOT / "src" / "handler.py", "handler.py")
     return buf.getvalue()
 
 

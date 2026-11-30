@@ -4,7 +4,7 @@
 
 A small Python client calls the course LLM gateway with your course Model Context Protocol (MCP) token. It lists the models your key may
 call, sends one chat, and turns each refusal (budget, rate, token, model) into a plain message. Every request is
-written out in full in [main/call_gateway.py](main/call_gateway.py), so you can copy it into your own code.
+written out in full in [scripts/call_gateway.py](scripts/call_gateway.py), so you can copy it into your own code.
 
 ## Use it when
 
@@ -17,7 +17,7 @@ written out in full in [main/call_gateway.py](main/call_gateway.py), so you can 
 
 ## Main scenario
 
-`main/call_gateway.py`, on your laptop or in CloudShell (L16–L17):
+`scripts/call_gateway.py`, on your laptop or in CloudShell (L16–L17):
 
 1. Read `COURSE_GATEWAY_URL` and `KB_MCP_TOKEN` from the environment (the older names `GATEWAY_URL` and
    `COURSE_MCP_TOKEN` still work when the new ones are not set). The token goes only into the `Authorization`
@@ -71,7 +71,7 @@ you change what the recipe does, change the requirement and its scenario with it
 
 **Main scenario**
 
-- **R10** (event) When `main/call_gateway.py` runs, the recipe shall list the models the key may call, send one
+- **R10** (event) When `scripts/call_gateway.py` runs, the recipe shall list the models the key may call, send one
   chat, and print the reply, its token counts and the request id.
 - **R11** (ubiquitous) The recipe shall send `max_tokens` with every chat: 300 unless `--max-tokens` names another
   number.
@@ -132,11 +132,11 @@ The extension is the one part of this recipe that runs in AWS, and only if you d
 
 | Part | Files | Laptop, offline | Laptop, with the course LLM gateway | In AWS |
 |---|---|---|---|---|
-| Client | `main/call_gateway.py` | against the gateway's own code on `127.0.0.1`, inside the tests and scenarios | yes: `COURSE_GATEWAY_URL` and your course token (`KB_MCP_TOKEN`) | no: it is a client. In your project it runs wherever your app runs |
+| Client | `scripts/call_gateway.py` | against the gateway's own code on `127.0.0.1`, inside the tests and scenarios | yes: `COURSE_GATEWAY_URL` and your course token (`KB_MCP_TOKEN`) | no: it is a client. In your project it runs wherever your app runs |
 | Course LLM gateway | not in your hands | no | in the course's account; you send it requests | not in your account |
-| Gateway of your own | `ext-deploy/src/gateway/`, `ext-deploy/run.sh` | yes: `ext-deploy/tests/local_run.py` runs it with a fake upstream and moto | no | yes, if you deploy it: one Lambda function (`run.sh` starts `src/gateway/app.py` under uvicorn, behind the Lambda Web Adapter and a function URL), two DynamoDB tables, an SNS topic, a secret |
-| Admin tool | `ext-deploy/src/gateway/admin.py` (`gw-admin`) | inside the tests and scenarios | no | it runs on your laptop with your sandbox credentials and calls DynamoDB, SNS and Lambda |
-| Tests and scenarios | `tests/`, `features/`, `ext-deploy/tests/` | yes, and in CI | never against the course LLM gateway | no |
+| Gateway of your own | `src/model-gateway/src/gateway/`, `src/model-gateway/run.sh` | yes: `scripts/local_run.py` runs it with a fake upstream and moto | no | yes, if you deploy it: one Lambda function (`run.sh` starts `src/model-gateway/src/gateway/app.py` under uvicorn, behind the Lambda Web Adapter and a function URL), two DynamoDB tables, an SNS topic, a secret |
+| Admin tool | `src/model-gateway/src/gateway/admin.py` (`gw-admin`) | inside the tests and scenarios | no | it runs on your laptop with your sandbox credentials and calls DynamoDB, SNS and Lambda |
+| Tests and scenarios | `tests/`, `features/`, `src/model-gateway/tests/` | yes, and in CI | never against the course LLM gateway | no |
 
 ### 1. Laptop, offline: tests and scenarios
 
@@ -150,7 +150,7 @@ uv run behave
 ```
 
 What you should see: `uv sync` installs the packages, the gateway's own among them. `pytest` ends with a line like
-`13 passed`; `behave` ends with `0 failed`. Both run the client against the gateway's own code in this process.
+`19 passed`; `behave` ends with `0 failed`. Both run the client against the gateway's own code in this process.
 The run did not spend anything and did not leave anything to clean up.
 
 ### 2. Laptop, with the course LLM gateway
@@ -166,8 +166,8 @@ sign-in and no `aws sts get-caller-identity`. The sign-in is your course token.
 ```bash
 export COURSE_GATEWAY_URL='PASTE-THE-BASE-URL'     # from the course page or your team repo; it ends in /v1
 read -rs -p 'Course MCP token: ' KB_MCP_TOKEN && echo && export KB_MCP_TOKEN
-uv run python main/call_gateway.py
-uv run python main/call_gateway.py --model qwen3.8-27b --ask "Name one AWS region in Canada."
+uv run python scripts/call_gateway.py
+uv run python scripts/call_gateway.py --model qwen3.8-27b --ask "Name one AWS region in Canada."
 ```
 
 What you should see: the models your key may call, then one chat with its reply, its token counts and a request id
@@ -184,11 +184,11 @@ and its deploy, with the sign-in, the cost and the clean-up.
 
 ## What you should see
 
-An offline run against the gateway's own code is in [output/main-offline.txt](output/main-offline.txt). Its models
+An offline run against the gateway's own code is in [evidence/main-offline.txt](evidence/main-offline.txt). Its models
 and prices are the examples in `ext-deploy`. On the course LLM gateway you see the course models and CAD amounts. The
 run below is refused on purpose (its test key has 0.0001 USD left); with your course key the chat usually prints a
 reply and its token counts instead, as in the real run on the course LLM gateway in
-[output/main.txt](output/main.txt) (2026-11-12, both commands above).
+[evidence/main.txt](evidence/main.txt) (2026-11-12, both commands above).
 
 ```
 1. models this key may call
@@ -201,7 +201,7 @@ reply and its token counts instead, as in the real run on the course LLM gateway
 
 In the offline run a chat that is answered ends with one more line, `charged to your key: 0.000004 in your key's
 currency (the gateway's own count for this call)`: the gateway of `ext-deploy` names the charge in a reply header. The course LLM gateway
-is a separate deployment. If it does not send the header, that line is absent, as in `output/main.txt`.
+is a separate deployment. If it does not send the header, that line is absent, as in `evidence/main.txt`.
 
 Lower `max_tokens` to reserve less on the course LLM gateway. A request refused at 1000 can fit at 100; in the
 offline run it did. The gateway's own rate refusal carries `Retry-After: 60`. A refusal does not use any budget.
@@ -211,7 +211,7 @@ Your reply text, token counts and request ids differ from run to run.
 
 | Extension | What it adds | Folder | What changes in the main scenario |
 |---|---|---|---|
-| deploy your own gateway | the gateway's source (Lambda function URL, DynamoDB keys and usage tables, SNS alerts), its 137 offline tests, and the SAM deploy steps | [`ext-deploy/`](ext-deploy/README.md) | Leave `main/` unchanged. Point `COURSE_GATEWAY_URL` at your deploy and use a key from `gw-admin issue`. |
+| deploy your own gateway | the gateway's source (Lambda function URL, DynamoDB keys and usage tables, SNS alerts), its 138 offline tests, and the SAM deploy steps | [`ext-deploy/`](ext-deploy/README.md) | Leave `scripts/call_gateway.py` unchanged. Point `COURSE_GATEWAY_URL` at your deploy and use a key from `gw-admin issue`. |
 
 ## Cost and clean-up
 
@@ -235,7 +235,7 @@ code 1 (R14); run it again with `--max-tokens 600`.
 
 ## Adapt it
 
-1. Copy `Gateway` from `main/call_gateway.py` into your app, or give an OpenAI client `base_url=COURSE_GATEWAY_URL` and
+1. Copy `Gateway` from `scripts/call_gateway.py` into your app, or give an OpenAI client `base_url=COURSE_GATEWAY_URL` and
    `api_key=KB_MCP_TOKEN`. For Inspect, set `PROXY_BASE_URL` and `PROXY_API_KEY` and use the model name
    `openai-api/proxy/<model>`.
 2. Set `max_tokens` to what your reply needs, not more: it decides how many requests fit in your budget.

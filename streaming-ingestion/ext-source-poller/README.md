@@ -14,13 +14,35 @@ Words used here:
 - *Manifest*: the partner's list of published files (`manifest.json`).
 - *Claim*: a conditional write that marks a slot as being loaded by one run (conditional writes: L12).
 
-## What changes in main/
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/poller.py` | the scheduled function: Lambda runs it as `$PREFIX-feed-poller` every 15 minutes |
+| `src/slots.py` | the slot list for the page (`slot_states`, `get_slots`); dashboard-page holds a copy |
+| `sim/feed.py` | the simulated partner feed: writes the slot files and the manifest to a folder or to S3, at once or in real time (`--live`) |
+| `scripts/run_source_poller.py` | the run, from your terminal: creates the slot table, the function and the schedule; `stop` deletes the schedule group |
+| `scripts/latency_source_poller.py` | the measurement after a live feed: one latency a slot and the p95 |
+| `scripts/live_run_source_poller.sh` | the live sequence in one script (about 2 h 30 min) |
+| `features/source_poller.feature`, `features/steps/source_poller_steps.py` | the scenarios of R100 to R106 and their steps |
+| `tests/test_source_poller.py` | the offline tests |
+
+Its scripts also import `src/consumer.py`, `sim/local_poller.py` and `scripts/infra.py` of the main scenario and
+the shared helpers `scripts/lake.py`, `scripts/run_log.py`, `scripts/tags.py`, `sim/stand_in.py` and
+`src/rides/events.py`; in AWS, `scripts/run.py` makes the stream it sends to and `scripts/clean_up.py` removes
+what a run made.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
+## What changes in the main scenario
 
 | Main scenario | This extension |
 |---|---|
 | the producer sends location updates from a laptop | the function `$PREFIX-feed-poller` sends the trips of each slot file, called every 15 minutes by EventBridge Scheduler (schedule `$PREFIX-feed-schedule` in the group `$PREFIX-source-poller`) |
 | `PutRecords` keyed by `driver_id` | `PutRecords` of at most 500 keyed by `trip_id`; the refused records of all calls are gathered and sent again, again in calls of at most 500 |
-| the stream `$PREFIX-updates`, the consumer and its table | the same, borrowed: run `main/run.py --target aws --keep` first. Each `trip_completed` becomes an update the consumer stores unchanged: `update_id` = `event_id`, `trip_id`, `driver_id`, `zone_id` = `dropoff_zone_id`, `event_time`, `sent_time` |
+| the stream `$PREFIX-updates`, the consumer and its table | the same, borrowed: run `scripts/run.py --target aws --keep` first. Each `trip_completed` becomes an update the consumer stores unchanged: `update_id` = `event_id`, `trip_id`, `driver_id`, `zone_id` = `dropoff_zone_id`, `event_time`, `sent_time` |
 | — | the table `$PREFIX-feed-slots` (key `slot_day`, sort key `slot_start`) holds each slot's state; `slots.py` gives the page its slot list |
 
 The feed's zone is the dropoff zone; a page that counts pickups joins on `trip_id` with `trip_requested`.
@@ -95,7 +117,7 @@ from a seeded random source, and `feed.py` writes it as a feed.
 
 ## Copy and test in your project
 
-1. Start with [`streaming-ingestion/main/`](../README.md). This extension builds on `main/`, `scripts/`, `sim/`, `src/` and `ext-source-poller/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
+1. Start with the [main scenario of `streaming-ingestion`](../README.md). This extension builds on files in `scripts/`, `sim/` and `src/`: [Files of this extension](#files-of-this-extension) names them. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use).
 2. The poller borrows the base stream, consumer and updates table. It creates a poller Lambda function, slot table and schedule and uses the lake bucket for slot files.
 3. Set your source slots in `feed.py`, parse your payload in `poller.py` and retain the conditional claim in `slots.py` so a repeat poll is safe. Run the offline check below on the original fixture before changing your inputs.
 
@@ -104,7 +126,7 @@ from a seeded random source, and `feed.py` writes it as a feed.
 On your laptop, offline (moto stands in for AWS; a whole simulated day of runs, every 15 minutes):
 
 ```bash
-uv run python ext-source-poller/run.py --target local
+uv run python scripts/run_source_poller.py --target local
 uv run behave features/source_poller.feature
 ```
 
@@ -117,16 +139,16 @@ keyboard or pointer input, running processes or not
 
 ```bash
 export PREFIX=recipe-yourname AWS_REGION=ca-central-1             # a PREFIX of your own: every name starts with it
-uv run python main/run.py --target aws --keep                   # the stream, the consumer and its table
-uv run python ext-source-poller/run.py --target aws            # the slot table, the poller, the schedule
-uv run python ext-source-poller/feed.py --to aws --live --slots 8   # prints the evidence/feed-…/published.jsonl it writes
+uv run python scripts/run.py --target aws --keep                   # the stream, the consumer and its table
+uv run python scripts/run_source_poller.py --target aws            # the slot table, the poller, the schedule
+uv run python sim/feed.py --to aws --live --slots 8   # prints the evidence/feed-…/published.jsonl it writes
 ```
 
 **First deploy**
 
 - **Small run.** Run the eight-slot example below and check that every published slot is loaded or late.
 - **Idle resource.** The first command keeps the base stream, which has one provisioned Kinesis shard. That shard costs USD 2.77 (CAD 4.02) for 168 hours, even with no records. This is the AWS bulk price list rate for ca-central-1 over 168 hours (CAD at 1.45 per USD), before storage. The team lease budget is USD 30.
-- **Remove and verify.** Stop the schedule with `uv run python ext-source-poller/run.py stop`. With the same `PREFIX`, list with `uv run python clean_up.py`, then run `uv run python clean_up.py --yes`. `aws kinesis describe-stream-summary --region ca-central-1 --stream-name "${PREFIX}-updates"` should return `ResourceNotFoundException` after deletion finishes.
+- **Remove and verify.** Stop the schedule with `uv run python scripts/run_source_poller.py stop`. With the same `PREFIX`, list with `uv run python scripts/clean_up.py`, then run `uv run python scripts/clean_up.py --yes`. `aws kinesis describe-stream-summary --region ca-central-1 --stream-name "${PREFIX}-updates"` should return `ResourceNotFoundException` after deletion finishes.
 
 Wait 20 minutes after `feed.py` ends: the next two polls load the last files. Then check that every published slot is
 `loaded` or `late` (`GET /api/slots` of dashboard-page, or the items of `$PREFIX-feed-slots`); a `loading` slot
@@ -134,23 +156,23 @@ needs another poll, and a `failed` one has its error in `error_text`. Then:
 
 ```bash
 PUBLISHED=$(ls -t evidence/feed-*/published.jsonl | head -1)   # this run's file
-uv run python ext-source-poller/latency.py --published "$PUBLISHED"   # one latency a slot, the p95, met or not
-uv run python ext-source-poller/run.py stop                    # delete the schedule group: no more runs
+uv run python scripts/latency_source_poller.py --published "$PUBLISHED"   # one latency a slot, the p95, met or not
+uv run python scripts/run_source_poller.py stop                    # delete the schedule group: no more runs
 LIVE=1 LIVE_PUBLISHED="$PUBLISHED" uv run behave --tags=live features/source_poller.feature   # the live scenarios pass
 ```
 
-Clean-up follows in Cost and clean-up. `bash ext-source-poller/live_run.sh` runs this sequence with `--slots 8`,
-waits the 20 minutes, cleans up, and writes the masked output to `output/ext-source-poller.txt`.
+Clean-up follows in Cost and clean-up. `bash scripts/live_run_source_poller.sh` runs this sequence with `--slots 8`,
+waits the 20 minutes, cleans up, and writes the masked output to `evidence/ext-source-poller.txt`.
 
 ### AWS permissions
 
 | Part | Actions your sign-in needs |
 |---|---|
-| `run.py --target aws` | `kinesis:DescribeStreamSummary`; `dynamodb:CreateTable`, `DescribeTable`, `TagResource`; `iam:CreateRole`, `TagRole`, `PutRolePolicy`, `GetRole`, `PassRole`; `logs:CreateLogGroup`, `TagResource`, `PutRetentionPolicy`; `lambda:CreateFunction`, `TagResource`, `GetFunction`, `PutFunctionEventInvokeConfig`; `scheduler:CreateScheduleGroup`, `TagResource`, `CreateSchedule`, `UpdateSchedule`; `sts:GetCallerIdentity`; the bucket calls of `scripts/lake.py up` |
+| `run_source_poller.py --target aws` | `kinesis:DescribeStreamSummary`; `dynamodb:CreateTable`, `DescribeTable`, `TagResource`; `iam:CreateRole`, `TagRole`, `PutRolePolicy`, `GetRole`, `PassRole`; `logs:CreateLogGroup`, `TagResource`, `PutRetentionPolicy`; `lambda:CreateFunction`, `TagResource`, `GetFunction`, `PutFunctionEventInvokeConfig`; `scheduler:CreateScheduleGroup`, `TagResource`, `CreateSchedule`, `UpdateSchedule`; `sts:GetCallerIdentity`; the bucket calls of `scripts/lake.py up` |
 | `feed.py --to aws` | `s3:PutObject` on `feed/` of the lake bucket |
-| `latency.py` | `logs:FilterLogEvents` on the poller's log group |
-| `run.py stop` | `scheduler:GetScheduleGroup`, `DeleteScheduleGroup` |
-| `clean_up.py` (this folder's, for the main scenario and all four extensions) | `scheduler:GetScheduleGroup`, `DeleteScheduleGroup`; `lambda:GetFunction`, `DeleteFunction`, `ListEventSourceMappings`, `GetEventSourceMapping`, `DeleteEventSourceMapping`; `logs:DescribeLogGroups`, `DeleteLogGroup`; `iam:GetRole`, `GetRolePolicy`, `DeleteRolePolicy`, `DeleteRole`; `dynamodb:DescribeTable`, `DeleteTable`; `kinesis:DescribeStreamSummary`, `DeleteStream`; `sns:GetTopicAttributes`, `ListSubscriptionsByTopic`, `Unsubscribe`, `DeleteTopic`; `sqs:GetQueueUrl`, `DeleteQueue`; `s3:ListBucket`, `DeleteObject` on `feed/` |
+| `latency_source_poller.py` | `logs:FilterLogEvents` on the poller's log group |
+| `run_source_poller.py stop` | `scheduler:GetScheduleGroup`, `DeleteScheduleGroup` |
+| `scripts/clean_up.py` (this recipe's, for the main scenario and all four extensions) | `scheduler:GetScheduleGroup`, `DeleteScheduleGroup`; `lambda:GetFunction`, `DeleteFunction`, `ListEventSourceMappings`, `GetEventSourceMapping`, `DeleteEventSourceMapping`; `logs:DescribeLogGroups`, `DeleteLogGroup`; `iam:GetRole`, `GetRolePolicy`, `DeleteRolePolicy`, `DeleteRole`; `dynamodb:DescribeTable`, `DeleteTable`; `kinesis:DescribeStreamSummary`, `DeleteStream`; `sns:GetTopicAttributes`, `ListSubscriptionsByTopic`, `Unsubscribe`, `DeleteTopic`; `sqs:GetQueueUrl`, `DeleteQueue`; `s3:ListBucket`, `DeleteObject` on `feed/` |
 
 The function's role `$PREFIX-feed-poller-role` may read `feed/` of the lake bucket, query, put and update items of
 the slot table, put and delete items of the run log, put records on the stream and write its own log group. The
@@ -159,12 +181,12 @@ the one function.
 
 EventBridge Scheduler schedules and a schedule group were made by students in A3 (optional task B,
 `create-schedule-group`). If `CreateScheduleGroup` is refused in your lease, stop and run the clean-up (bare, then
-`--yes`) for what `run.py` made so far. Do not make the schedule in the `default` group instead: `run.py stop` and
-`clean_up.py` delete the group `$PREFIX-source-poller`, so a schedule elsewhere would keep calling the function.
+`--yes`) for what `run_source_poller.py` made so far. Do not make the schedule in the `default` group instead: `run_source_poller.py stop` and
+`scripts/clean_up.py` delete the group `$PREFIX-source-poller`, so a schedule elsewhere would keep calling the function.
 
 ## What you should see
 
-Offline, `run.py --target local` (from `output/ext-source-poller-local.txt`; the simulated day is fixed, so these
+Offline, `run_source_poller.py --target local` (from `evidence/ext-source-poller-local.txt`; the simulated day is fixed, so these
 counts repeat):
 
 ```text
@@ -177,9 +199,9 @@ missing: 2026-11-22T09:15Z
 - The 10:30 slot, published 2 hours late, is loaded by the next run and shown `late`; the 09:15 slot, never
   published, is shown `missing`, not as a quiet quarter hour.
 
-In AWS, one run's output, for example (measured, `output/ext-source-poller.txt`: 3 slots published live at 06:02,
+In AWS, one run's output, for example (measured, `evidence/ext-source-poller.txt`: 3 slots published live at 06:02,
 06:17 and 06:32 UTC; your times, counts and table name differ, and with `--slots 8` you get 8 latencies). The checks:
-`latency.py` reports a p95 under 20 min, the slot list answers 200 with 96 slots, and the live scenarios pass:
+`latency_source_poller.py` reports a p95 under 20 min, the slot list answers 200 with 96 slots, and the live scenarios pass:
 
 ```text
 2026-11-23T05:45Z 10.6 min
@@ -199,7 +221,7 @@ table recipe-poller-updates: 666 items = 300 + 366
 - The 23 slots of the day before the feed started are `missing`, as a partner's gap would be.
 
 Two runs can start in the same second, so a run's `run_id` in the run log is its start time and its Lambda request
-id (`2026-11-23T06:32:12Z-4cce…`). After `run.py stop` the schedule group stays `DELETING` for a while; `clean_up.py`
+id (`2026-11-23T06:32:12Z-4cce…`). After `run_source_poller.py stop` the schedule group stays `DELETING` for a while; `scripts/clean_up.py`
 reports it as already being deleted.
 
 ## Cost and clean-up
@@ -229,19 +251,19 @@ to 0.6 s for one that finds nothing new). The other lines are computed from the 
 The poller itself is about 0.1% of the 30 USD lease for 30 days and 1.6% for a year. The stream it feeds is not: a
 shard kept up all month is 40% of the lease, and a year is almost five times it. A team that polls a 15-minute feed
 and does not need seconds-fresh data writes each slot to S3 and drops the stream. The page's reads are counted in
-dashboard-page. Deleting the schedule group (`run.py stop`) stops new poller runs, not every charge: the stream
+dashboard-page. Deleting the schedule group (`run_source_poller.py stop`) stops new poller runs, not every charge: the stream
 kept with `--keep` bills its shard every hour it exists, and the tables and the bucket bill what they store.
 
-`clean_up.py` of this folder removes the main scenario and all four extensions of `streaming-ingestion` together,
+`scripts/clean_up.py` of this recipe removes the main scenario and all four extensions of `streaming-ingestion` together,
 whatever of them you ran, by names built from `PREFIX`; for this extension and the main scenario that is the schedule
 group first, then the functions (the poller and the consumer) with their mappings, roles and log
 groups, the slot table, the consumer's table, the stream `$PREFIX-updates`, `feed/` of the lake bucket, and the run
-log if this folder's ledger created it. It keeps the lake bucket and its other objects. On your laptop in
+log if this recipe's ledger created it. It keeps the lake bucket and its other objects. On your laptop in
 `streaming-ingestion/`, with the same `PREFIX`:
 
 ```bash
-uv run python clean_up.py          # lists what it would delete (or `absent`); deletes nothing
-uv run python clean_up.py --yes    # only after reading the list: every name starts with your PREFIX
+uv run python scripts/clean_up.py          # lists what it would delete (or `absent`); deletes nothing
+uv run python scripts/clean_up.py --yes    # only after reading the list: every name starts with your PREFIX
 uv run python scripts/lake.py down     # the lake bucket: lists what it would delete; deletes nothing
 ```
 

@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from main import run
-from main.models import Budget, BudgetExceeded
+import run
+from models import Budget, BudgetExceeded
 
 
 def test_reserve_refuses_past_each_cap():

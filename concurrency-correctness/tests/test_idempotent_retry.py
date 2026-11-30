@@ -73,7 +73,7 @@ def test_retries_are_limited():
 
 
 def test_extension_run_local():
-    path = Path(__file__).parent.parent / "ext-idempotent-retry" / "run.py"
+    path = Path(__file__).parent.parent / "scripts" / "run_idempotent_retry.py"
     spec = importlib.util.spec_from_file_location("retry_run", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

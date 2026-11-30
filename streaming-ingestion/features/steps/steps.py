@@ -1,5 +1,5 @@
 """Steps for the four features. Each When runs an entry point of the recipe: a Lambda handler (consumer,
-windows, fan-out consumer), main/run.py, the two extensions' run.py, or clean_up.py."""
+windows, fan-out consumer), scripts/run.py, the two extensions' run scripts, or scripts/clean_up.py."""
 
 from __future__ import annotations
 
@@ -124,13 +124,13 @@ def step_run(context, which, args):
     context.runs = getattr(context, "runs", []) + [context.printed]
 
 
-@when("clean_up.py runs")
+@when("scripts/clean_up.py runs")
 def step_clean_up(context):
     support.run_clean_up(context, "--yes")      # a bare run only lists (the clean-up contract)
     context.runs = getattr(context, "runs", []) + [context.printed]
 
 
-@when("clean_up.py --dry-run runs")
+@when("scripts/clean_up.py --dry-run runs")
 def step_clean_up_dry(context):
     context.before_dry_run = support.inventory()
     support.run_clean_up(context, "--dry-run")
@@ -300,9 +300,9 @@ def step_file_twice(context, n, twice):
     context.file.write_text("\n".join(lines) + "\n")
 
 
-@when('main/run.py runs with that file and "{args}"')
+@when('scripts/run.py runs with that file and "{args}"')
 def step_run_file(context, args):
-    support.run_script(context, "main/run.py", f"{args} --from-file {context.file}")
+    support.run_script(context, "scripts/run.py", f"{args} --from-file {context.file}")
 
 
 @then('the {stat} of "{part}" is {minutes:d} minutes, within {tolerance:d} seconds')
@@ -457,10 +457,10 @@ def step_function(context, name, runtime, arch, memory, timeout):
     context.function = made
 
 
-@then('its package holds only "{name}", the same bytes as main/consumer.py')
+@then('its package holds only "{name}", the same bytes as src/consumer.py')
 def step_package(context, name):
     with zipfile.ZipFile(io.BytesIO(context.function["Code"]["ZipFile"])) as z:
-        assert z.namelist() == [name] and z.read(name) == (ROOT / "main" / "consumer.py").read_bytes()
+        assert z.namelist() == [name] and z.read(name) == (ROOT / "src" / "consumer.py").read_bytes()
 
 
 @then("the function ran {n:d} time with a batch of {size:d} records, from that package")
@@ -497,7 +497,7 @@ def step_regions(context, region):
 @given('everything the main scenario and both extensions create exists for PREFIX "{prefix}"')
 def step_everything(context, prefix):
     os.environ["PREFIX"] = prefix
-    for which, args in (("main/run.py", "--target aws --updates 10 --rate 0 --keep"),
+    for which, args in (("scripts/run.py", "--target aws --updates 10 --rate 0 --keep"),
                         ("windowed aggregates", "--target aws --keep"),
                         ("fan-out", "--target aws --updates 10 --rate 0 --stopped-for 0 --keep")):
         support.run_script(context, which, args)

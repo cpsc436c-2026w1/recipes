@@ -10,9 +10,9 @@ from botocore.exceptions import ClientError
 from fakes import StillDeleting
 from support import in_moto, inventory, patch, real_run_set_up, run_captured, set_env
 
-from main.config import Settings
-from main.infra import ensure_table
-from main.traces import DynamoTraces
+from config import Settings
+from infra import ensure_table
+from traces import DynamoTraces
 
 
 # ---- the trace table ----
@@ -26,7 +26,7 @@ def prefix_and_no_region(context, prefix):
 @when('a run with "--target aws" is set up, with the stub LLM in place of the gateway')
 def aws_run_set_up(context):
     in_moto(context)
-    import main.run as run
+    import run as run
 
     patch(context, run, "ensure_data", lambda: context.paths)  # the scenario's Parquet files
     _engine, _model, context.traces, _version = run.build("aws", "stub", Settings())
@@ -113,7 +113,7 @@ def aws_refuses_describe_table(context, code):
     patch(context, boto3, "client", lambda name, **kw: ddb if name == "dynamodb" else real_client(name, **kw))
 
 
-@when("clean_up.py runs")
+@when("scripts/clean_up.py runs")
 def clean_up_runs(context):
     in_moto(context)
     import clean_up as cu
@@ -121,21 +121,21 @@ def clean_up_runs(context):
     context.steps = cu.clean_up(Settings(), ddb=context.ddb)
 
 
-@when("clean_up.py runs from the command line")
+@when("scripts/clean_up.py runs from the command line")
 def clean_up_main(context):
     in_moto(context)
     import clean_up as cu
 
-    patch(context, sys, "argv", ["clean_up.py"])
+    patch(context, sys, "argv", ["scripts/clean_up.py"])
     run_captured(context, cu.main)
 
 
-@when('clean_up.py runs from the command line with "{args}"')
+@when('scripts/clean_up.py runs from the command line with "{args}"')
 def clean_up_main_with(context, args):
     in_moto(context)
     import clean_up as cu
 
-    patch(context, sys, "argv", ["clean_up.py", *args.split()])
+    patch(context, sys, "argv", ["scripts/clean_up.py", *args.split()])
     run_captured(context, cu.main)
 
 

@@ -6,10 +6,10 @@ import os
 
 import pytest
 
-from main.config import ROOT
-from main.data import data_version, make_data
-from main.engine import Engine
-from main.model import StubModel
+from config import ROOT
+from data import data_version, make_data
+from engine import Engine
+from model import StubModel
 
 
 @pytest.fixture(autouse=True)
@@ -39,7 +39,7 @@ def version(paths):
 
 @pytest.fixture
 def stub():
-    return StubModel.from_file(ROOT / "main" / "stub_replies.json")
+    return StubModel.from_file(ROOT / "sim" / "stub_replies.json")
 
 
 @pytest.fixture

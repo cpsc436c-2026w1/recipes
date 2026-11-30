@@ -1,4 +1,4 @@
-"""clean_up.py in moto: the dry run deletes nothing, --yes deletes what the ledger created, keeps what it
+"""scripts/clean_up.py in moto: the dry run deletes nothing, --yes deletes what the ledger created, keeps what it
 borrowed, and --check finds nothing left after lake.py down."""
 import clean_up
 import check

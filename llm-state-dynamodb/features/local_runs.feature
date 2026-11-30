@@ -5,7 +5,7 @@ Feature: The local runs, each with moto started by the script itself
 
   @R20 @R32
   Scenario: The main scenario's local run, with no network
-    When main/run.py runs with "--target local"
+    When scripts/run.py runs with "--target local"
     Then the exit code is 0
     And the printed lines after the first are:
       """
@@ -21,13 +21,13 @@ Feature: The local runs, each with moto started by the script itself
 
   @R57
   Scenario: The answer cache's local run
-    When ext-answer-cache/cache_run.py runs with "--target local"
+    When scripts/cache_run.py runs with "--target local"
     Then the exit code is 0
     And the last printed line is "6 questions, 2 hits, 4 misses, 4 retrievals, 4 model calls"
 
   @R66
   Scenario: The traces' local run
-    When ext-traces/trace_run.py runs with "--target local"
+    When scripts/trace_run.py runs with "--target local"
     Then the exit code is 0
     And the printed lines after the request id are:
       """

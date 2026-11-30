@@ -9,15 +9,15 @@ MSG = "Nothing deleted. Run again with --yes to delete these."
 
 
 def load():
-    spec = importlib.util.spec_from_file_location("contract_clean_up", RECIPE / "clean_up.py")
+    spec = importlib.util.spec_from_file_location("contract_clean_up", RECIPE / "scripts/clean_up.py")
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     return m
 
 
 def files(root: Path) -> list[Path]:
-    (root / "output").mkdir()
-    made = [root / "output" / "routes.jsonl", root / "output" / "eval.jsonl"]
+    (root / "evidence").mkdir()
+    made = [root / "evidence" / "routes.jsonl", root / "evidence" / "eval.jsonl"]
     for f in made:
         f.write_text("x")
     return made

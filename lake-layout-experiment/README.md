@@ -5,7 +5,7 @@
 The same trips table in four layouts — Hive folders and Iceberg, each without and with partitions on the column the
 queries filter on — at three sizes. The three zone-count queries run 10 times each in Athena on all four layouts,
 and in DuckDB in a Lambda function on the `hive-by-day` layout only, in one seeded order; engine comparisons
-therefore use that layout. Every run is kept in `results.duckdb`; one SQL file, `summary.sql`, turns them into the
+therefore use that layout. Every run is kept in `results.duckdb`; one SQL file, `scripts/summary.sql`, turns them into the
 summary: for each cell (layout, size, query, engine) the median, the interquartile range (IQR, the middle half of the
 runs) and the 90th percentile (p90, the time at or below which 90% of the runs fall) of the time to the last row, the
 median Data scanned beside the billed MB, overlapping ranges marked, and the cost of 1,000 queries.
@@ -18,7 +18,7 @@ layout changes the bill. Start with the build and one size; the full run is for 
 
 ## Main scenario
 
-1. `experiment.py build` registers the course catalog as the data source `course` if it is missing, and writes
+1. `scripts/experiment.py build` registers the course catalog as the data source `course` if it is missing, and writes
    `<prefix>_layout.ds01` (DS01, the March trips table) with one CTAS (CREATE TABLE AS SELECT, a query that writes
    its result as a new table) from `course.course_rides.rides`: March 2024 (one month partition), base
    `HV0003` (Uber), pickup zones in Manhattan; it checks 6,045,943 rows.
@@ -30,14 +30,14 @@ layout changes the bill. Start with the build and one size; the full run is for 
    row count, k × DS01; it packages and deploys the function `<PREFIX>-duckdb-query`. Copy n of DS01 holds, on each
    day d of March, the trips of day d + n − 1 (wrapping after the 31st), and a flat table of more than 1 copy is
    written from the Hive by-day table of its size: copies with the same rows next to each other took little more room
-   than one, so a table of 64 such copies read no more than one of 8 (measured, `output/live.txt`; why Parquet
+   than one, so a table of 64 such copies read no more than one of 8 (measured, `evidence/live.txt`; why Parquet
    stores them so small is *unchecked*; `layout.rotation_days`, `layout.build_statements`). The build stops when a
    final table's whole-table scan does not grow with its copies.
-4. `experiment.py run` sends 360 Athena runs (in `<PREFIX>-wg`, result reuse off) and 90 DuckDB calls, one at a
+4. `scripts/experiment.py run` sends 360 Athena runs (in `<PREFIX>-wg`, result reuse off) and 90 DuckDB calls, one at a
    time, in one order shuffled with seed 436, and stores each in `results.duckdb`.
-5. `experiment.py summary` runs `summary.sql` and writes `summary.md`.
-6. `experiment.py late` inserts one late row into the four tables of 1 copy and checks that the day's count is one
-   higher in all four. `experiment.py clean` lists what it would drop; `experiment.py clean --yes` drops what the
+5. `scripts/experiment.py summary` runs `scripts/summary.sql` and writes `summary.md`.
+6. `scripts/experiment.py late` inserts one late row into the four tables of 1 copy and checks that the day's count is one
+   higher in all four. `scripts/experiment.py clean` lists what it would drop; `scripts/experiment.py clean --yes` drops what the
    build made.
 
 ## Decisions
@@ -72,7 +72,7 @@ state (While), unwanted (If … then), optional (Where), or complex (two of them
 `features/lake_layout.feature`, tagged with the number; `uv run behave` runs them offline (those tagged `@live` run
 in AWS with `LIVE=1`). A team keeps 2 to 5 lines per story.
 
-- **R10** (event) When `experiment.py build` runs, the recipe shall write DS01 into four layouts, `hive-flat`,
+- **R10** (event) When `scripts/experiment.py build` runs, the recipe shall write DS01 into four layouts, `hive-flat`,
   `hive-by-day`, `iceberg-flat` and `iceberg-by-day`, the two `by-day` layouts partitioned by the pickup day (Hive on
   the column `dt`, Iceberg by `day(pickup_time)`; the queries filter Hive by-day on `dt` and the others on the same
   one-day range of `pickup_time`), with the same columns and the same rows in all four layouts of a size.
@@ -87,7 +87,7 @@ in AWS with `LIVE=1`). A team keeps 2 to 5 lines per story.
   `no plan within MAX_USD`.
 - **R40** (complex) Where copies are dated, when a `by-day` table has more than 100 days, the recipe shall write it
   with one CTAS of its first 100 days and then INSERT INTO statements of at most 100 days each.
-- **R50** (event) When `experiment.py run` runs, the recipe shall run each Athena cell (layout, size, query) 10 times
+- **R50** (event) When `scripts/experiment.py run` runs, the recipe shall run each Athena cell (layout, size, query) 10 times
   in the workgroup `<PREFIX>-wg` with query result reuse turned off, in one order shuffled with a fixed seed over
   all cells.
 - **R60** (event) When an Athena run finishes, the recipe shall store in `results.duckdb` its cell, run number, query
@@ -101,7 +101,7 @@ in AWS with `LIVE=1`). A team keeps 2 to 5 lines per story.
   time, the median Data scanned and billed MB side by side, and the run's spend.
 - **R90** (event) When the summary is written, the recipe shall mark two cells that differ only in layout, or only
   in engine, as `ranges overlap` when the IQRs of their times to the last row overlap.
-- **R100** (complex) Where the DuckDB engine is used, when `experiment.py run` runs, the recipe shall run the same
+- **R100** (complex) Where the DuckDB engine is used, when `scripts/experiment.py run` runs, the recipe shall run the same
   queries on the `hive-by-day` tables 10 times each in the Lambda function `<PREFIX>-duckdb-query`, one call at a
   time, and store each call's time from the call to the answer, billed duration, init duration (empty on a warm
   call), S3 GET requests and result rows.
@@ -111,13 +111,13 @@ in AWS with `LIVE=1`). A team keeps 2 to 5 lines per story.
 - **R120** (event) When the summary is written, the recipe shall give each cell's cost of 1,000 queries from its
   medians and the course price sheet: Athena from the billed MB, DuckDB from billed GB-seconds, requests and S3 GET
   requests.
-- **R130** (complex) Where the late-row check is used, when `experiment.py late` runs, the recipe shall insert one row
+- **R130** (complex) Where the late-row check is used, when `scripts/experiment.py late` runs, the recipe shall insert one row
   dated an earlier day into the four tables of the smallest size and show that the one-day count of that day is one
   higher in all four.
-- **R140** (event) When `experiment.py clean --yes` runs, the recipe shall drop the tables and the database
+- **R140** (event) When `scripts/experiment.py clean --yes` runs, the recipe shall drop the tables and the database
   `<prefix>_layout`, delete the prefix `layout/` in the bucket, the function, its log group and its role, and keep
   the bucket, the data source `course`, both shared workgroups and `results.duckdb`.
-- **R141** (event) When `experiment.py clean` runs without `--yes`, the recipe shall list each table of
+- **R141** (event) When `scripts/experiment.py clean` runs without `--yes`, the recipe shall list each table of
   `<prefix>_layout` and the number of objects under `layout/`, and delete nothing.
 
 ## Data
@@ -130,14 +130,14 @@ in AWS with `LIVE=1`). A team keeps 2 to 5 lines per story.
   December 2025, an Iceberg table partitioned by the month of `pickup_datetime` (tutorial B3T1). This recipe reads
   one month of it.
 - **SIM01 "two days"** (offline): five rows with DS01's columns, 3 on 2024-03-14 (2 in zone 161, 1 in zone 230) and 2
-  on 2024-03-15 (zone 230), one local Parquet file (`sim_data.py`).
+  on 2024-03-15 (zone 230), one local Parquet file (`sim/sim_data.py`).
 - **Copies**: k copies of DS01 have k × 6,045,943 rows; copy n moves each trip by the days `rotation_days` gives, so
   every day of March holds k different days' trips up to 31 copies (copy n + 31 repeats copy n), and `dt` stays the
   date of `pickup_time`. A flat table of more than 1 copy is written from the Hive by-day table of its size, and the
   build stops when a final table's whole-table scan is under 0.75 × k times one copy's. Measured: 506 MB for
   8 copies of a by-day table, 998 MB for 16.
 - **SIM02 "late row"**: one row, zone 161, picked up 2024-03-14 at 08:15 New York time, inserted after the build as
-  if it arrived late (`experiment.py`, `SIM02`).
+  if it arrived late (`scripts/experiment.py`, `SIM02`).
 
 Table format, every layout: `pickup_time` (timestamp, from `pickup_datetime`), `pickup_zone_id` (from
 `pulocationid`), `dropoff_zone_id` (from `dolocationid`), `trip_miles`, `trip_time_s` (from `trip_time`), `fare` (from
@@ -158,11 +158,11 @@ the queries in place of Athena and of the function. From your laptop, in a termi
 ```bash
 uv sync                                         # installs the dependencies; it should finish without an error
 uv run pytest -q && uv run behave               # every test and scenario should pass
-uv run python experiment.py build --offline     # SIM01; sizes 1, 2 and 4 (offline the copies stop at 4)
-uv run python experiment.py run --offline       # 360 + 90 runs into build/local/results.duckdb
-uv run python experiment.py summary --offline   # writes build/local/summary.md
-uv run python experiment.py late --offline      # prints "agree": true when the four tables agree
-uv run python experiment.py clean --offline --yes
+uv run python scripts/experiment.py build --offline     # SIM01; sizes 1, 2 and 4 (offline the copies stop at 4)
+uv run python scripts/experiment.py run --offline       # 360 + 90 runs into build/local/results.duckdb
+uv run python scripts/experiment.py summary --offline   # writes build/local/summary.md
+uv run python scripts/experiment.py late --offline      # prints "agree": true when the four tables agree
+uv run python scripts/experiment.py clean --offline --yes
 ```
 
 ## Run it live
@@ -184,42 +184,42 @@ under Data sources in your Athena console (tutorial B3T1 registers it), the buil
 `COURSE_CATALOG_ID` to the course catalog's account ID, the one tutorial B3T1's `setup_athena.sh` registers, on its
 own line (`export COURSE_CATALOG_ID=YOUR_COURSE_CATALOG_ID`); without either the build stops with that message.
 
-`bash run.sh` runs the whole sequence below and saves what it prints in `output/live.txt` (account masked);
-`STEP=build bash run.sh` stops after the build and `STEP=run bash run.sh` goes on from there, adding to the file;
-`DRY=1` prints the commands only. It ends with the clean-up: the listing, then `experiment.py clean --yes`, which
+`bash scripts/run.sh` runs the whole sequence below and saves what it prints in `evidence/live.txt` (account masked);
+`STEP=build bash scripts/run.sh` stops after the build and `STEP=run bash scripts/run.sh` goes on from there, adding to the file;
+`DRY=1` prints the commands only. It ends with the clean-up: the listing, then `scripts/experiment.py clean --yes`, which
 deletes the experiment's tables, `layout/` and the function. A build that stops part-way can be run again: it keeps
 the tables it has. Step by step, from the same terminal:
 
 ```bash
-uv run python experiment.py build                # DS01, the growth, the final tables, the function
+uv run python scripts/experiment.py build                # DS01, the growth, the final tables, the function
 uv run python -c 'import duckdb; print(duckdb.connect("results.duckdb", read_only=True).sql("SELECT * FROM growth"))'
-uv run python experiment.py run                  # 450 runs into results.duckdb
-uv run python experiment.py summary              # writes summary.md
+uv run python scripts/experiment.py run                  # 450 runs into results.duckdb
+uv run python scripts/experiment.py summary              # writes summary.md
 LIVE=1 uv run behave -t @live                    # R10 in AWS (DS01's count and the four tables of 1 copy), before late
-uv run python experiment.py late                 # prints "agree": true when the four tables agree
-uv run python experiment.py clean                # lists what it would drop; deletes nothing
+uv run python scripts/experiment.py late                 # prints "agree": true when the four tables agree
+uv run python scripts/experiment.py clean                # lists what it would drop; deletes nothing
 ```
 
 The `growth` table has one row per probe: `copies`, `probe_mb` (the MB the one-day query scanned), the `note`, the
 `sizes` the plan keeps and `bound_usd`, the plan's Athena bound against `MAX_USD`. One live run took about 25 minutes to build (17 tables) and 40 minutes for 450 runs
-(`output/live.txt`). The run takes about 450 queries one at a time, so expect most of an hour: run it from a laptop
+(`evidence/live.txt`). The run takes about 450 queries one at a time, so expect most of an hour: run it from a laptop
 terminal, not
 CloudShell (CloudShell ends a session after 20–30 minutes without keyboard input). `run` writes the command and the
-commit to `evidence/<run-id>/`. A rerun of `run` gets a new run id, and `summary.sql` reads the latest one only;
+commit to `evidence/<run-id>/`. A rerun of `run` gets a new run id, and `scripts/summary.sql` reads the latest one only;
 a call that fails is stored as an excluded run and the run goes on. The times have the resolution of the poll (0.1 s
-for the measured runs); Athena's own engine, queue and planning times are kept beside them. Copy what `summary` prints into `output/summary-live.md` and section 7 of
+for the measured runs); Athena's own engine, queue and planning times are kept beside them. Copy what `summary` prints into `evidence/summary-live.md` and section 7 of
 `experiments/lake-layout.md`.
 
 ## What you should see
 
-Offline (`output/offline.txt`, the same every run): the growth note `10 MB not reached: probe … MB at 1 copy (copies
+Offline (`evidence/offline.txt`, the same every run): the growth note `10 MB not reached: probe … MB at 1 copy (copies
 capped at 4)` (SIM01 is five rows), 450 runs stored, 45 cells in `summary.md`, the four tables agreeing after the
 late row.
 
 On AWS, check these in your own run: the summary names the sizes your probes chose; it records 450 attempted runs
 and marks any excluded run with its reason (look into an exclusion before you compare cells); DuckDB's rows equal
 Athena's in every cell, or the cell is marked `results differ`; and the late row raises the day's count by one in
-all four tables. One live run's output, for example (`output/live.txt`, `output/summary-live.md`): probes 0.16 to
+all four tables. One live run's output, for example (`evidence/live.txt`, `evidence/summary-live.md`): probes 0.16 to
 1.24 MB at 1 to 8 copies, sizes 1, 8 and 32, 450 runs and none excluded, 7,645 then 7,646 trips in zone 161 on
 2024-03-14. What the results table shows, and what follows from it, is for your write-up in
 `experiments/lake-layout.md`.
@@ -251,7 +251,7 @@ neither is a spending cap. S3's default encryption bills no KMS requests.
 | **Total, larger estimate** | **≈ 2.19 (3.18 CAD)** | **≈ 4.38 (6.36 CAD)** | **≈ 4.44 (6.44 CAD)** |
 | **Total, estimate** | **≈ 0.52 (0.76 CAD)** | **≈ 1.04 (1.51 CAD)** | **≈ 1.10 (1.60 CAD)** |
 
-Measured, one live run (`output/live.txt`; sizes 1, 8 and 32, not the 1, 4 and 16 assumed above): its Athena bill was
+Measured, one live run (`evidence/live.txt`; sizes 1, 8 and 32, not the 1, 4 and 16 assumed above): its Athena bill was
 63,605 MB, 0.33 USD (0.48 CAD), of which the 450 measured runs, probes and checks 57,253 MB (0.30 USD) and the CTAS
 and INSERT statements 6,152 MB (0.032 USD); the function's 90 calls 123.2 GB-s, 90 requests, 3,130 S3 GET and 90
 LIST, 0.0035 USD. With an earlier run of the build and the S3 and Glue requests (not metered; *computed* as under
@@ -267,9 +267,12 @@ of `<prefix>_layout` and the number of objects under `layout/`, and deletes noth
 with no AWS call):
 
 ```bash
-uv run python clean_up.py          # lists what it would delete (also: experiment.py clean)
-uv run python clean_up.py --yes    # delete (R140)
+uv run python scripts/clean_up.py          # lists what it would delete (also: scripts/experiment.py clean)
+uv run python scripts/clean_up.py --yes    # delete (R140)
 ```
+
+`bash scripts/teardown.sh` starts the same script with the same options (`teardown.sh` is the name a team repository
+gives its teardown).
 
 Read the list before `--yes`: every table and the whole `layout/` prefix must be this experiment's. The names come
 from your `PREFIX`, so another recipe's data is there only if it used the same database or prefix; if anything on the
@@ -284,9 +287,9 @@ noncurrent versions); without it the results keep billing for storage until you 
 
 ## Adapt it
 
-- The filter column: the pickup day here. For stations or regions, name your column in `layout.py` (`query_sql`,
+- The filter column: the pickup day here. For stations or regions, name your column in `scripts/layout.py` (`query_sql`,
   `with_clause`) and partition the Iceberg table on it with the identity or `bucket` transform.
-- Your table instead of DS01: change `extract_ds01` in `backends.py` and the expected row count in `experiment.py`.
+- Your table instead of DS01: change `extract_ds01` in `scripts/backends.py` and the expected row count in `scripts/experiment.py`.
 - The cutoff of `<PREFIX>-wg` is 1 GiB (2^30 bytes) a query, the setting of the shared workgroups in
   `scripts/lake.py`. The whole-table query of the largest size may read up to 3.2 GB at the larger estimate; a run
   above the cutoff is cancelled, billed for what it scanned, and marked excluded (R70). Before the measured run,

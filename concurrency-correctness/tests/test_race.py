@@ -65,11 +65,10 @@ def test_clean_up_removes_both_tables():
 
 
 def test_main_run_local(capsys):
-    # by path: main/run.py and ext-idempotent-retry/run.py are both "run", and which one `import run` finds
-    # depends on which test ran before this one
+    # by path, under a name of its own
     import importlib.util
     from pathlib import Path
-    spec = importlib.util.spec_from_file_location("main_run", Path(__file__).parent.parent / "main" / "run.py")
+    spec = importlib.util.spec_from_file_location("main_run", Path(__file__).parent.parent / "scripts" / "run.py")
     run = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(run)
     out = run.main(["--target", "local", "--rounds", "5"])

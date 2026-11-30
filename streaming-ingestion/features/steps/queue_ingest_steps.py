@@ -1,7 +1,7 @@
 """Steps of features/queue_ingest.feature (ext-queue-ingest). The scenarios run in moto with PREFIX=recipe.
 
-The queue, its dead-letter queue, the table and the mapping are made by ext-queue-ingest/run.py's create(), as in
-AWS. moto's own hand-over of a sent message to a mapped function is switched off; run.py's drain() plays Lambda's
+The queue, its dead-letter queue, the table and the mapping are made by scripts/run_queue_ingest.py's create(), as in
+AWS. moto's own hand-over of a sent message to a mapped function is switched off; run_queue_ingest.py's drain() plays Lambda's
 poller (batches of up to 100, a failed message visible again at once in place of its visibility timeout), and calls
 queue_consumer.handler with the scenario's boto3 clients. moto moves a message received 5 times to the dead-letter
 queue at its next receive, as SQS does. The message move task is a stub (moto does not have it): it moves the
@@ -29,7 +29,7 @@ def _mods():
     import replay_dlq
     import stand_in
 
-    run = support.load("queue_ingest_run", "ext-queue-ingest/run.py")
+    run = support.load("queue_ingest_run", "scripts/run_queue_ingest.py")
     return SimpleNamespace(run=run, consumer=queue_consumer, replay=replay, dlq=replay_dlq, stand_in=stand_in)
 
 
@@ -40,7 +40,7 @@ def _session():
 
 
 def _setup(context, sink="dynamodb"):
-    """Create the extension's resources once per scenario, as run.py does."""
+    """Create the extension's resources once per scenario, as run_queue_ingest.py does."""
     if getattr(context, "qi", None):
         return context.qi
     m = _mods()
@@ -402,7 +402,7 @@ def step_queue_holds_trip(context, queue, n, trip):
     assert [_trip(json.loads(b)["trip_id"]) for b in bodies] == [trip] * n, bodies
 
 
-# ---------- run.py and the mapping
+# ---------- run_queue_ingest.py and the mapping
 
 @given("BATCH_WINDOW_S is {value}")
 def step_window(context, value):
@@ -415,7 +415,7 @@ def step_sink_s3(context):
     os.environ["SINK"] = "s3"
 
 
-@when("run.py creates the queue and the consumer")
+@when("run_queue_ingest.py creates the queue and the consumer")
 def step_run_creates(context):
     m = _mods()
     sink = getattr(context, "sink", "dynamodb")
@@ -465,7 +465,7 @@ def step_visibility_timeout(context, s):
     assert s == 6 * fn["Timeout"] + _mapping(context)["MaximumBatchingWindowInSeconds"]
 
 
-@then('run.py stops with "{text}"')
+@then('run_queue_ingest.py stops with "{text}"')
 def step_run_stops(context, text):
     assert context.result == 2 and text in context.printed, (context.result, context.printed)
 
@@ -518,16 +518,16 @@ def step_all_failed(context, n):
     assert [f["itemIdentifier"] for f in result["batchItemFailures"]] == [f"m-{i}" for i in range(1, n + 1)]
 
 
-# ---------- @live (LIVE=1): in AWS, after `ext-queue-ingest/run.py --target aws --speed 1 --keep`
+# ---------- @live (LIVE=1): in AWS, after `scripts/run_queue_ingest.py --target aws --speed 1 --keep`
 
 @given('the simulated data set {sid} "{name}" has been sent to queue {queue} in AWS')
 def step_live_sent(context, sid, name, queue):
-    context.live_run_id = os.environ["LIVE_RUN_ID"]      # the run id run.py --target aws printed
+    context.live_run_id = os.environ["LIVE_RUN_ID"]      # the run id run_queue_ingest.py --target aws printed
 
 
-@then("latency.py joins the {n:d} items to sent.jsonl by delivery_id")
+@then("latency_queue_ingest.py joins the {n:d} items to sent.jsonl by delivery_id")
 def step_live_join(context, n):
-    latency = support.load("queue_ingest_latency", "ext-queue-ingest/latency.py")   # two extensions have a latency.py
+    latency = support.load("queue_ingest_latency", "scripts/latency_queue_ingest.py")
     support.run(context, latency.main, ["--run-id", context.live_run_id])
     assert f"{n} latencies" in context.printed, context.printed[-500:]
 

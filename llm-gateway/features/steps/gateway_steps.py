@@ -1,4 +1,4 @@
-"""Steps for the client (main/call_gateway.py) and for the gateway's own code (ext-deploy), over HTTP on 127.0.0.1."""
+"""Steps for the client (scripts/call_gateway.py) and for the gateway's own code (ext-deploy), over HTTP on 127.0.0.1."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from behave import given, then, when
 from moto.sns.models import sns_backends
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-_spec = importlib.util.spec_from_file_location("call_gateway", ROOT / "main" / "call_gateway.py")
+_spec = importlib.util.spec_from_file_location("call_gateway", ROOT / "scripts" / "call_gateway.py")
 client_mod = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = client_mod
 _spec.loader.exec_module(client_mod)
@@ -362,17 +362,17 @@ def _run_client(context, argv):
     context.printed_err += err.getvalue()
 
 
-@when("main/call_gateway.py runs")
+@when("scripts/call_gateway.py runs")
 def client_runs(context):
     _run_client(context, [])
 
 
-@when('main/call_gateway.py runs with "{args}"')
+@when('scripts/call_gateway.py runs with "{args}"')
 def client_runs_with(context, args):
     _run_client(context, shlex.split(args))
 
 
-@when('main/call_gateway.py runs from an empty folder with "{args}"')
+@when('scripts/call_gateway.py runs from an empty folder with "{args}"')
 def client_runs_in_empty_folder(context, args):
     before = os.getcwd()
     context.folder = tempfile.mkdtemp(prefix="llm-gateway-scenario-")
@@ -818,16 +818,16 @@ def reserved_concurrency(context, n):
     assert got.get("ReservedConcurrentExecutions") == n, got
 
 
-@then('no resource of infra/template.yaml has a type that starts with "{prefix}"')
+@then('no resource of src/model-gateway/infra/template.yaml has a type that starts with "{prefix}"')
 def template_no_iam(context, prefix):
-    text = (ROOT / "ext-deploy" / "infra" / "template.yaml").read_text()
+    text = (ROOT / "src" / "model-gateway" / "infra" / "template.yaml").read_text()
     types = re.findall(r"^\s+Type: (AWS::\S+)", text, flags=re.M)
     assert len(types) >= 5 and not [t for t in types if t.startswith(prefix)], types
 
 
 @then('the template takes the function\'s role as the parameter "{name}"')
 def template_role_parameter(context, name):
-    text = (ROOT / "ext-deploy" / "infra" / "template.yaml").read_text()
+    text = (ROOT / "src" / "model-gateway" / "infra" / "template.yaml").read_text()
     assert f"  {name}:\n    Type: String" in text and f"Role: !Ref {name}" in text
 
 
@@ -847,7 +847,7 @@ def clean_up_tables(context, tables):
     block = _clean_up_block()
     for table in (t.strip() for t in tables.split(",")):
         assert f"aws dynamodb delete-table --region $REGION --table-name {table}" in block, table
-    template = (ROOT / "ext-deploy" / "infra" / "template.yaml").read_text()
+    template = (ROOT / "src" / "model-gateway" / "infra" / "template.yaml").read_text()
     assert sorted(set(re.findall(r"TableName: (\S+)", template))) == sorted(t.strip() for t in tables.split(","))
 
 

@@ -47,7 +47,7 @@ def test_the_readme_has_the_ten_headings_in_order():
 
 
 def test_the_readme_gives_commands_to_run_and_to_clean_up():
-    assert any("main.run" in c for c in README_COMMANDS) and any("clean_up.py" in c for c in README_COMMANDS)
+    assert any("scripts/run.py" in c for c in README_COMMANDS) and any("scripts/clean_up.py" in c for c in README_COMMANDS)
     assert "uv run pytest -q" in README_COMMANDS
 
 
@@ -63,19 +63,19 @@ def run(*args: str) -> subprocess.CompletedProcess:
 
 
 def test_the_offline_run_of_the_readme_runs(tmp_path, monkeypatch, capsys):
-    """`uv run python -m main.run`: stub embeddings and answers, local indexes. Its file goes to a temporary
-    folder here, so a test run leaves output/ as it is."""
-    import main.run
+    """`uv run python scripts/run.py`: stub embeddings and answers, local indexes. Its file goes to a temporary
+    folder here, so a test run leaves evidence/ as it is."""
+    import run as run_module
 
-    assert "uv run python -m main.run" in README_COMMANDS
-    monkeypatch.setattr(main.run, "OUTPUT_DIR", tmp_path)
-    monkeypatch.setattr(main.run, "ROOT", tmp_path)
-    main.run.main([])
+    assert "uv run python scripts/run.py" in README_COMMANDS
+    monkeypatch.setattr(run_module, "OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(run_module, "ROOT", tmp_path)
+    run_module.main([])
     out = capsys.readouterr().out
     assert "| hybrid |" in out and (tmp_path / "eval-local-stub-stub.json").is_file()
 
 
-@pytest.mark.parametrize("script", ["ext-filters/filters_run.py", "ext-model-routing/routing_eval.py"])
+@pytest.mark.parametrize("script", ["scripts/filters_run.py", "scripts/routing_eval.py"])
 def test_the_offline_form_of_each_extension_runs(script):
     done = run(script)
     assert done.returncode == 0, done.stderr[-2000:]
@@ -83,7 +83,7 @@ def test_the_offline_form_of_each_extension_runs(script):
 
 
 def test_clean_up_explains_itself_without_an_account():
-    done = run("clean_up.py", "--help")
+    done = run("scripts/clean_up.py", "--help")
     assert done.returncode == 0 and "--dry-run" in done.stdout
 
 

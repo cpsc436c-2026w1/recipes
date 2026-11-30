@@ -2,7 +2,8 @@
 __pycache__/
 .pytest_cache/
 state/
-evidence/
+evidence/*/
+evidence/idle-*.json
 sim/data/
-ext-source-poller/feed/
+sim/feed/
 .local/

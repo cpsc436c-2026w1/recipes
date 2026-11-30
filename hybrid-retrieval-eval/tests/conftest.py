@@ -1,8 +1,8 @@
 import pytest
 
-from main.config import load_products, load_queries
-from main.embed import StubEmbedder
-from main.search import LocalSearch
+from config import load_products, load_queries
+from embed import StubEmbedder
+from search import LocalSearch
 
 
 @pytest.fixture(autouse=True)

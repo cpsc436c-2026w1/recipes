@@ -1,5 +1,5 @@
 Feature: Chat history per signed-in user, with an owner check and expiry
-  ChatHistory in main/history.py, the class a team copies into its app. README, "Requirements": R10 to R19.
+  ChatHistory in src/history.py, the class a team copies into its app. README, "Requirements": R10 to R19.
   Every scenario runs against moto, a local stand-in for DynamoDB, with a clock the scenario moves.
 
   Background:

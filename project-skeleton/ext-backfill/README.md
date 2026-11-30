@@ -10,21 +10,33 @@ It extends [`rep-lakehouse-first`](../rep-lakehouse-first/README.md): the same b
 Glue database `<prefix>_lake`. You do not need to run `rep-lakehouse-first` first: `backfill.py` creates the bucket,
 the two workgroups and the database when they are missing, and borrows them when they are there.
 
-| File | What it holds |
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
 |---|---|
-| `backfill.py` | the command: copy, count, view, and `--to-dynamodb` |
-| `statements.py` | every Athena statement, and its DuckDB twin for the offline run, built by the same functions |
-| `engines.py` | where the statements run: Athena (`--target aws`) or DuckDB over local files (offline) |
-| `dynamo_load.py` | the import from S3, the batch writes with their retries, and the exact counts |
-| `history.toml` | what your files hold: format, columns, the time column, which column fills which |
-| `clean_up.py` | deletes what this extension made, and nothing else (`--yes`; a dry run without it) |
-| `live_run.sh` | the recipe's own live demonstration, written to `.local/ext-backfill-live.txt`; it ends with `clean_up.py --yes`, so use the step-by-step commands for a project run |
-| `sim/` | SIM01 and SIM04 (below), and the DuckDB SQL that drew SIM01 from DS01 |
-| `test_ext_backfill.py` | tests of the source guard, the borrowed table and the empty load (`uv run pytest -q ext-backfill/test_ext_backfill.py`) |
+| `scripts/backfill.py` | the command: copy, count, view, and `--to-dynamodb` |
+| `scripts/statements.py` | every Athena statement, and its DuckDB twin for the offline run, built by the same functions |
+| `scripts/engines.py` | where the statements run: Athena (`--target aws`) or DuckDB over local files (offline) |
+| `scripts/dynamo_load.py` | the import from S3, the batch writes with their retries, and the exact counts |
+| `scripts/history.toml` | what your files hold: format, columns, the time column, which column fills which |
+| `scripts/clean_up_backfill.py` | deletes what this extension made, and nothing else (`--yes`; a dry run without it) |
+| `scripts/live_run.sh` | the recipe's own live demonstration, written to `.local/ext-backfill-live.txt`; it ends with `clean_up_backfill.py --yes`, so use the step-by-step commands for a project run |
+| `sim/SIM01-march-sample.csv`, `sim/SIM04/history.csv`, `sim/extract_sim01.sql` | SIM01 and SIM04 (below), and the DuckDB SQL that drew SIM01 from DS01 |
+| `features/backfill.feature`, `features/trips_by_id.feature`, `features/steps/backfill_steps.py` | the scenarios of R90 to R133 and their steps |
+| `tests/test_backfill.py`, `tests/test_ext_backfill.py` | the offline tests; the second holds the tests of the source guard, the borrowed table and the empty load (`uv run pytest -q tests/test_ext_backfill.py`) |
+
+Its scripts also import `src/skeleton/config.py` and `src/skeleton/offline.py` and the shared helpers
+`scripts/lake.py` and `scripts/tags.py`. `scripts/clean_up_backfill.py` also loads the recipe's `scripts/clean_up.py`
+(for its `Steps`), which in turn imports `aws.py`, `config.py`, `events.py`, `lake_local.py` and `number.py` of
+`src/skeleton/`.
 
 **Words used here.** *Backfill*: copying past data into a system that starts with live data only. *External
 table*: a Glue table whose rows are files that already exist under an S3 prefix; Athena reads them where they are.
 *Cutover time*: the moment from which the view takes the live table's rows instead of the history's.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
 
 ## Main scenario
 
@@ -36,7 +48,7 @@ table*: a Glue table whose rows are files that already exist under an S3 prefix;
    `<PREFIX>-ctas-wg`, and one INSERT INTO for each further month. A day whose count differs is deleted (its files
    and its partition) and copied again. It records which source it copied from (`history/trips.source`), and stops
    when a later run names another source, unless `--replace-source` is given. Matching daily counts find missing
-   rows, not changed values: if a source day changes but keeps its count, delete the history with `clean_up.py --yes`
+   rows, not changed values: if a source day changes but keeps its count, delete the history with `scripts/clean_up_backfill.py --yes`
    and copy again.
 3. Every row gets a `trip_id` (a hash of all its source columns and its number among identical rows),
    `origin = 'backfill'` and the run's `run_id`.
@@ -72,7 +84,7 @@ table*: a Glue table whose rows are files that already exist under an S3 prefix;
 | Counting a load (R133) | `DescribeImport` after an import; a strongly consistent `Scan` with `Select=COUNT` of this `load_id`, every page, after batch writes | `DescribeTable` `ItemCount` is updated about every six hours ([TableDescription](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TableDescription.html)); a table that exists also holds live items, so the scan counts this load's own. The filter on `load_id` changes the count, not the read charge: the scan reads the whole table, live items included | DynamoDB docs |
 | Attribute name `origin` (R101) | `origin` | `SOURCE` is a DynamoDB reserved word ([reserved words](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ReservedWords.html)); one name in the lake and in DynamoDB | DynamoDB docs |
 | The data source `course` | registered from `COURSE_CATALOG_ID` if missing; recorded `borrowed`, never deleted | the catalog's account id is not written in this repository: tutorial B3T1's `setup_athena.sh` gives it, and an account that ran B3T1 already has `course` | no account numbers in code |
-| A table that was there before (R131) | `clean_up.py` keeps a `<PREFIX>-trips-by-id` the ledger records `borrowed` | batch writes added backfill items to a table that also holds live items; deleting it would delete those | delete only what the extension created |
+| A table that was there before (R131) | `scripts/clean_up_backfill.py` keeps a `<PREFIX>-trips-by-id` the ledger records `borrowed` | batch writes added backfill items to a table that also holds live items; deleting it would delete those | delete only what the extension created |
 | Offline | DuckDB runs the DuckDB twin of each statement; the Athena text is kept and checked | the two dialects differ only in the hash and in parsing a time from text. For a CSV source the hashed text is the same in both, so the ids are the same; for the course table (typed columns) the text of a timestamp or a double differs between the engines, so offline ids and Athena ids differ, and only one engine's ids are ever in one table | offline first |
 
 ## Requirements
@@ -83,10 +95,10 @@ per story, with its own numbers.
 
 **The history in the lake** (the operations analyst: last month's trips beside the live ones, each marked)
 
-- **R90** (event) When `ext-backfill/backfill.py --source files` runs, the recipe shall create the external table
+- **R90** (event) When `scripts/backfill.py --source files` runs, the recipe shall create the external table
   `<prefix>_lake.history_raw` over the files under the given prefix, with the format and columns of
   `history.toml`, unless the table exists.
-- **R100** (event) When `ext-backfill/backfill.py` copies the days from `--from` to `--to`, the recipe shall write
+- **R100** (event) When `scripts/backfill.py` copies the days from `--from` to `--to`, the recipe shall write
   the source rows of those days into `trips_history`, Parquet partitioned by `requested_day`, with one CTAS for the
   first month and one INSERT INTO for each further month.
 - **R101** (ubiquitous) The recipe shall give every copied row a `trip_id` made from a hash of all its source
@@ -95,7 +107,7 @@ per story, with its own numbers.
   shall leave it as it is and copy only the other days.
 - **R103** (unwanted) If a day in `trips_history` has a count other than the source's, then the recipe shall delete
   that day's files and partition and copy the day again.
-- **R104** (unwanted) If `ext-backfill/backfill.py` copies from a source other than the one `history/trips.source`
+- **R104** (unwanted) If `scripts/backfill.py` copies from a source other than the one `history/trips.source`
   names, then the recipe shall stop with exit code 1 and leave `trips_history` as it is, unless `--replace-source`
   is given.
 - **R110** (ubiquitous) The recipe shall keep the view `trips_all` as one row per trip, the rows of `trips_history`
@@ -106,10 +118,10 @@ per story, with its own numbers.
 
 **The history in DynamoDB** (the support agent: a past trip by its id, its fare a number)
 
-- **R130** (complex) While `<PREFIX>-trips-by-id` does not exist, when `ext-backfill/backfill.py --to-dynamodb`
+- **R130** (complex) While `<PREFIX>-trips-by-id` does not exist, when `scripts/backfill.py --to-dynamodb`
   runs, the recipe shall write the rows as DynamoDB JSON under `imports/trips-by-id/<load id>/` and create the
   table by an import from S3 keyed by `trip_id`, or from CSV with `--import-format csv`.
-- **R131** (complex) While `<PREFIX>-trips-by-id` exists, when `ext-backfill/backfill.py --to-dynamodb` runs, the
+- **R131** (complex) While `<PREFIX>-trips-by-id` exists, when `scripts/backfill.py --to-dynamodb` runs, the
   recipe shall write the rows with BatchWriteItem in calls of at most 25 items without a repeated key, sending the
   unprocessed items again after a random wait under a limit that doubles, at most 5 attempts.
 - **R132** (unwanted) If items are still unprocessed after the 5th attempt, then the recipe shall stop with exit code
@@ -120,32 +132,32 @@ per story, with its own numbers.
 
 ## Copy and test in your project
 
-1. Start with [`project-skeleton/rep-lakehouse-first/`](../README.md). This extension builds on `rep-lakehouse-first/`, `rep-operational-first/`, `skeleton/` and `scripts/` and `ext-backfill/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
+1. Start with [`project-skeleton/rep-lakehouse-first/`](../README.md). This extension builds on lakehouse first (the same bucket and Glue database), on `src/skeleton/` and the shared helpers in `scripts/`, and on its own files: [Files of this extension](#files-of-this-extension) names them. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use).
 2. Use the shared lake bucket and workgroup. The extension builds a backfill table or writes to a DynamoDB table you supply, and records resources it creates separately from resources it borrows.
 3. Set the history source and period in `history.toml`. Check the per-day count against the source before pointing the demo at the combined live and backfill data. Run the offline check below on the original fixture before changing your inputs.
 
 ## Run it
 
 > ⚠️ Commands run in two places, always from the `project-skeleton` folder (the paths below start with
-> `ext-backfill/`). Offline commands run in a terminal on your laptop and need no AWS account. Live commands run in a
+> `scripts/`). Offline commands run in a terminal on your laptop and need no AWS account. Live commands run in a
 > laptop terminal with your lease's credentials active, in `ca-central-1`.
 
 From your laptop, in a terminal in `project-skeleton/` (offline):
 
 ```bash
 uv sync                                                                  # should finish without an error
-uv run pytest -q tests/test_backfill.py ext-backfill/test_ext_backfill.py   # every test should pass
+uv run pytest -q tests/test_backfill.py tests/test_ext_backfill.py   # every test should pass
 uv run behave features/backfill.feature features/trips_by_id.feature     # all pass; the one @live scenario is skipped
-uv run python ext-backfill/backfill.py --source course --from 2024-03-01 --to 2024-03-30   # SIM01 into trips_history
-uv run python ext-backfill/backfill.py --to-dynamodb      # after the line above: it loads what that copy wrote
-uv run python ext-backfill/clean_up.py --local --yes      # deletes .local/ext-backfill/, the offline state
+uv run python scripts/backfill.py --source course --from 2024-03-01 --to 2024-03-30   # SIM01 into trips_history
+uv run python scripts/backfill.py --to-dynamodb      # after the line above: it loads what that copy wrote
+uv run python scripts/clean_up_backfill.py --local --yes      # deletes .local/ext-backfill/, the offline state
 ```
 
 The offline `--to-dynamodb` runs in moto, so its bucket name carries moto's stand-in account number, not yours; it
 should end `1000 items imported, 1000 rows read, 0 errors`. Your own files offline: give the folder, for example
-`--source files --files ext-backfill/sim/SIM04 --from 2024-03-14 --to 2024-03-15`. The offline state in
+`--source files --files sim/SIM04 --from 2024-03-14 --to 2024-03-15`. The offline state in
 `.local/ext-backfill/` is one history: a run with another source than the first stops and says so (run
-`clean_up.py --local --yes` first, or pass `--replace-source` to replace those days).
+`scripts/clean_up_backfill.py --local --yes` first, or pass `--replace-source` to replace those days).
 
 ### Run it live
 
@@ -169,16 +181,16 @@ registers it; or use `--source files` with your own files instead.
 Step by step, from the same terminal:
 
 ```bash
-uv run python ext-backfill/backfill.py --target aws --source course --from 2024-03-01 --to 2024-03-30
-uv run python ext-backfill/backfill.py --target aws --to-dynamodb       # the import waits until it ends: ~10 minutes
-uv run python ext-backfill/clean_up.py            # lists what it would delete; deletes nothing
+uv run python scripts/backfill.py --target aws --source course --from 2024-03-01 --to 2024-03-30
+uv run python scripts/backfill.py --target aws --to-dynamodb       # the import waits until it ends: ~10 minutes
+uv run python scripts/clean_up_backfill.py            # lists what it would delete; deletes nothing
 ```
 
 The copy should end `counts   30 days, 0 differ` and exit 0, and the import with `0 errors`. The import blocks while
-DynamoDB works (9.5 minutes for 574,665 items in one measured run, `output/ext-backfill.txt`). If
+DynamoDB works (9.5 minutes for 574,665 items in one measured run, `evidence/ext-backfill.txt`). If
 `dynamodb:ImportTable` is refused, the command stops with `AccessDenied` after it has written the import files under
 `imports/trips-by-id/` (the clean-up deletes them): run it again with `--to-dynamodb --load batch`, which creates the
-table and writes it with BatchWriteItem at the price below. Delete with `clean_up.py --yes` only when you no longer
+table and writes it with BatchWriteItem at the price below. Delete with `scripts/clean_up_backfill.py --yes` only when you no longer
 need the history (Cost and clean-up, below).
 
 The view `trips_all` needs the live table `trips` (Main scenario 5). Once it exists, or to set the cutover time
@@ -186,7 +198,7 @@ yourself, run the view alone:
 
 ```bash
 export LIVE_FROM=2026-11-23T14:00:00Z               # the time from which your live trips are complete
-uv run python ext-backfill/backfill.py --target aws --view-only --live-from "$LIVE_FROM"
+uv run python scripts/backfill.py --target aws --view-only --live-from "$LIVE_FROM"
 ```
 
 It prints `view     <prefix>_lake.trips_all: history before ...` and how many history rows at or after the cutover it
@@ -199,21 +211,21 @@ columns, the time column, `[map]`), and copy them:
 export HISTORY_S3_URI="s3://$PREFIX-lake-$ACCOUNT_ID/raw/history/"
 aws s3 cp path/to/history.csv "${HISTORY_S3_URI}history.csv"
 aws s3 ls "$HISTORY_S3_URI"                         # your file should be listed
-uv run python ext-backfill/backfill.py --target aws --source files --files "$HISTORY_S3_URI" --from 2024-03-01 --to 2024-03-30
+uv run python scripts/backfill.py --target aws --source files --files "$HISTORY_S3_URI" --from 2024-03-01 --to 2024-03-30
 ```
 
 Replace the dates with your history's. `imports/trips-by-id/` is one load's files; the import needs its prefix to
 hold only that load.
 
-`ext-backfill/live_run.sh` is the recipe's own demonstration of every case (a short day made by deleting one of its
+`scripts/live_run.sh` is the recipe's own demonstration of every case (a short day made by deleting one of its
 files with `aws s3 rm`, the check that finds it, the copy that repairs it, the import, then batch writes into the
-table). It ends with `clean_up.py` (the list) and `clean_up.py --yes`, so nothing it made is left; it writes to
+table). It ends with `scripts/clean_up_backfill.py` (the list) and `scripts/clean_up_backfill.py --yes`, so nothing it made is left; it writes to
 `.local/ext-backfill-live.txt`. Use the step-by-step commands for your project.
 
 **With `rep-lakehouse-first` on one `PREFIX`.** Both make `<PREFIX>-wg` with the same settings (a 2^30-byte cutoff,
 enforced, engine 3, results under `athena-results/`), so whichever runs second borrows it. `scripts/lake.py` never
 changes a workgroup it did not make: if `backfill.py` stops and names a difference in a workgroup's settings, choose a
-new `PREFIX`. Do not run the project-wide `clean_up.py` to repair one workgroup: it deletes the bucket and database
+new `PREFIX`. Do not run the project-wide `scripts/clean_up.py` to repair one workgroup: it deletes the bucket and database
 too.
 
 ### AWS permissions
@@ -223,7 +235,7 @@ too.
 | copy, count, view | `athena:StartQueryExecution`, `athena:GetQueryExecution`, `athena:GetQueryResults`, `athena:StopQueryExecution`, `athena:GetWorkGroup`, `athena:ListWorkGroups`, `athena:CreateWorkGroup`, `athena:TagResource`, `athena:GetDataCatalog` (`athena:CreateDataCatalog` once); `glue:GetDatabase`, `glue:CreateDatabase`, `glue:GetTable`, `glue:CreateTable`, `glue:GetPartitions`, `glue:BatchCreatePartition`, `glue:DeletePartition` and read on the course catalog; `s3:GetObject`, `s3:PutObject`, `s3:ListBucket`, `s3:DeleteObject`, `s3:CreateBucket`, `s3:PutLifecycleConfiguration`, `s3:PutBucketPublicAccessBlock`; `sts:GetCallerIdentity` |
 | `--to-dynamodb`, a new table | `dynamodb:ImportTable`, `dynamodb:DescribeImport`, `dynamodb:ListImports`, `dynamodb:DescribeTable`, `dynamodb:TagResource`; `s3:GetObject`, `s3:ListBucket`; `logs:CreateLogGroup`, `logs:CreateLogStream`, `logs:DescribeLogGroups`, `logs:DescribeLogStreams`, `logs:PutLogEvents`, `logs:PutRetentionPolicy` on `log-group/aws-dynamodb/*` ([import IAM](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataImport.Requesting.html)) |
 | `--to-dynamodb`, a table that exists, or `--load batch` | `dynamodb:BatchWriteItem`, `dynamodb:Scan`, `dynamodb:DescribeTable` (`dynamodb:CreateTable`, `dynamodb:TagResource` for `--load batch`) |
-| `clean_up.py` | `dynamodb:DescribeTable`, `dynamodb:DeleteTable`, `glue:GetTable`, `glue:DeleteTable`, `glue:GetTables`, `glue:DeleteDatabase`, `s3:ListBucket`, `s3:DeleteObject` |
+| `scripts/clean_up_backfill.py` | `dynamodb:DescribeTable`, `dynamodb:DeleteTable`, `glue:GetTable`, `glue:DeleteTable`, `glue:GetTables`, `glue:DeleteDatabase`, `s3:ListBucket`, `s3:DeleteObject` |
 
 The CTAS from the course catalog is the one you ran in tutorial B3T1 and in A3. If `dynamodb:ImportTable` is
 refused, run `--to-dynamodb --load batch`: BatchWriteItem into a table the script makes, at the price below.
@@ -272,8 +284,8 @@ On AWS, check these in your own run: the copy ends with `0 differ` and the histo
 a second run copies nothing; the import (or the batch load) ends with as many items as rows read and `0 errors`.
 Row counts, bytes scanned and the import's duration vary.
 
-One live run's output, for example (`output/ext-backfill.txt`, and the step-by-step run in
-`output/ext-backfill-session-2026-11-23.txt`): the CTAS of 2024-03-01 to 2024-03-30 copied 524,629 rows, the
+One live run's output, for example (`evidence/ext-backfill.txt`, and the step-by-step run in
+`evidence/ext-backfill-session-2026-11-23.txt`): the CTAS of 2024-03-01 to 2024-03-30 copied 524,629 rows, the
 source's count; widening to 2024-04-02 added one INSERT INTO for 2024-03-31 and one for April; one file of
 2024-03-14 deleted by hand made `--check-only` exit 1, and the next run deleted that day's files and partition and
 copied it again (0 differ). The import created `<PREFIX>-trips-by-id` with 574,665 items, 0 errors, in 9.5 minutes;
@@ -307,7 +319,7 @@ BatchWriteItem take 524,629 write units (each item under 1 KB): 0.36 USD, 11 tim
 it reads about 0.1 GB at one read unit per 4 KB, 26,200 units, 0.0036 USD. The Athena lines grow with the months
 copied: each month is read once by its statement and once by the source count.
 
-**Measured** (one live run, `output/ext-backfill.txt` and `output/ext-backfill-session-2026-11-23.txt`, 2024-03-01 to 2024-04-02, 574,665 rows; Data scanned from each query's
+**Measured** (one live run, `evidence/ext-backfill.txt` and `evidence/ext-backfill-session-2026-11-23.txt`, 2024-03-01 to 2024-04-02, 574,665 rows; Data scanned from each query's
 `GetQueryExecution`, billed per query rounded up to the MB with a 10 MB minimum, failed queries and DDL free; the
 import's `ProcessedSizeBytes` from `DescribeImport`):
 
@@ -326,13 +338,13 @@ the import's DynamoDB JSON is 434.6 bytes live against 400.6 offline, so the imp
 above says.
 
 Clean up from the terminal with your lease's credentials, in `project-skeleton/`, with the same `PREFIX`. Run this
-extension's clean-up before the project-skeleton `clean_up.py`: that one deletes the whole bucket and database, but
+extension's clean-up before the project-skeleton `scripts/clean_up.py`: that one deletes the whole bucket and database, but
 it does not know `<PREFIX>-trips-by-id`, which would be left billing for its storage.
 
 ```bash
 export PREFIX=backfill-yourname
-uv run python ext-backfill/clean_up.py            # lists what it would delete; ends "Nothing deleted. Run again with --yes"
-uv run python ext-backfill/clean_up.py --yes      # deletes, then asks each service again
+uv run python scripts/clean_up_backfill.py            # lists what it would delete; ends "Nothing deleted. Run again with --yes"
+uv run python scripts/clean_up_backfill.py --yes      # deletes, then asks each service again
 ```
 
 With `--yes` it deletes `<PREFIX>-trips-by-id` (the whole table) when `backfill.py` created it; a table that was

@@ -1,9 +1,9 @@
 """Steps of features/source_poller.feature (ext-source-poller). The scenarios run in moto with PREFIX=recipe.
 
 The partner's feed is the prefix feed/ of the lake bucket in moto: the slot files and a manifest that, before each
-run, lists the files published by the run's time (as the partner's would). The poller is ext-source-poller/poller.py's
-run(), called with the scenario's clock; the main consumer (main/consumer.py) reads the stream through
-main/local_poller.py when a Then needs the table.
+run, lists the files published by the run's time (as the partner's would). The poller is src/poller.py's
+run(), called with the scenario's clock; the main consumer (src/consumer.py) reads the stream through
+sim/local_poller.py when a Then needs the table.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def _setup(context):
     import run_log
     import slots
 
-    run = support.load("source_poller_run", "ext-source-poller/run.py")
+    run = support.load("source_poller_run", "scripts/run_source_poller.py")
     sess = boto3.Session(region_name="ca-central-1")
     with support.own_calls():
         run.make_local(sess, "recipe")
@@ -389,7 +389,7 @@ def step_shows(context, n, late, missing, slot):
     assert [s["slot_start"] for s in context.page["slots"] if s["slot_state"] == "missing"] == [slot] * missing
 
 
-# ---------- @live (LIVE=1): after run.py --target aws and feed.py --to aws --live
+# ---------- @live (LIVE=1): after run_source_poller.py --target aws and feed.py --to aws --live
 
 @given('the simulated data set SIM01 "feed-day" has been published in AWS')
 def step_live_published(context):
@@ -399,8 +399,8 @@ def step_live_published(context):
     context.published_file = Path(os.environ["LIVE_PUBLISHED"])       # evidence/feed-<start>/published.jsonl
 
 
-@then("latency.py prints {n:d} latencies and a p95 under {m:d} minutes")
+@then("latency_source_poller.py prints {n:d} latencies and a p95 under {m:d} minutes")
 def step_live_latency(context, n, m):
-    latency = support.load("source_poller_latency", "ext-source-poller/latency.py")
+    latency = support.load("source_poller_latency", "scripts/latency_source_poller.py")
     support.run(context, latency.main, ["--published", str(context.published_file)])
     assert f"{n} latencies" in context.printed and ": met" in context.printed, context.printed[-500:]

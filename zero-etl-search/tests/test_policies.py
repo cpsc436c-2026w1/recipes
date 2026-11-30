@@ -3,8 +3,8 @@ write documents (SEC03-BP02; AWS docs, OpenSearch Serverless data access policie
 
 import json
 
-from main import infra
-from main.config import Settings
+import infra
+from config import Settings
 
 ROLE = "arn:aws:iam::111122223333:role/test-search-indexer-role"
 ME = "arn:aws:iam::111122223333:role/me"
@@ -21,7 +21,7 @@ def test_data_access_is_scoped_to_the_collection_the_index_and_the_two_principal
     assert by_principal[(ROLE,)] == ["aoss:WriteDocument"]          # the function cannot read, create or delete
     assert "aoss:WriteDocument" not in by_principal[(ME,)] and "aoss:ReadDocument" in by_principal[(ME,)]
     assert not any("aoss:*" in perms for perms in by_principal.values())
-    assert "aoss:DeleteIndex" in by_principal[(ME,)]                  # main/migrate.py drop, after a move
+    assert "aoss:DeleteIndex" in by_principal[(ME,)]                  # scripts/migrate.py drop, after a move
     for kind in ("encryption", "network"):
         text = json.dumps(p[kind])
         assert f"collection/{s.collection}" in text and "*" not in text
@@ -46,7 +46,7 @@ def test_the_collection_limits_are_the_smallest_the_api_takes():
 
 
 def test_the_mapping_retries_are_bounded_and_the_function_has_time_for_its_own():
-    from main import handler
+    import handler
 
     assert 1 <= infra.MAX_RETRIES <= 10 and 1 <= infra.BATCH_SIZE <= 100
     assert infra.MAX_RECORD_AGE_S <= 3600                               # the cap on all the tries
@@ -122,7 +122,7 @@ class Client:
 
 
 def test_a_new_index_version_is_added_beside_the_old_one_and_drop_takes_the_old_one_out():
-    from main import migrate
+    import migrate
 
     s1, s2, store = Settings(index_version=1), Settings(index_version=2), PolicyStore()
     infra.put_data_policy(store, s1.collection, infra.policies(s1.collection, s1.index, [ROLE], [ME])["data"])
@@ -140,7 +140,7 @@ def test_drop_refuses_the_index_the_deployed_function_writes_to_whatever_index_v
     """Without INDEX_VERSION=2 in your shell, Settings says items-v1; the function writes to items-v2."""
     import pytest
 
-    from main import migrate
+    import migrate
 
     client = Client()
     with pytest.raises(SystemExit, match="writes to now"):
@@ -151,7 +151,7 @@ def test_drop_refuses_the_index_the_deployed_function_writes_to_whatever_index_v
 def test_drop_principal_takes_a_teammate_out_and_refuses_you_and_the_function():
     import pytest
 
-    from main import migrate
+    import migrate
 
     s, store = Settings(), PolicyStore()
     infra.put_data_policy(store, s.collection, infra.policies(s.collection, s.index, [ROLE], [ME])["data"])
@@ -168,8 +168,8 @@ def test_a_backfill_goes_through_the_stream_and_cannot_overwrite_a_newer_change(
     """The backfill sets one attribute on every item, so each item's current state reaches the function through
     the stream in order. A change made after the backfill read the table still wins, and a deleted item stays
     deleted."""
-    from main import migrate
-    from main.envs import LocalEnv
+    import migrate
+    from envs import LocalEnv
 
     env = LocalEnv(Settings())
     try:

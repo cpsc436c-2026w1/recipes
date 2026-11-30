@@ -51,7 +51,7 @@ def test_request_id_reused_for_another_change_is_refused(tmp_path):
 
 def test_invalid_refunds_are_refused_before_any_approval(write_server):
     url, store = write_server
-    from main.client import connect
+    from client import connect
 
     async def go():
         async with connect(url, TOKEN) as c:

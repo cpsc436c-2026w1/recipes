@@ -3,7 +3,7 @@ Feature: Filters inside the search, and facet counts (ext-filters)
 
   @R70 @R71
   Scenario: The stub run of filters_run.py compares filtering inside and after
-    When ext-filters/filters_run.py runs with no options
+    When scripts/filters_run.py runs with no options
     Then the exit code is 0
     And the filter table is
       | query    | results inside | results after | recall@5 inside | recall@5 after |
@@ -25,7 +25,7 @@ Feature: Filters inside the search, and facet counts (ext-filters)
 
   @R72
   Scenario: Facet counts by category, brand and three price bands
-    When ext-filters/filters_run.py runs with no options
+    When scripts/filters_run.py runs with no options
     Then it printed the facets {'category': {'audio': 2, 'accessories': 2}, 'brand': {'Hush': 2, 'Key': 2}, 'price': {'under 50': 1, '50 to 200': 2, '200 and up': 1}}
 
   @R72
@@ -43,7 +43,7 @@ Feature: Filters inside the search, and facet counts (ext-filters)
   @R73
   Scenario: On OpenSearch the filter goes inside the match query and inside the knn query
     Given OpenSearch Serverless is a stand-in
-    When ext-filters/filters_run.py runs with "--backend opensearch"
+    When scripts/filters_run.py runs with "--backend opensearch"
     Then the exit code is 0
     And every multi_match query of a filtered search is in a bool query with the filter clause
     And every knn query of a filtered search carries the filter clause inside the knn query

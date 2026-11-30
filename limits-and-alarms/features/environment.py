@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "features", ROOT, ROOT / "ext-runaway-loop", ROOT / "main"):
+for folder in (ROOT / "features", ROOT, ROOT / "sim", ROOT / "scripts", ROOT / "src"):
     sys.path.insert(0, str(folder))
 
 OFFLINE = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",
@@ -51,7 +51,7 @@ def before_scenario(context, scenario):
         no_waiting(context)
         run_function_in_process(context)
         # moto has no GetAccountSettings for Lambda. The default is a total of 400, 200 of them unreserved, as a
-        # course sandbox reported on 2026-11-12 (output/main.txt shows only that 5 could be reserved there).
+        # course sandbox reported on 2026-11-12 (evidence/main.txt shows only that 5 could be reserved there).
         context.calls.answer("GetAccountSettings", reply={"AccountLimit": {"ConcurrentExecutions": 400,
                                                                            "UnreservedConcurrentExecutions": 200}})
 

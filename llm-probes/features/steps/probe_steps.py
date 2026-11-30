@@ -1,4 +1,4 @@
-"""Steps for main/probe.py and the capability groups, against the endpoint stand-in (features/support.py)."""
+"""Steps for scripts/probe.py and the capability groups, against the endpoint stand-in (features/support.py)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from behave import given, then, when
 from support import KEY, URL, chat_reply, run_captured, table_rows
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-_spec = importlib.util.spec_from_file_location("probe", ROOT / "main" / "probe.py")
+_spec = importlib.util.spec_from_file_location("probe", ROOT / "scripts" / "probe.py")
 probe = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(probe)
 
@@ -205,23 +205,23 @@ def _run(context, argv):
     run_captured(context, probe.main, argv, transport=context.endpoint.transport())
 
 
-@when("main/probe.py runs")
+@when("scripts/probe.py runs")
 def probe_runs(context):
     _run(context, [])
 
 
-@when('main/probe.py runs with "{args}" and a file in the temporary folder')
+@when('scripts/probe.py runs with "{args}" and a file in the temporary folder')
 def probe_runs_json(context, args):
     context.json_file = context.tmp / "rows.json"
     _run(context, [*shlex.split(args), str(context.json_file)])
 
 
-@when('main/probe.py runs with "{args}"')
+@when('scripts/probe.py runs with "{args}"')
 def probe_runs_with(context, args):
     _run(context, shlex.split(args))
 
 
-@when("main/probe.py runs from the temporary folder")
+@when("scripts/probe.py runs from the temporary folder")
 def probe_runs_in_tmp(context):
     before = os.getcwd()
     os.chdir(context.tmp)
@@ -553,9 +553,9 @@ def last_line_is(context, text):
     assert context.printed.splitlines()[-1] == text, context.printed.splitlines()[-1]
 
 
-# ---- main/compare.py ----
+# ---- scripts/compare.py ----
 
-_cspec = importlib.util.spec_from_file_location("compare", ROOT / "main" / "compare.py")
+_cspec = importlib.util.spec_from_file_location("compare", ROOT / "scripts" / "compare.py")
 compare = importlib.util.module_from_spec(_cspec)
 _cspec.loader.exec_module(compare)
 
@@ -577,7 +577,7 @@ def saved_run_groups(context, groups, name):
     _saved_run(context, name, ["--groups", groups])
 
 
-@when('main/compare.py compares "{first}" and "{second}"')
+@when('scripts/compare.py compares "{first}" and "{second}"')
 def compare_runs(context, first, second):
     context.requests_before = len(context.endpoint.requests)
     run_captured(context, compare.main, [str(context.tmp / first), str(context.tmp / second)])

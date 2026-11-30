@@ -26,7 +26,7 @@ def s():
 
 @pytest.fixture
 def deployed(s):
-    """Everything main/run.py sets up, in moto."""
+    """Everything scripts/run.py sets up, in moto."""
     import run
 
     c = run.clients(s)

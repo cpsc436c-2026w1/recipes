@@ -5,7 +5,7 @@ Feature: Extension: a user's verdict on an answer
 
   Background:
     Given the shop's tables are loaded in DuckDB
-    And the stub LLM with the fixed replies of main/stub_replies.json
+    And the stub LLM with the fixed replies of sim/stub_replies.json
 
   @R110
   Scenario: A verdict on an answer of a local run, and a second one in its place

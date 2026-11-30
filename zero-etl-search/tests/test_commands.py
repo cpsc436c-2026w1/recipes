@@ -35,11 +35,11 @@ TOML_COMMANDS = [v for k, v in RECIPE["commands"].items() if k != "setup"] + lis
 
 
 def test_the_readmes_give_the_commands_of_the_recipe():
-    for needed in ("uv run pytest -q", "uv run python -m main.run", "uv run python -m main.run --target aws",
-                   "uv run python clean_up.py", "uv run python clean_up.py --yes",
-                   "uv run python ext-embeddings/worker.py", "uv run python ext-zero-etl/zero_etl.py",
+    for needed in ("uv run pytest -q", "uv run python scripts/run.py", "uv run python scripts/run.py --target aws",
+                   "uv run python scripts/clean_up.py", "uv run python scripts/clean_up.py --yes",
+                   "uv run python scripts/worker.py", "uv run python scripts/zero_etl.py",
                    "uv run marimo edit demo/search_demo.py", "uv run marimo edit demo/search_demo.py -- --target aws",
-                   "uv run python ext-zero-etl/pipeline.py --write"):
+                   "uv run python scripts/pipeline.py --write"):
         assert needed in README_COMMANDS, needed
     assert set(RECIPE["commands"].values()) - {"uv sync"} <= set(README_COMMANDS)
 
@@ -56,23 +56,23 @@ def run(*args: str) -> subprocess.CompletedProcess:
 
 
 def test_the_offline_main_scenario_runs():
-    done = run("-m", "main.run")
+    done = run("scripts/run.py")
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.startswith("[local: moto DynamoDB and Streams, stand-in event source mapping and index]")
     assert "failure queue: 1 message(s), batch size [1], item ['I11']" in done.stdout
 
 
 def test_the_offline_extension_runs():
-    done = run("ext-embeddings/worker.py")
+    done = run("scripts/worker.py")
     assert done.returncode == 0, done.stderr[-2000:]
     assert "dead-letter queue: ['I08']" in done.stdout
     assert "failed, left in the queue: RuntimeError: embedding call failed" in done.stderr   # the reason is said
 
 
 def test_the_zero_etl_extension_runs_offline_and_renders_its_example():
-    done = run("ext-zero-etl/zero_etl.py")
+    done = run("scripts/zero_etl.py")
     assert done.returncode == 0 and "mappings and pipeline definition: valid" in done.stdout, done.stderr[-2000:]
-    done = run("ext-zero-etl/pipeline.py")
+    done = run("scripts/pipeline.py")
     assert done.returncode == 0 and "dynamodb" in done.stdout, done.stderr[-2000:]
 
 
@@ -85,5 +85,5 @@ def test_the_demo_notebook_checks_and_runs_offline():
 
 
 def test_clean_up_explains_itself_without_an_account():
-    done = run("clean_up.py", "--help")
+    done = run("scripts/clean_up.py", "--help")
     assert done.returncode == 0 and "--dry-run" in done.stdout and "FAILED" in done.stdout

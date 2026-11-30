@@ -52,7 +52,7 @@ def stream_up(sess, log=print, sleep=time.sleep) -> str:
                           Tags=tags("kinesis"))
         arn = kin.describe_stream_summary(StreamName=name)["StreamDescriptionSummary"]["StreamARN"]
         record("kinesis-stream", name, "created", arn=arn, script="scripts/live_run.py stream-up",
-               clean="scripts/live_run.py stream-down, clean_up.py", bills="hourly")
+               clean="scripts/live_run.py stream-down, scripts/clean_up.py", bills="hourly")
         log(f"created  Kinesis stream {name} (1 provisioned shard, billed by the hour until deleted)")
     kin.get_waiter("stream_exists").wait(StreamName=name, WaiterConfig={"Delay": 5, "MaxAttempts": 36})
     return name
@@ -130,8 +130,8 @@ def run(sess, data_set: str, to: str, speed: float, run_id: str, log=print) -> d
     (evidence / "command.txt").write_text(
         f"scripts/live_run.py run {data_set} --to {to} --speed {speed} --run-id {run_id}\ncommit {replay._commit()}\n")
     sender = replay.make_sender(to, run_id=run_id, session=sess)
-    if to == "s3":     # clean_up.py deletes the slot files of the run ids recorded here, and no other files
-        record("s3-replay", run_id, "created", script="scripts/live_run.py run", clean="clean_up.py")
+    if to == "s3":     # scripts/clean_up.py deletes the slot files of the run ids recorded here, and no other files
+        record("s3-replay", run_id, "created", script="scripts/live_run.py run", clean="scripts/clean_up.py")
     summary = replay.replay(deliveries, sender, run_id, speed, evidence=evidence,
                             shift_to=datetime.now(timezone.utc))
     log(f"sent     {summary['sent']} deliveries to {summary['target']} in {summary['calls']} calls, "

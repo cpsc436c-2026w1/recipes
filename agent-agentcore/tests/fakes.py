@@ -3,7 +3,7 @@
 `FakeAgentCore` keeps gateways, targets and runtimes in memory. Every call's parameters are checked against the
 real service model that ships with botocore: required members, types, enum values and the name patterns
 (botocore's own validation does not check patterns). A resource is CREATING on the first look and READY on the
-second, and a deleted one is DELETING for one look, so the waits in main/infra.py and clean_up.py are exercised.
+second, and a deleted one is DELETING for one look, so the waits in scripts/infra.py and scripts/clean_up.py are exercised.
 """
 from __future__ import annotations
 
@@ -214,7 +214,7 @@ class FakeGatewayClient:
     them, `<target>___<tool>`, and runs a call on the local tools. `extra` adds tools of another target."""
 
     def __init__(self, library, target: str = "library-tools", extra: tuple = ()):
-        from main.agent import local_tools
+        from agent import local_tools
 
         self.library, self.calls = library, []
         self.listed = []

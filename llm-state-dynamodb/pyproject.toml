@@ -18,5 +18,5 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-pythonpath = ["main", "ext-answer-cache", "ext-traces", "."]
+pythonpath = ["src", "scripts", "."]
 testpaths = ["tests"]

@@ -17,7 +17,7 @@ Feature: Extension: the chat as a web page (Shiny Express with querychat)
 
   @R120
   Scenario: The filter the page applies is the LLM's query, run by the recipe's engine
-    Given the app's chat over a gateway stand-in with the fixed replies of ext-shiny-app/stub_replies.json
+    Given the app's chat over a gateway stand-in with the fixed replies of sim/stub_replies_shiny_app.json
     When a user of the app asks "Show the orders of more than 40 dollars"
     Then the dashboard is filtered by "SELECT * FROM orders WHERE amount_cad > 40" with the title "Orders of more than 40 dollars"
     And the filtered table has the count of the check query "SELECT COUNT(*) FROM orders WHERE amount_cad > 40"
@@ -77,21 +77,21 @@ Feature: Extension: the chat as a web page (Shiny Express with querychat)
     And the dashboard is not filtered
 
   @R127
-  Scenario: Where the course token is in what deploy.sh would do
-    When "deploy.sh" is run with DRY=1 and the course token "tok-123"
+  Scenario: Where the course token is in what fargate_deploy.sh would do
+    When "fargate_deploy.sh" is run with DRY=1 and the course token "tok-123"
     Then the task definition it would register holds the token only as "secrets[].valueFrom", a reference to the secret
     And "tok-123" is nowhere in what the script printed
 
   @R128
-  Scenario: Who can reach the page that deploy.sh would set up
-    When "deploy.sh" is run with DRY=1 and the course token "tok-123"
+  Scenario: Who can reach the page that fargate_deploy.sh would set up
+    When "fargate_deploy.sh" is run with DRY=1 and the course token "tok-123"
     Then the security group it would make gets one rule: port 8000, from one address
 
   @R129
-  Scenario: teardown.sh removes what deploy.sh makes
-    When "deploy.sh" is run with DRY=1 and the course token "tok-123"
-    And "teardown.sh" is run with DRY=1 and the course token "tok-123"
-    Then "teardown.sh" has a removing command for every thing "deploy.sh" would make, with the same name
+  Scenario: fargate_teardown.sh removes what fargate_deploy.sh makes
+    When "fargate_deploy.sh" is run with DRY=1 and the course token "tok-123"
+    And "fargate_teardown.sh" is run with DRY=1 and the course token "tok-123"
+    Then "fargate_teardown.sh" has a removing command for every thing "fargate_deploy.sh" would make, with the same name
 
   @R129
   Scenario Outline: A look-up that AWS refuses is a failed step; a look-up that finds nothing is a thing that is gone
@@ -110,7 +110,7 @@ Feature: Extension: the chat as a web page (Shiny Express with querychat)
 
   @R122
   Scenario: What a request of the app to the gateway holds
-    Given the app's chat over a gateway stand-in with the fixed replies of ext-shiny-app/stub_replies.json
+    Given the app's chat over a gateway stand-in with the fixed replies of sim/stub_replies_shiny_app.json
     When a user of the app asks "How many orders are there?"
     Then every request of the app went to "/v1/chat/completions" with the Authorization header "Bearer tok-123"
     And every request of the app has "max_tokens" 16384, "temperature" 0 and "model" "qwen3.6-35b-a3b"
@@ -118,7 +118,7 @@ Feature: Extension: the chat as a web page (Shiny Express with querychat)
   @R122
   Scenario: The page gives a model that reasons before it answers the cap of the command line
     Given CHAT_MODEL is "qwen3.8-27b"
-    And the app's chat over a gateway stand-in with the fixed replies of ext-shiny-app/stub_replies.json
+    And the app's chat over a gateway stand-in with the fixed replies of sim/stub_replies_shiny_app.json
     When a user of the app asks "How many orders are there?"
     Then every request of the app has "max_tokens" 16384, "temperature" 0 and "model" "qwen3.8-27b"
 

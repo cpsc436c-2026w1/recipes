@@ -1,5 +1,5 @@
 """ext-dashboard-page offline: the page's routes, the lake job's conditional writes, the deploy in a dry run and
-against moto, and clean_up.py. The build tests the extension's README names are test_slots_stream_variant and
+against moto, and scripts/clean_up.py. The build tests the extension's README names are test_slots_stream_variant and
 test_late_refresh_counts_unchanged."""
 import json
 import os
@@ -11,8 +11,7 @@ import pytest
 
 from conftest import RECIPE
 
-EXT = RECIPE / "ext-dashboard-page"
-sys.path[:0] = [str(EXT), str(RECIPE / "scripts"), str(RECIPE / "sim")]
+sys.path[:0] = [str(RECIPE / "src"), str(RECIPE / "scripts"), str(RECIPE / "sim")]
 AT = datetime(2026, 11, 23, 10, 0, 30, tzinfo=timezone.utc)
 
 
@@ -238,7 +237,7 @@ def test_run_sh_dry_calls_nothing(args, tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")} | {
         "DRY": "1", "PATH": f"{fake}:{os.environ['PATH']}", "PY": sys.executable, "LEDGER": str(tmp_path / "l.jsonl"),
         "AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_ENDPOINT_URL": "http://127.0.0.1:9"}
-    p = subprocess.run(["bash", str(EXT / "run.sh"), *args], env=env, capture_output=True, text=True, timeout=60)
+    p = subprocess.run(["bash", str(RECIPE / "scripts" / "run_dashboard_page.sh"), *args], env=env, capture_output=True, text=True, timeout=60)
     assert p.returncode == 0, p.stdout + p.stderr
     assert "aws was called" not in p.stderr and not (tmp_path / "l.jsonl").exists()
     if args[0] != "load":
@@ -308,7 +307,7 @@ def test_memory_mb_sets_the_page_memory_on_create_and_on_update(dash, monkeypatc
 
 
 def test_the_page_pins_the_chart_library_with_its_hash():
-    html = (EXT / "page.html").read_text()
+    html = (RECIPE / "src" / "page.html").read_text()
     assert "Chart.js/4.4.1/chart.umd.min.js" in html and 'integrity="sha512-' in html
 
 
@@ -343,8 +342,8 @@ def test_operations_the_extension_calls(dash):
 
 
 def test_clean_up_ext_takes_only_that_extension(dash, monkeypatch, capsys):
-    """`clean_up.py --ext dashboard-page --yes` removes the page's resources and leaves main/'s API (clean_up.sh is not
-    run) and what an ext-read-path run left; `--ext read-path` touches neither the page nor main/."""
+    """`scripts/clean_up.py --ext dashboard-page --yes` removes the page's resources and leaves the main scenario's API (scripts/clean_up.sh is not
+    run) and what an ext-read-path run left; `--ext read-path` touches neither the page nor the main scenario."""
     import subprocess
 
     import clean_up
@@ -360,7 +359,7 @@ def test_clean_up_ext_takes_only_that_extension(dash, monkeypatch, capsys):
     read = clean_up.clean(dash["sess"], yes=True, log=lambda *_: None, only="read-path")
     assert ran == [] and any("r-busy" in r for r in read.removed + read.absent + read.failed)
     assert not any("function URL" in r for r in read.removed)
-    clean_up.clean(dash["sess"], yes=False, log=lambda *_: None)          # no --ext: main/'s API is on the list
-    assert ran == []                                                      # (a bare run never calls clean_up.sh)
+    clean_up.clean(dash["sess"], yes=False, log=lambda *_: None)          # no --ext: the main scenario's API is on the list
+    assert ran == []                                                      # (a bare run never calls scripts/clean_up.sh)
     assert clean_up.main(["--ext", "dashboard-page"]) == 0
     assert capsys.readouterr().out.rstrip().endswith("Nothing deleted. Run again with --yes to delete these.")

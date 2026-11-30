@@ -1,4 +1,4 @@
-"""Steps for the scripts: main/run.py, the extension runs, clean_up.py, and what they leave in the account."""
+"""Steps for the scripts: scripts/run.py, the extension runs, scripts/clean_up.py, and what they leave in the account."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ def refuse_delete(context, name, code):
 @given('the main scenario and both extensions have run for PREFIX "{prefix}"')
 def everything_ran(context, prefix):
     assert Settings().prefix == prefix
-    for rel in ("main/run.py", "ext-answer-cache/cache_run.py", "ext-traces/trace_run.py"):
+    for rel in ("scripts/run.py", "scripts/cache_run.py", "scripts/trace_run.py"):
         run_main(context, rel, ["--target", "aws"])
         assert context.exit_code == 0, context.printed_err
     context.printed = context.printed_err = ""
@@ -93,16 +93,16 @@ def script_runs_again(context, script, args):
     run_main(context, script, args.split())
 
 
-@when('clean_up.py runs')
+@when('scripts/clean_up.py runs')
 def clean_up_runs(context):
     # the clean-up contract: a bare run only lists; a run that deletes passes --yes
-    run_main(context, "clean_up.py", ["--yes"])
+    run_main(context, "scripts/clean_up.py", ["--yes"])
 
 
-@when('clean_up.py runs again')
+@when('scripts/clean_up.py runs again')
 def clean_up_again(context):
     context.printed = context.printed_err = ""
-    run_main(context, "clean_up.py", ["--yes"])
+    run_main(context, "scripts/clean_up.py", ["--yes"])
 
 
 @then('the exit code is {code:d}')

@@ -9,10 +9,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from main import models
-from main.models import Budget, ModelCallFailed, gateway_chat, make_lm
-from main.program import SQLAnswerer
-from main.report import program_answer
+import models
+from models import Budget, ModelCallFailed, gateway_chat, make_lm
+from program import SQLAnswerer
+from report import program_answer
 
 
 class Seen(list):

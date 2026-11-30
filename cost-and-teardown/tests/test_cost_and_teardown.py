@@ -98,7 +98,7 @@ def test_the_counting_function_counts_a_repeated_request_once(aws, team, monkeyp
                      AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
                      KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}])
     monkeypatch.setenv("TABLE", "t")
-    handler = load("function/handler.py", "handler_t")
+    handler = load("src/handler.py", "handler_t")
     handler.TABLE = "t"
 
     def rec(d):
@@ -115,7 +115,7 @@ def test_clean_up_dry_run_deletes_nothing_and_keeps_borrowed(aws, team):
                                         AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
                                         KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}])
     demo_up.up_all(aws, log=lambda *a: None)
-    clean = load("clean_up.py", "clean_t")
+    clean = load("scripts/clean_up.py", "clean_t")
     lines = []
     assert clean.clean(aws, yes=False, log=lines.append) == 0
     assert "t00-cost-events" in aws.client("kinesis").list_streams()["StreamNames"]

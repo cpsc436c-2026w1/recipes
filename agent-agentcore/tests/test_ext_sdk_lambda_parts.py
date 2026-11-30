@@ -48,7 +48,7 @@ def test_the_zip_holds_the_functions_files_the_data_and_the_libraries(built):
     names = set(zipfile.ZipFile(zip_path).namelist())
     deploy = load("deploy", "sdk_deploy")
     assert set(deploy.FUNCTION_FILES) | {"trips.parquet", "somelib/__init__.py"} == names
-    assert not {"deploy.py", "clean_up.py", "invoke_url.py", "make_trips.py", "trip_eval.py"} & names
+    assert not {"deploy.py", "clean_up_sdk_lambda.py", "invoke_url.py", "make_trips.py", "trip_eval.py"} & names
     assert sizes["zipped"] > 0 and sizes["unzipped"] >= sizes["zipped"] // 2
 
 
@@ -69,7 +69,7 @@ def test_the_role_may_write_its_logs_and_read_its_one_parameter(es):
 def test_deploy_twice_then_clean_up_on_moto(es, built):
     from moto import mock_aws
 
-    deploy, clean = load("deploy", "sdk_deploy"), load("clean_up", "sdk_clean_up")
+    deploy, clean = load("deploy", "sdk_deploy"), load("clean_up_sdk_lambda", "sdk_clean_up")
     with mock_aws():
         url = deploy.up(es, built[0])
         assert deploy.up(es, built[0]) == url                      # the second run updates what is there

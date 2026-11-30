@@ -27,8 +27,8 @@ name = "bound a batch job's cost: timeout, no automatic retries, one run at a ti
 source = "Glue Job API defaults (Timeout, MaxRetries, ExecutionProperty)"
 
 [instruments]
-files = ["pipeline/check.py", "pipeline/control.py", "pipeline/sweep.py", "pipeline/etl_job.py",
-         "pipeline/athena_load.py", "pipeline/local_load.py", "scripts/etl.py", "clean_up.py", "scripts/tags.py",
+files = ["src/check.py", "src/control.py", "src/sweep.py", "src/etl_job.py",
+         "src/athena_load.py", "sim/local_load.py", "scripts/etl.py", "scripts/clean_up.py", "scripts/tags.py",
          "scripts/lake.py", "scripts/run_log.py"]
 
 [validates]
@@ -40,7 +40,7 @@ setup = "uv sync"
 test = "uv run pytest -q"
 scenarios = "uv run behave"
 run = "bash scripts/live_run.sh"
-clean = "uv run python clean_up.py --yes"
+clean = "uv run python scripts/clean_up.py --yes"
 
 [constraints]
 no_keys_in_code = true

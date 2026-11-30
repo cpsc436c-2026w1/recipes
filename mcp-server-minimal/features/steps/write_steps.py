@@ -15,8 +15,8 @@ from confirm import APPROVAL_TTL_S, Refund, make_code
 from store import RefundStore
 from support import SECRET, TOKEN, call_tool, patch, run_captured, serve
 
-from main.config import Settings
-from main.engine import ReadOnlyEngine
+from config import Settings
+from engine import ReadOnlyEngine
 
 
 def _text(value: str) -> str:
@@ -111,14 +111,14 @@ def approve_runs(context, request, order, amount, reason, approver, answer):
                                          "--reason", reason, "--approver", approver])
 
 
-@when("ext-confirmed-write/write_server.py is started")
+@when("src/write_server.py is started")
 def start_write_server(context):
     from server_steps import _start
 
     _start(context, write_module.main)
 
 
-@when("ext-confirmed-write/walk.py runs against the server")
+@when("scripts/walk.py runs against the server")
 def walk_runs(context):
     os.environ.update({"MCP_SERVER_TOKEN": TOKEN, "APPROVAL_SECRET": SECRET,
                        "MCP_PORT": context.url.rsplit(":", 1)[1].split("/")[0]})

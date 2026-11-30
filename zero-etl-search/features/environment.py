@@ -7,7 +7,7 @@ What stands in for AWS (features/support.py):
 - OpenSearch Serverless's control plane (moto has no collection groups and no access policies), Lambda's Invoke and
   a refusal a scenario names: answered where boto3 hands a call to the network;
 - the collection's endpoint: answered where `requests` (the scripts) or `urllib` (the function) sends a request;
-- Lambda's event source mapping on the offline path: the recipe's own stand-in, main/standin.py, which the offline
+- Lambda's event source mapping on the offline path: the recipe's own stand-in, sim/standin.py, which the offline
   run uses. What it models and what it does not is in the README, "Run it".
 No scenario starts a container: moto's hook that would run the function in Docker for each stream record is
 replaced by one that fails the scenario.
@@ -23,7 +23,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "features", ROOT / "ext-embeddings", ROOT / "ext-zero-etl", ROOT):
+for folder in (ROOT / "features", ROOT / "sim", ROOT / "scripts", ROOT / "src", ROOT):
     sys.path.insert(0, str(folder))
 
 OFFLINE = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",

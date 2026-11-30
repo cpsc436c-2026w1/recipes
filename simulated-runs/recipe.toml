@@ -9,7 +9,7 @@ lectures = ["L13", "L14"]
 core = ["Kinesis Data Streams", "S3", "Lambda", "EventBridge Scheduler", "SNS", "DynamoDB", "CloudWatch"]
 secondary = ["Athena", "SQS", "Pydantic", "behave", "moto", "DuckDB"]
 region = "ca-central-1"
-cost_one_run = "0.018 USD (0.026 CAD): SIM01 replayed into a 1-shard stream and into the lake bucket, read back, and the daily check deployed, called and removed; units measured in output/main.txt, priced from the course price sheet (the shard counted as one hour)"
+cost_one_run = "0.018 USD (0.026 CAD): SIM01 replayed into a 1-shard stream and into the lake bucket, read back, and the daily check deployed, called and removed; units measured in evidence/main.txt, priced from the course price sheet (the shard counted as one hour)"
 summary = "Seeded simulated data with injected faults (twice, late, never, changed) with the events and faults under _truth/ (the answer computed from them), one replayer for every target with send times in sent.jsonl, whole-run scenarios offline and @live, and a daily check of the deployed system that emails when the count is wrong or the check did not run"
 
 [[practices]]
@@ -39,7 +39,7 @@ source = "AWS tagging best practices; course constraint 3"
 [instruments]
 files = ["src/rides/events.py", "sim/generate.py", "sim/truth.py", "sim/replay.py", "sim/datasets.toml",
          "scripts/lake.py", "scripts/tags.py", "scripts/run_log.py", "scripts/check.py", "scripts/live_check.py",
-         "scripts/live_run.py", "features/steps/sim_steps.py", "experiments/latency.py", "clean_up.py",
+         "scripts/live_run.py", "features/steps/sim_steps.py", "experiments/latency.py", "scripts/clean_up.py",
          ".github/workflows/offline.yml"]
 
 [validates]
@@ -54,12 +54,12 @@ generate = "uv run python sim/generate.py --all"
 replay = "uv run python sim/replay.py SIM01 --speed 60 --run-id <id> --to kinesis"
 run = "uv run python scripts/live_run.py run SIM01 --to s3 --run-id <id>"
 check = "uv run python scripts/check.py up"
-clean = "uv run python clean_up.py --yes && uv run python scripts/lake.py down --yes"
+clean = "uv run python scripts/clean_up.py --yes && uv run python scripts/lake.py down --yes"
 
 [constraints]
 no_keys_in_code = true
 name_prefix_env = "PREFIX"
 shared_helpers_copied_unchanged = ["src/rides/events.py", "sim/replay.py", "scripts/lake.py", "scripts/tags.py", "scripts/run_log.py"]
 function_needs_only_boto3 = "scripts/live_check.py and sim/replay.py are zipped as they are"
-every_create_recorded = "scripts/tags.py record(); clean_up.py deletes what the ledger records created"
+every_create_recorded = "scripts/tags.py record(); scripts/clean_up.py deletes what the ledger records created"
 offline_tests = "moto; a test clock in the replay scenarios"

@@ -69,19 +69,19 @@ Feature: While the function runs: what it logs
     And the call "logs put-retention-policy" comes before the call "lambda create-function "
 
     Examples:
-      | script              |
-      | main/run.sh         |
-      | ext-redeploy/run.sh |
+      | script                  |
+      | scripts/run.sh          |
+      | scripts/run_redeploy.sh |
 
   @R73
   Scenario: LOG_DAYS names another number
     Given LOG_DAYS is "30"
-    When "main/run.sh" runs against the fake aws
+    When "scripts/run.sh" runs against the fake aws
     Then 1 call holds "logs put-retention-policy --log-group-name /aws/lambda/recipe-api --retention-in-days 30"
 
   @R73
   Scenario: A second run keeps the log group and sets the retention again
     Given the fake aws says the API of an earlier run is there
-    When "main/run.sh" runs against the fake aws with KEEP=1
+    When "scripts/run.sh" runs against the fake aws with KEEP=1
     Then the exit code is 0
     And 1 call holds "logs put-retention-policy --log-group-name /aws/lambda/recipe-api --retention-in-days 7"

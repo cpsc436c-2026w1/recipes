@@ -1,4 +1,4 @@
-"""A second run, and a run right after clean_up.py, succeed: what already exists is used, and what is still
+"""A second run, and a run right after scripts/clean_up.py, succeed: what already exists is used, and what is still
 being deleted is waited for (fakes play the states moto does not have: DELETING, QueueDeletedRecently)."""
 
 import boto3
@@ -6,10 +6,10 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-import main.infra as infra
+import infra
 import worker
 from clean_up import clean_up
-from main.config import Settings, load_items
+from config import Settings, load_items
 from test_clean_up import create_everything, inventory
 
 

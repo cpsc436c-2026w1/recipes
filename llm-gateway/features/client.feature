@@ -7,7 +7,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
   Scenario: The models, then one chat
     Given a key with every example model
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
-    When main/call_gateway.py runs with "--model example-small"
+    When scripts/call_gateway.py runs with "--model example-small"
     Then the exit code is 0
     And the printed lines are, in order, "1. models this key may call", the three models, "2. one chat on example-small, max_tokens 300", a reply and its tokens
     And the printed tokens are "42 in, 3 out" with a request id
@@ -16,7 +16,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
   Scenario: The client prints what the gateway says it charged
     Given a key with every example model
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
-    When main/call_gateway.py runs with "--model example-small"
+    When scripts/call_gateway.py runs with "--model example-small"
     Then the last printed line is "charged to your key: 0.000004 in your key's currency (the gateway's own count for this call)"
     And the key's spend is 4 micro-units
 
@@ -25,7 +25,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
     Given a key with every example model
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
     And the gateway's replies carry no "x-gateway-cost-micro" header
-    When main/call_gateway.py runs with "--model example-small"
+    When scripts/call_gateway.py runs with "--model example-small"
     Then the exit code is 0
     And the last printed line starts with "tokens: 42 in, 3 out; request id"
 
@@ -34,7 +34,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
     Given a key with every example model
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
     And the model service answers every chat with no text and finish_reason "length"
-    When main/call_gateway.py runs with "--model example-large"
+    When scripts/call_gateway.py runs with "--model example-large"
     Then the exit code is 1
     And the printed output holds "error: the model used its token cap before answering (finish_reason length)"
     And the printed output holds "tokens: 18 in, 300 out"
@@ -45,21 +45,21 @@ Feature: Call the course LLM gateway with your course token, the main scenario
   Scenario: max_tokens is always sent
     Given a key with every example model
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
-    When main/call_gateway.py runs with "--model example-small"
+    When scripts/call_gateway.py runs with "--model example-small"
     Then the upstream received a chat with max_tokens 300 and temperature 0
 
   @R11
   Scenario: --max-tokens names another limit
     Given a key with every example model
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
-    When main/call_gateway.py runs with "--model example-small --max-tokens 40"
+    When scripts/call_gateway.py runs with "--model example-small --max-tokens 40"
     Then the upstream received a chat with max_tokens 40 and temperature 0
 
   @R12
   Scenario: The default model is the cheaper course model
     Given a key with every example model
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
-    When main/call_gateway.py runs
+    When scripts/call_gateway.py runs
     Then the printed output holds "2. one chat on qwen3.6-35b-a3b, max_tokens 300"
     And the printed output holds "refused: HTTP 403 model_not_allowed"
     And the printed output holds "model 'qwen3.6-35b-a3b' is not allowed for this key"
@@ -69,7 +69,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
     Given a key with every example model
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
     And every request the client sends is recorded
-    When main/call_gateway.py runs with "--model example-small"
+    When scripts/call_gateway.py runs with "--model example-small"
     Then the client sent 2 requests, both to the gateway's address
     And each carried the token as "Authorization: Bearer" and nowhere else
     And the token is in no printed line
@@ -80,7 +80,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
     And <variable> is not set
     And every request the client sends is recorded
-    When main/call_gateway.py runs
+    When scripts/call_gateway.py runs
     Then the exit code is 1
     And the error output holds "COURSE_GATEWAY_URL"
     And the error output holds "KB_MCP_TOKEN"
@@ -96,7 +96,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
     Given a key with every example model
     And GATEWAY_URL and COURSE_MCP_TOKEN are set to the gateway and the key
     And every request the client sends is recorded
-    When main/call_gateway.py runs with "--model example-small"
+    When scripts/call_gateway.py runs with "--model example-small"
     Then the exit code is 0
     And the client sent 2 requests
 
@@ -106,7 +106,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
     And the variable COURSE_MCP_TOKEN is set to "a-token-the-gateway-does-not-know"
     And every request the client sends is recorded
-    When main/call_gateway.py runs with "--model example-small"
+    When scripts/call_gateway.py runs with "--model example-small"
     Then the exit code is 0
 
   @R30 @R32
@@ -114,7 +114,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
     Given <key>
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
     And every request the client sends is recorded
-    When main/call_gateway.py runs with "--model example-large --max-tokens 1000"
+    When scripts/call_gateway.py runs with "--model example-large --max-tokens 1000"
     Then the exit code is 1
     And the printed output holds "refused: HTTP <status> <code>"
     And the printed output holds "what to do: <advice>"
@@ -134,8 +134,8 @@ Feature: Call the course LLM gateway with your course token, the main scenario
     Given a key with a rate limit of 1 request a minute
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
     And every request the client sends is recorded
-    When main/call_gateway.py runs with "--model example-small"
-    And main/call_gateway.py runs with "--model example-small"
+    When scripts/call_gateway.py runs with "--model example-small"
+    And scripts/call_gateway.py runs with "--model example-small"
     Then the printed output holds "refused: HTTP 429 rate_limit_exceeded"
     And the printed output holds "what to do: too many requests this minute: wait for the next minute"
     And the client waited once, for 60 seconds
@@ -146,7 +146,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
     Given a key with every example model
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
     And the model service answers every request with 429 <retry_after>
-    When main/call_gateway.py runs with "--model example-small"
+    When scripts/call_gateway.py runs with "--model example-small"
     Then the printed output holds "refused: HTTP 429 upstream_rate_limited"
     And the client waited once, for <seconds> seconds
 
@@ -162,7 +162,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
     And COURSE_GATEWAY_URL is an address where nothing listens
     And every request the client sends is recorded
-    When main/call_gateway.py runs with "--model example-small"
+    When scripts/call_gateway.py runs with "--model example-small"
     Then the exit code is 1
     And the printed output holds "no answer from the gateway: ConnectError"
     And the printed output holds "what to do: check COURSE_GATEWAY_URL (it ends in /v1) and your network, then run it again"
@@ -175,7 +175,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
   Scenario: A chat that gets no byte in time is not sent again
     Given a stand-in at COURSE_GATEWAY_URL that lists its models and takes a chat without answering it
     And the client's time limit is shortened to 0.3 seconds
-    When main/call_gateway.py runs with "--model example-small"
+    When scripts/call_gateway.py runs with "--model example-small"
     Then the exit code is 1
     And the printed output holds "no answer from the gateway: ReadTimeout"
     And the error output is empty
@@ -185,7 +185,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
   @R33
   Scenario: An answer that is not JSON
     Given a stand-in at COURSE_GATEWAY_URL that answers every request with a web page
-    When main/call_gateway.py runs with "--model example-small"
+    When scripts/call_gateway.py runs with "--model example-small"
     Then the exit code is 1
     And the printed output holds "the answer was not JSON, so it may not have come from the gateway"
     And the printed output holds "what to do: check COURSE_GATEWAY_URL (it ends in /v1): another server may answer at that address"
@@ -197,7 +197,7 @@ Feature: Call the course LLM gateway with your course token, the main scenario
     Given a key with every example model
     And COURSE_GATEWAY_URL and KB_MCP_TOKEN are set to the gateway and the key
     And every connection to an address other than 127.0.0.1 fails the scenario
-    When main/call_gateway.py runs from an empty folder with "--model example-small"
+    When scripts/call_gateway.py runs from an empty folder with "--model example-small"
     Then the exit code is 0
     And the folder is still empty
 

@@ -16,9 +16,9 @@ MSG = "Nothing deleted. Run again with --yes to delete these."
 # (script, the function main hands the work to, how it is told: "yes" or "dry", arguments before the flag, others
 # replaced: a value to return, or "flag" for one that is told the same thing)
 ENTRIES = [
-    ('clean_up.py', 'clean_up', 'dry', [], {'extension_clean_ups': 'flag'}),
-    ('ext-maintenance/clean_up.py', 'clean', 'yes', [], {}),
-    ('ext-scheduled-merge/clean_up.py', 'clean', 'yes', [], {}),
+    ('scripts/clean_up.py', 'clean_up', 'dry', [], {'extension_clean_ups': 'flag'}),
+    ('scripts/clean_up_maintenance.py', 'clean', 'yes', [], {}),
+    ('scripts/clean_up_scheduled_merge.py', 'clean', 'yes', [], {}),
     ('scripts/lake.py', 'down', 'yes', ['down'], {}),
 ]
 

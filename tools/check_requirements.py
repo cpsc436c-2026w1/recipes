@@ -36,7 +36,7 @@ This check fails when, in a folder that has the heading:
   (`main/engine.py`), a file (`run.sh`) or an UPPER_CASE constant (`MAX_ROWS`). Write "ours: enough for a brief
   throttle";
 - a `receipt:` tag names neither a public URL (it starts with http:// or https://) nor a captured output
-  (`output/...`, or another recipe's `../<recipe>/output/...`).
+  (`output/...` or `evidence/...`, or another recipe's `../<recipe>/output/...`).
 
 It also fails, in every folder, when a heading starts with "Requirements" and is not exactly `## Requirements`
 (a section the check would not read), and when a folder has `features/*.feature` and its README has no
@@ -64,7 +64,7 @@ SOURCE_TAG = re.compile(r"<!--\s*src:\s*(.*?)\s*-->", re.S)
 # What an `ours:` tag must not hold: a path (word/word, not part of a URL and not " / " in a sum), a file name,
 # a constant in capitals with an underscore.
 CODE_POINTER = re.compile(r"(?<![\w/:.])[\w.\-]+/[\w.\-/]+|\b[\w\-]+\.(?:py|sh|sql|toml|json|ya?ml)\b|\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b")
-RECEIPT_OK = re.compile(r"receipt:\s*(?:https?://|(?:\.\./(?:[\w\-]+/)?)?output/)")   # also another recipe's, ../llm-gateway/output/
+RECEIPT_OK = re.compile(r"receipt:\s*(?:https?://|(?:\.\./(?:[\w\-]+/)?)?(?:output|evidence)/)")   # also another recipe's, ../llm-gateway/output/
 
 
 def section_span(lines: list[str], heading: str) -> tuple[int, int] | None:

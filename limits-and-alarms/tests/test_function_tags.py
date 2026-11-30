@@ -1,9 +1,5 @@
 """The ownership check reads tags with ListTags: GetFunction leaves them out for a caller without lambda:ListTags."""
-import pathlib
-import sys
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "main"))
-from limits import RECIPE_TAG, function_is_ours  # noqa: E402
+from limits import RECIPE_TAG, function_is_ours
 
 
 class _Lambda:

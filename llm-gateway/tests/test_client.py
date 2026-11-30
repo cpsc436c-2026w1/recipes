@@ -1,7 +1,7 @@
-"""main/call_gateway.py against the gateway's own code, offline.
+"""scripts/call_gateway.py against the gateway's own code, offline.
 
-The gateway from ext-deploy/, a fake model service and moto (a stand-in for DynamoDB, SNS and Secrets Manager) run in
-this process, the same way `ext-deploy/tests/local_run.py` runs them. So the refusals the client sees here are the
+The gateway from src/model-gateway/, a fake model service and moto (a stand-in for DynamoDB, SNS and Secrets Manager) run in
+this process, the same way `scripts/local_run.py` runs them. So the refusals the client sees here are the
 gateway's real refusals, with their real codes. Nothing leaves the machine: no AWS account, no token, no model key.
 """
 
@@ -14,10 +14,10 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 RECIPE = HERE.parent
-sys.path.insert(0, str(RECIPE / "ext-deploy" / "tests"))
+sys.path.insert(0, str(RECIPE / "src" / "model-gateway" / "tests"))
 import conftest as gw_harness  # noqa: E402  ext-deploy's harness: fake AWS settings, servers, gw-admin in process
 
-spec = importlib.util.spec_from_file_location("call_gateway", RECIPE / "main" / "call_gateway.py")
+spec = importlib.util.spec_from_file_location("call_gateway", RECIPE / "scripts" / "call_gateway.py")
 client_mod = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = client_mod  # dataclasses looks the module up by name while the class is built (Python 3.14)
 spec.loader.exec_module(client_mod)
@@ -159,7 +159,7 @@ def test_command_line_explains_team_pool_refusal_without_retry(monkeypatch, caps
 
 
 def test_every_refusal_code_the_gateway_sends_has_advice():
-    src = "".join(p.read_text() for p in (RECIPE / "ext-deploy" / "src" / "gateway").glob("*.py"))
+    src = "".join(p.read_text() for p in (RECIPE / "src" / "model-gateway" / "src" / "gateway").glob("*.py"))
     for code in ("invalid_api_key", "key_revoked", "key_expired", "model_not_allowed", "rate_limit_exceeded",
                  "budget_exhausted", "upstream_rate_limited", "upstream_error", "upstream_rejected",
                  "upstream_key_refused"):

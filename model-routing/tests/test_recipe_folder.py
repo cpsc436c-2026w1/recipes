@@ -1,7 +1,7 @@
 """The folder as a student gets it: recipe.toml, the commands the README names, and what a run leaves behind.
 
 Offline: every command here runs on the stub or a local stand-in, in a copy of this folder under a temporary
-directory, so the captured runs in output/ are not touched. The checks do not read anything outside this folder
+directory, so the captured runs in evidence/ are not touched. The checks do not read anything outside this folder
 (a student copies one folder).
 """
 
@@ -76,7 +76,7 @@ def test_recipe_toml_has_the_fields_of_the_template():
     assert r["validates"]["command"] == "uv run pytest -q" and r["validates"]["shows"].strip()
     assert r["commands"]["setup"] == "uv sync" and r["commands"]["test"] == "uv run pytest -q"
     assert r["commands"]["run"].startswith("uv run python")
-    assert r["commands"].get("clean", "") == ("uv run python clean_up.py --yes" if (ROOT / "clean_up.py").exists() else "")
+    assert r["commands"].get("clean", "") == ("uv run python scripts/clean_up.py --yes" if (ROOT / "scripts/clean_up.py").exists() else "")
     assert r["constraints"]["no_keys_in_code"] is True
     for name, command in {**r["commands"], **r.get("extension_commands", {})}.items():
         for target in re.findall(r"uv run python (?:-m )?(\S+)", command):
@@ -106,7 +106,7 @@ def test_every_command_in_the_readmes_names_a_file_in_the_folder():
 
 # --- this recipe ---
 RUN_PRODUCTS = ("misroutes.jsonl", "routes.jsonl", "eval-misroutes.jsonl")   # what a run writes ([resources].local_files)
-README_GIVES = [["-m", "main.run"], ["ext-eval/routing_eval.py"], ["clean_up.py"], ["clean_up.py", "--yes"]]
+README_GIVES = [["scripts/run.py"], ["evals/routing_eval.py"], ["scripts/clean_up.py"], ["scripts/clean_up.py", "--yes"]]
 
 
 def test_resources_in_recipe_toml_are_what_a_run_creates_and_clean_up_removes(tmp_path):
@@ -115,27 +115,27 @@ def test_resources_in_recipe_toml_are_what_a_run_creates_and_clean_up_removes(tm
     before = inventory(copy)
     for attempt in ("first run", "run right after the clean-up"):
         for _ in range(2):                                                # a second run appends, and still succeeds
-            main = python(copy, "-m", "main.run")
+            main = python(copy, "scripts/run.py")
             assert main.returncode == 0, main.stderr[-2000:]
             assert "model: stub; 6 requests" in main.stdout
-            ev = python(copy, "ext-eval/routing_eval.py", "--min-accuracy", "0.85")
+            ev = python(copy, "evals/routing_eval.py", "--min-accuracy", "0.85")
             assert ev.returncode == 0, ev.stderr[-2000:]
         now = inventory(copy)
         assert set(now) - set(before) == declared, attempt
-        # The captured runs in output/ are part of the recipe: an offline run writes the same stub report back.
+        # The captured runs in evidence/ are part of the recipe: an offline run writes the same stub report back.
         assert {k: v for k, v in now.items() if k in before} == before, attempt
-        dry = python(copy, "clean_up.py")
+        dry = python(copy, "scripts/clean_up.py")
         assert dry.returncode == 0 and set(re.findall(r"would delete (\S+)", dry.stdout)) == declared
         assert set(inventory(copy)) - set(before) == declared            # a dry run deletes nothing
-        clean = python(copy, "clean_up.py", "--yes")
+        clean = python(copy, "scripts/clean_up.py", "--yes")
         assert clean.returncode == 0 and set(re.findall(r"^deleted (\S+)", clean.stdout, flags=re.M)) == declared
         assert inventory(copy) == before, attempt
-    assert python(copy, "clean_up.py", "--yes").returncode == 0                   # nothing left: still succeeds
+    assert python(copy, "scripts/clean_up.py", "--yes").returncode == 0                   # nothing left: still succeeds
 
 
 def test_gateway_run_without_the_environment_stops_before_any_call(tmp_path):
     copy = fresh_copy(tmp_path)
-    for argv in (["-m", "main.run", "--model", "gateway"], ["ext-eval/routing_eval.py", "--model", "gateway"]):
+    for argv in (["scripts/run.py", "--model", "gateway"], ["evals/routing_eval.py", "--model", "gateway"]):
         done = python(copy, *argv)
         assert done.returncode != 0 and "set COURSE_GATEWAY_URL" in done.stderr and "Traceback" not in done.stderr, argv
     assert set(inventory(copy)) == set(inventory(fresh_copy(tmp_path / "second")))

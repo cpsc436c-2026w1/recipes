@@ -4,7 +4,7 @@
 
 [[step]]
 name = "s3-event-etl"
-command = "cd ../s3-event-etl && env -u VIRTUAL_ENV uv run python clean_up.py --yes"
+command = "cd ../s3-event-etl && env -u VIRTUAL_ENV uv run python scripts/clean_up.py --yes"
 
 [[step]]
 name = "shared bucket and workgroups"

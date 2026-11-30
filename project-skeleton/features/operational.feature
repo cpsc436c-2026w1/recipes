@@ -1,5 +1,5 @@
 Feature: Operational first: an API over DynamoDB, and an export for the lake
-  The function is called through its URL: rep-operational-first/run.py --target aws inside moto deploys it, and the
+  The function is called through its URL: scripts/run_operational_first.py --target aws inside moto deploys it, and the
   URL stand-in of features/support.py runs the deployed package for each signed request.
   rep-operational-first/README.md, "Requirements": R50 to R62.
 
@@ -137,7 +137,7 @@ Feature: Operational first: an API over DynamoDB, and an export for the lake
 
   @R60
   Scenario: The table, the function and its URL
-    When rep-operational-first/run.py runs with "--target aws --skip-export --as-of 2026-11-12T16:00:30Z"
+    When scripts/run_operational_first.py runs with "--target aws --skip-export --as-of 2026-11-12T16:00:30Z"
     Then the exit code is 0
     And the table "recipe-ana-updates" is on demand, with point-in-time recovery on and time to live on "expires_at"
     And the function "recipe-ana-api" was created from "handler.py" alone, with "python3.12" on "arm64", 256 MB and a timeout of 10 seconds
@@ -154,7 +154,7 @@ Feature: Operational first: an API over DynamoDB, and an export for the lake
 
   @R61
   Scenario: What the function's role may do
-    When rep-operational-first/run.py runs with "--target aws --skip-export"
+    When scripts/run_operational_first.py runs with "--target aws --skip-export"
     Then the role "recipe-ana-api-role" may get, put, update, batch-get and condition-check items of the table "recipe-ana-updates" and write the log group "/aws/lambda/recipe-ana-api"
     And no statement of its policy has "*" as a resource or in an action
     And the role can be assumed by "lambda.amazonaws.com" only
@@ -162,7 +162,7 @@ Feature: Operational first: an API over DynamoDB, and an export for the lake
   @R61
   Scenario: A role that is passed in
     Given API_ROLE_ARN names the role "team-api" of the account
-    When rep-operational-first/run.py runs with "--target aws --skip-export"
+    When scripts/run_operational_first.py runs with "--target aws --skip-export"
     Then the exit code is 0
     And no role was created
     And the function "recipe-ana-api" runs as "arn:aws:iam::123456789012:role/team-api"
@@ -170,7 +170,7 @@ Feature: Operational first: an API over DynamoDB, and an export for the lake
   @R62
   Scenario: The export and the lake's number
     Given Athena answers the count with 143, after scanning 9366 bytes
-    When rep-operational-first/run.py runs with "--target aws --as-of 2026-11-12T16:00:30Z"
+    When scripts/run_operational_first.py runs with "--target aws --as-of 2026-11-12T16:00:30Z"
     Then the exit code is 0
     And a full export of the table "recipe-ana-updates" went to the bucket "recipe-ana-lake-123456789012" under "exports"
     And the Athena table "updates_export" was made anew over the data folder of that export
@@ -181,6 +181,6 @@ Feature: Operational first: an API over DynamoDB, and an export for the lake
   Scenario: Point-in-time recovery is not ready yet
     Given Athena answers the count with 143, after scanning 9366 bytes
     And DynamoDB answers "PointInTimeRecoveryUnavailableException" to the first 2 export requests
-    When rep-operational-first/run.py runs with "--target aws"
+    When scripts/run_operational_first.py runs with "--target aws"
     Then the exit code is 0
     And the recipe asked for the export 3 times, 30 seconds apart

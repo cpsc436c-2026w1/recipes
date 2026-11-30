@@ -1,6 +1,6 @@
 """A stand-in for an OpenAI-compatible endpoint, served through httpx.MockTransport: no network, no key.
 
-`good=True` answers every feature the way the endpoint in output/ did. `good=False` is an endpoint that lists its
+`good=True` answers every feature the way the endpoint in evidence/ did. `good=False` is an endpoint that lists its
 models and chats, and does nothing else right: no usage in the stream, max_tokens ignored, no tool call, prose where
 a schema was asked for, no cache report, and embeddings that put the unrelated sentence closest.
 """

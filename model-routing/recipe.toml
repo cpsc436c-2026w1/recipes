@@ -9,7 +9,7 @@ lectures = ["L16", "L17"]
 core = ["course LLM gateway"]
 secondary = []
 region = "ca-central-1"
-cost_one_run = "0.000304 CAD of gateway budget for the six main requests and 0.0035 CAD for the eval (measured 2026-11-12, output/main-gateway.txt and output/eval-gateway.md); no AWS resources"
+cost_one_run = "0.000304 CAD of gateway budget for the six main requests and 0.0035 CAD for the eval (measured 2026-11-12, evidence/main-gateway.txt and evidence/eval-gateway.md); no AWS resources"
 summary = "A router where the small model returns one label per request and app code owns the paths: order lookups and out-of-scope requests never reach the large model, unknown labels and paths that give up go to the large model and into a misroute log, and an eval reports label accuracy and cost per request against sending everything to the large model"
 
 [[practices]]
@@ -30,12 +30,12 @@ source = "Generative AI Lens GENPERF01-BP01 (ground truth); AGENTCOST02-BP01 (re
 
 [instruments]
 files = [
-    "main/router.py",
-    "main/paths.py",
-    "main/app.py",
-    "main/model.py",
-    "ext-eval/routing_eval.py",
-    "ext-eval/labelled.jsonl",
+    "src/router.py",
+    "src/paths.py",
+    "src/app.py",
+    "src/model.py",
+    "evals/routing_eval.py",
+    "evals/labelled.jsonl",
 ]
 
 [validates]
@@ -46,14 +46,14 @@ shows = "Each label runs its fixed path; out-of-scope gets the stock reply with 
 setup = "uv sync"
 test = "uv run pytest -q"
 scenarios = "uv run behave"
-run = "uv run python -m main.run --model gateway"
-run_offline = "uv run python -m main.run"
-clean = "uv run python clean_up.py --yes"   # run it first without --yes: it lists what it would delete
+run = "uv run python scripts/run.py --model gateway"
+run_offline = "uv run python scripts/run.py"
+clean = "uv run python scripts/clean_up.py --yes"   # run it first without --yes: it lists what it would delete
 
 [extension_commands]
-ext-eval = "uv run python ext-eval/routing_eval.py --model gateway"
-ext-eval-offline = "uv run python ext-eval/routing_eval.py"
-ext-eval-gate = "uv run python ext-eval/routing_eval.py --model gateway --min-accuracy 0.85"
+ext-eval = "uv run python evals/routing_eval.py --model gateway"
+ext-eval-offline = "uv run python evals/routing_eval.py"
+ext-eval-gate = "uv run python evals/routing_eval.py --model gateway --min-accuracy 0.85"
 
 [env]
 COURSE_GATEWAY_URL = "base URL of the course LLM gateway, ending in /v1; GATEWAY_URL still works"
@@ -62,7 +62,7 @@ SMALL_MODEL = "default qwen3.6-35b-a3b: router and search path"
 LARGE_MODEL = "default qwen3.8-27b: hard path only"
 
 [resources]
-local_files = ["output/misroutes.jsonl", "output/routes.jsonl", "output/eval-misroutes.jsonl"]
+local_files = ["evidence/misroutes.jsonl", "evidence/routes.jsonl", "evidence/eval-misroutes.jsonl"]
 aws = []
 
 [constraints]

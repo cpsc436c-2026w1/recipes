@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from main.config import load_jsonl
+from config import load_jsonl
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def test_filter_inside_never_returns_fewer_than_after(search):
     from filters_run import compare
 
-    rows = compare(search, load_jsonl(ROOT / "ext-filters" / "filter_queries.jsonl"))
+    rows = compare(search, load_jsonl(ROOT / "evals" / "filter_queries.jsonl"))
     for r in rows:
         assert len(r["inside"]) >= len(r["after"]), r["id"]
         assert r["recall_inside"] >= r["recall_after"], r["id"]
@@ -43,7 +43,7 @@ def test_routing_policies(search):
     from router import run_policy
 
     assert label_of(" Simple. ") == "simple" and label_of("I think it is hard") == "hard"
-    requests = load_jsonl(ROOT / "ext-model-routing" / "requests.jsonl")
+    requests = load_jsonl(ROOT / "evals" / "requests.jsonl")
     results = {}
     for pol in ("all-cheap", "all-strong", "routed"):
         router_chat, answer_chat = stub_chats()

@@ -21,12 +21,43 @@ question -> invoke_url.py (SigV4) -> function URL (AWS_IAM) -> Lambda <PREFIX>-a
          -> the model's TripAnswer -> the value checked against the tool log -> JSON answer with a status
 ```
 
-## What changes in main/
+## Files of this extension
 
-Nothing: `main/` keeps the library agent on Amazon Bedrock AgentCore Runtime, a service that hosts an agent in a
-**session** of its own for each request, which can stay alive while the agent waits for a person. This extension is its own folder; it copies the patterns of
-`main/hooks.py` (a cap hook, an argument check), `main/contracts.py` (one pydantic model per tool's arguments),
-`main/config.py` (one frozen settings object) and `main/model.py` (the gateway model with the OpenAI client's retries
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/handler.py` | the Lambda function's handler: one question in, one JSON answer with a status out |
+| `src/agent_strands.py`, `src/agent_pydantic.py` | the agent loop with each SDK (`AGENT_SDK` chooses) |
+| `src/caps.py` | the hooks of the Strands loop: the caps, the check of the arguments of `run_sql`, the end of a question whose output does not validate twice |
+| `src/toollog.py` | the tool `run_sql`, the tool log and the question's deadline |
+| `src/sqlcheck.py` | the parse check of the model's SQL (a copy of dashboard-chat's) |
+| `src/engine.py` | the read-only DuckDB engine over `trips.parquet` |
+| `src/verdict.py` | the check of the model's value and reply against the tool log |
+| `src/refusal.py` | what a refusal of the gateway becomes in the answer |
+| `src/trip_contracts.py` | the system prompt and the pydantic models `RunSqlArgs` and `TripAnswer` |
+| `src/settings.py`, `.env.sdk_lambda.example` | the settings object, and the list of its settings at the recipe's top |
+| `sim/make_trips.py` | builds `trips.parquet`: SIM01 from DS01, or the synthetic stand-in |
+| `scripts/deploy.py` | packages the function and deploys it behind its URL |
+| `scripts/invoke_url.py` | sends a signed question to the URL; `--measure` prints the p95 |
+| `scripts/run.sh` | the live run: the data, the package, the deploy, one question and the 403 |
+| `scripts/clean_up_sdk_lambda.py` | removes what `scripts/deploy.py up` created |
+| `evals/trip_eval.py`, `evals/trip_questions/cases.jsonl` | the eval trip-questions and its 12 cases |
+| `features/ext_sdk_lambda.feature`, `features/steps/ext_sdk_lambda_steps.py` | the scenarios of R110 to R190 and their steps |
+| `tests/test_ext_sdk_lambda.py`, `tests/test_ext_sdk_lambda_parts.py`, `tests/sdk_lambda_fakes.py` | the offline tests, and the scripted models and stand-in gateway they and `evals/trip_eval.py --backend scripted` run on |
+
+Its scripts also import `scripts/lake.py` and `scripts/tags.py` of the recipe.
+
+Its scenarios also need `features/environment.py` (it sets the import path): take it, and keep only the steps your scenarios use.
+
+Its scenarios also need `features/environment.py` (it sets the import path): take it, and keep only the steps your scenarios use.
+
+## What changes in the main scenario
+
+Nothing: the main scenario keeps the library agent on Amazon Bedrock AgentCore Runtime, a service that hosts an agent in a
+**session** of its own for each request, which can stay alive while the agent waits for a person. This extension has its own files; it copies the patterns of
+`src/hooks.py` (a cap hook, an argument check), `src/contracts.py` (one pydantic model per tool's arguments),
+`src/config.py` (one frozen settings object) and `src/model.py` (the gateway model with the OpenAI client's retries
 off), and changes them where the table says.
 
 | Main scenario (AgentCore) | This extension (Lambda) |
@@ -104,7 +135,7 @@ function.
   the day, the recipe shall answer with the value the question asks for, or say it did not answer when the day's
   trips cannot answer it, with at least 29 of the eval's 36 runs correct and at least 10 of its 12 cases passed for
   each SDK.
-- **R190** (complex) Where `ext-sdk-lambda` is used, when `clean_up.py --yes` runs, the recipe shall delete the
+- **R190** (complex) Where `ext-sdk-lambda` is used, when `scripts/clean_up_sdk_lambda.py --yes` runs, the recipe shall delete the
   function, its URL, its log group, its role, its parameter and the objects under `code/agent-sdk/`, and keep the
   lake bucket.
 
@@ -146,7 +177,7 @@ the real model classes of both SDKs against a stand-in HTTP server that answers 
 
 ## Copy and test in your project
 
-Start with [agent-agentcore](../README.md). This extension builds on `scripts/` and `data/` and `ext-sdk-lambda/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are the SDK files, `deploy.py` and `clean_up.py`.
+Start with [agent-agentcore](../README.md). This extension builds on files in `src/`, `scripts/`, `sim/` and `evals/`: [Files of this extension](#files-of-this-extension). Its clean-up is `scripts/clean_up_sdk_lambda.py`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are the SDK files, `deploy.py` and `clean_up_sdk_lambda.py`.
 
 The deployment creates a Lambda function and IAM-authenticated URL, a role, log group and token parameter, and stores its package in the shared lake bucket. Swap in your data and fixed questions. Keep the read-only SQL tool, caps and the check that the returned number occurs in the tool log.
 
@@ -158,8 +189,8 @@ From the recipe folder (`agent-agentcore/`), offline:
 uv sync
 uv run pytest -q tests/test_ext_sdk_lambda.py tests/test_ext_sdk_lambda_parts.py
 uv run behave features/ext_sdk_lambda.feature
-uv run python ext-sdk-lambda/make_trips.py --synthetic --out build/trips-synthetic.parquet
-uv run --env-file ext-sdk-lambda/.env.example python ext-sdk-lambda/trip_eval.py --backend scripted --trips build/trips-synthetic.parquet
+uv run python sim/make_trips.py --synthetic --out build/trips-synthetic.parquet
+uv run --env-file .env.sdk_lambda.example python evals/trip_eval.py --backend scripted --trips build/trips-synthetic.parquet
 ```
 
 `pytest` and `behave` pass, with the `@live` scenarios skipped; `make_trips.py` writes
@@ -171,33 +202,33 @@ deploy.
 
 On your laptop, in the recipe folder (`agent-agentcore/`), with your lease's AWS credentials in `ca-central-1`.
 Run `aws sts get-caller-identity` first and check that it names your lease's account. Copy
-`ext-sdk-lambda/.env.example` to `ext-sdk-lambda/.env` and fill in:
+`.env.sdk_lambda.example` to `.env.sdk_lambda` and fill in:
 
 - `COURSE_GATEWAY_URL`: the gateway's address, on the course page or as a repository variable of your team repo;
 - `KB_MCP_TOKEN`: your course MCP token, the key for the gateway (root README, "Course constraints", item 4). It is
-  not an AWS key. `.env` stays out of git;
+  not an AWS key. `.env.sdk_lambda` stays out of git;
 - `PREFIX`: a name of your own, such as `recipe-yourname`, that no teammate uses in the same account: every resource
   name starts with it, and clean-up finds what to delete by it.
 
 Then:
 
 ```bash
-bash ext-sdk-lambda/run.sh               # SIM01, the package, the deploy; prints the URL, a signed answer and a 403 for the unsigned request
-uv run --env-file ext-sdk-lambda/.env python ext-sdk-lambda/invoke_url.py "How many trips were requested in zone 161 between 08:00 and 09:00?"   # HTTP 200 and the JSON answer
-uv run --env-file ext-sdk-lambda/.env python ext-sdk-lambda/invoke_url.py --measure    # 36 questions; prints the p95
-uv run --env-file ext-sdk-lambda/.env python ext-sdk-lambda/trip_eval.py --backend gateway   # one line per SDK, PASS or FAIL
-LIVE=1 uv run --env-file ext-sdk-lambda/.env behave features/ext_sdk_lambda.feature --tags=@live   # the live scenarios pass
-uv run --env-file ext-sdk-lambda/.env python ext-sdk-lambda/clean_up.py          # lists what it would delete; deletes nothing
-uv run --env-file ext-sdk-lambda/.env python ext-sdk-lambda/clean_up.py --yes    # only after reading the list
+bash scripts/run.sh               # SIM01, the package, the deploy; prints the URL, a signed answer and a 403 for the unsigned request
+uv run --env-file .env.sdk_lambda python scripts/invoke_url.py "How many trips were requested in zone 161 between 08:00 and 09:00?"   # HTTP 200 and the JSON answer
+uv run --env-file .env.sdk_lambda python scripts/invoke_url.py --measure    # 36 questions; prints the p95
+uv run --env-file .env.sdk_lambda python evals/trip_eval.py --backend gateway   # one line per SDK, PASS or FAIL
+LIVE=1 uv run --env-file .env.sdk_lambda behave features/ext_sdk_lambda.feature --tags=@live   # the live scenarios pass
+uv run --env-file .env.sdk_lambda python scripts/clean_up_sdk_lambda.py          # lists what it would delete; deletes nothing
+uv run --env-file .env.sdk_lambda python scripts/clean_up_sdk_lambda.py --yes    # only after reading the list
 ```
 
 `run.sh` downloads the month's DS01 file (about 0.5 GB) into `build/`, builds SIM01 and checks its counts, builds the
 package (`deploy.py package`: the pinned libraries for Python 3.12 on arm64, the function's files and
-`trips.parquet`), and deploys it (`deploy.py up`). `DRY=1 bash ext-sdk-lambda/run.sh` prints the commands without
+`trips.parquet`), and deploys it (`deploy.py up`). `DRY=1 bash scripts/run.sh` prints the commands without
 running them. `trip_eval.py --backend gateway` runs the agent on your laptop against the gateway, both SDKs, 72
 questions; `invoke_url.py --measure` sends the 12 questions 3 times to the deployed function and prints the p95.
 
-One live run, for example (measured, `output/ext-sdk-lambda.txt`, 2026-11-22, both SDKs, `REPLY_MAX_TOKENS`
+One live run, for example (measured, `evidence/ext-sdk-lambda.txt`, 2026-11-22, both SDKs, `REPLY_MAX_TOKENS`
 16,384; your times will differ): the first question of a new execution environment took 9.5 to 10.5 s from the
 request to the reply (7.2 to 8.2 s of it inside the function: importing the SDK, reading the parameter and the first
 connection to the gateway; Init Duration 0.9 to 1.4 s), a warm question 0.9 to 6.4 s; p95 of the 36 warm questions
@@ -211,7 +242,7 @@ scenarios that need the deployed function are tagged `@live`; with `LIVE=1` they
 |---|---|
 | deploy (`deploy.py up`) | `sts:GetCallerIdentity`; `s3:CreateBucket`, `PutBucketPublicAccessBlock`, `PutBucketLifecycleConfiguration`, `PutObject` (lake bucket, `scripts/lake.py up`); `s3:TagResource` or `PutBucketTagging` (the bucket's tags); `iam:CreateRole`, `TagRole`, `GetRole`, `PutRolePolicy`, `PassRole`; `logs:CreateLogGroup`, `TagResource` (the log group's tags), `PutRetentionPolicy`; `ssm:PutParameter`, `GetParameter`, `AddTagsToResource`; `lambda:CreateFunction`, `GetFunction`, `GetFunctionConfiguration`, `UpdateFunctionCode`, `UpdateFunctionConfiguration`, `TagResource`, `CreateFunctionUrlConfig`, `GetFunctionUrlConfig` |
 | invoke (`invoke_url.py`) | `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction` (the function URL checks both), `lambda:GetFunctionUrlConfig` |
-| clean-up (`clean_up.py --yes`) | `lambda:DeleteFunctionUrlConfig`, `DeleteFunction`; `logs:DeleteLogGroup`; `ssm:DescribeParameters`, `DeleteParameter`; `iam:ListRolePolicies`, `DeleteRolePolicy`, `DeleteRole`; `s3:ListBucket`, `DeleteObject` |
+| clean-up (`scripts/clean_up_sdk_lambda.py --yes`) | `lambda:DeleteFunctionUrlConfig`, `DeleteFunction`; `logs:DeleteLogGroup`; `ssm:DescribeParameters`, `DeleteParameter`; `iam:ListRolePolicies`, `DeleteRolePolicy`, `DeleteRole`; `s3:ListBucket`, `DeleteObject` |
 
 The function's own role, `$PREFIX-agent-sdk-role`, may write to its log group and read its one parameter: in the
 live run it read its SecureString under the AWS managed key `aws/ssm` with `ssm:GetParameter` alone, no
@@ -233,14 +264,14 @@ name. Run the clean-up (bare, then `--yes`) to remove what it made so far, and d
 ## What you should see
 
 ```
-$ uv run --env-file ext-sdk-lambda/.env.example python ext-sdk-lambda/trip_eval.py --backend scripted --trips build/trips-synthetic.parquet
+$ uv run --env-file .env.sdk_lambda.example python evals/trip_eval.py --backend scripted --trips build/trips-synthetic.parquet
 strands      runs correct 36/36 (answers 30, refusals 6); cases passed 12/12; PASS (needs 29 runs and 10 cases)
 pydantic-ai  runs correct 36/36 (answers 30, refusals 6); cases passed 12/12; PASS (needs 29 runs and 10 cases)
 ```
 
 With the stand-in model every run is correct; with the model on the gateway, runs vary, and the eval passes or fails
 on the thresholds above (at least 29 of 36 runs and 10 of 12 cases for each SDK). One live run's eval, for example
-(`--backend gateway`, abridged; measured, `output/ext-sdk-lambda.txt`; your counts and tokens will differ):
+(`--backend gateway`, abridged; measured, `evidence/ext-sdk-lambda.txt`; your counts and tokens will differ):
 
 ```
 strands      runs correct 36/36 (answers 30, refusals 6); cases passed 12/12; PASS (needs 29 runs and 10 cases)
@@ -275,7 +306,7 @@ Prices: the course price sheet, page `436c-student/prices.md` on the course serv
 2026-11-18"): the AWS rates in USD from its Lambda, Monitoring and Data transfer sections, the gateway's rates in
 CAD and the team pool from its section "Models: the course LLM gateway". Lambda's GB-second counts memory in GB of
 1,024 MB, so 1,024 MB is 1 GB-second per second. 1 GB = 2^30 bytes. Each line is computed from the rates and the
-counts measured in the live run (`output/ext-sdk-lambda.txt`, 200 invocations) unless marked assumed. CAD at 1.45,
+counts measured in the live run (`evidence/ext-sdk-lambda.txt`, 200 invocations) unless marked assumed. CAD at 1.45,
 the course's planning rate. The free tier is left out. Model calls are billed by the gateway in CAD; the AWS lines
 are in USD.
 
@@ -309,8 +340,8 @@ Remove what the deploy made (the function, its URL, its log group, its role, its
 `agent-agentcore/`:
 
 ```bash
-uv run --env-file ext-sdk-lambda/.env python ext-sdk-lambda/clean_up.py          # what it would delete
-uv run --env-file ext-sdk-lambda/.env python ext-sdk-lambda/clean_up.py --yes    # delete it
+uv run --env-file .env.sdk_lambda python scripts/clean_up_sdk_lambda.py          # what it would delete
+uv run --env-file .env.sdk_lambda python scripts/clean_up_sdk_lambda.py --yes    # delete it
 ```
 
 Read the list first; every name in it starts with your `PREFIX`. Deleting the function stops its Lambda, log and
@@ -326,7 +357,7 @@ deletes, and only a bucket that its ledger, `state/ledger.jsonl`, records it cre
   take the tool from `dashboard-chat/ext-athena-engine`.
 - Your output: change `TripAnswer` and `verdict.py` together; keep the rule that a value is shown only when the tool
   log holds it.
-- Your limits: `MAX_MODEL_CALLS`, `MAX_TOOL_CALLS`, `DEADLINE_S`, `CALL_TIMEOUT_S` in `.env.example`; keep the
+- Your limits: `MAX_MODEL_CALLS`, `MAX_TOOL_CALLS`, `DEADLINE_S`, `CALL_TIMEOUT_S` in `.env.sdk_lambda.example`; keep the
   function's timeout above the deadline.
 - One SDK only: drop the other loop file and its pin; the handler, the tool and the checks stay.
 - The unzipped package, libraries and data together, must stay under 250 MB (Lambda quotas). If the two SDKs'

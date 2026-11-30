@@ -25,7 +25,7 @@ def get(url, table, key):
 
 
 def test_race_one_driver_wins(local, moto_url):
-    out = local("main/run.sh", KEEP="1")
+    out = local("scripts/run.sh", KEEP="1")
     # Decision (conditional write): d-9's write is refused and its error carries the item that blocked it.
     assert "ConditionalCheckFailedException" in out.stderr and '"d-7"' in out.stderr
     item = get(moto_url, "recipe-trips", {"trip_id": {"S": "t-0042"}})
@@ -35,8 +35,8 @@ def test_race_one_driver_wins(local, moto_url):
 
 
 def test_access_patterns_all_or_nothing_and_clean_up(local, moto_url):
-    local("main/run.sh", KEEP="1")
-    out = local("ext-riders-and-drivers/run.sh", KEEP="1")
+    local("scripts/run.sh", KEEP="1")
+    out = local("scripts/run_riders_and_drivers.sh", KEEP="1")
     # Access pattern: one rider's trips for Oct 3 to Oct 6, read by key and sort-key range, in time order.
     hist = aws(moto_url, "query", "--table-name", "recipe-rider-trips",
                "--key-condition-expression", "rider_id = :r AND requested_at BETWEEN :a AND :b",
@@ -54,5 +54,5 @@ def test_access_patterns_all_or_nothing_and_clean_up(local, moto_url):
     t100 = get(moto_url, "recipe-trips", {"trip_id": {"S": "t-0100"}})
     assert t100["fare_quote"]["N"] == "24" and t100["version"]["N"] == "2"
     # Clean-up: every table the recipe made is gone.
-    local("clean_up.sh")
+    local("scripts/clean_up.sh")
     assert aws(moto_url, "list-tables")["TableNames"] == []

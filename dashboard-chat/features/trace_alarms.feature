@@ -6,7 +6,7 @@ Feature: Extension: trace analysis and alarms
 
   Background:
     Given the shop's tables are loaded in DuckDB
-    And the stub LLM with the fixed replies of main/stub_replies.json
+    And the stub LLM with the fixed replies of sim/stub_replies.json
 
   @R100
   Scenario: The spans of one answered question

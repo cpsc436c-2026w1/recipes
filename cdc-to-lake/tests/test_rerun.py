@@ -5,8 +5,8 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from main.config import Settings
-from main.infra import create_firehose, create_table
+from config import Settings
+from infra import create_firehose, create_table
 
 
 def refuse(client, operation, code, times=1):

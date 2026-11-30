@@ -1,11 +1,11 @@
 @moto
 Feature: The trip store, the main scenario
-  main/run.sh creates the trips table, loads 50 trips, reads one trip the eventual and the strong way, lets two
+  scripts/run.sh creates the trips table, loads 50 trips, reads one trip the eventual and the strong way, lets two
   drivers race for it, and asks a question no key answers.
   README, "Requirements": R10 to R18, R30, R33. The script runs for real, with the AWS CLI against a local stand-in.
 
   Background:
-    Given main/run.sh has run against the local stand-in with KEEP=1 and PREFIX "recipe-ana"
+    Given scripts/run.sh has run against the local stand-in with KEEP=1 and PREFIX "recipe-ana"
 
   @R10 @R30
   Scenario: The table and its key

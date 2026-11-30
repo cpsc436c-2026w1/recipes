@@ -249,7 +249,7 @@ Feature: ext-sdk-lambda, a question about one day of trips answered by an agent 
 
     Example: The deploy makes the function URL with auth type AWS_IAM
       Given a stand-in for the team sandbox with the package built
-      When ext-sdk-lambda/deploy.py up runs
+      When scripts/deploy.py up runs
       Then the function URL of "test-agent-sdk" has auth type "AWS_IAM"
       And the function is arm64, Python 3.12, 1024 MB, 60 s, with the token parameter's name and not the token
 
@@ -268,7 +268,7 @@ Feature: ext-sdk-lambda, a question about one day of trips answered by an agent 
 
     Example: Tags and ledger
       Given a stand-in for the team sandbox with the package built
-      When ext-sdk-lambda/deploy.py up runs
+      When scripts/deploy.py up runs
       Then the function, the role, the log group and the parameter carry the tags Project, Team and Owner
       And the ledger records "created" for the function, its URL, the role, the log group and the parameter
 
@@ -299,8 +299,8 @@ Feature: ext-sdk-lambda, a question about one day of trips answered by an agent 
 
     Example: Clean-up after a deploy
       Given a stand-in for the team sandbox with the package built
-      And ext-sdk-lambda/deploy.py up has run
-      When ext-sdk-lambda/clean_up.py --yes runs
+      And scripts/deploy.py up has run
+      When scripts/clean_up_sdk_lambda.py --yes runs
       Then no function, role, log group or parameter of "test-agent-sdk" is left
       And the lake bucket is still there, without objects under "code/agent-sdk/"
       And a second clean-up reports every resource "absent" and exits with code 0

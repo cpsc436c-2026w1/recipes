@@ -4,10 +4,10 @@ import boto3
 from fakes import StillDeleting
 from moto import mock_aws
 
-from main.chat import answer
-from main.config import Settings
-from main.infra import ensure_table
-from main.traces import DynamoTraces
+from chat import answer
+from config import Settings
+from infra import ensure_table
+from traces import DynamoTraces
 
 
 @mock_aws
@@ -107,7 +107,7 @@ def inventory(s) -> dict:
 
 
 def real_run_set_up(s) -> None:
-    """What main.run, cache_run.py and trace_run.py --email create with --target aws."""
+    """What run.py, cache_run.py and trace_run.py --email create with --target aws."""
     from alarms import ensure_alarms
 
     for name, key, sk in ((s.traces_table, "request_id", None), (s.cache_table, "cache_key", None),
@@ -199,7 +199,7 @@ def test_clean_up_reports_a_refused_step_tries_the_rest_and_exits_1(monkeypatch,
     monkeypatch.setattr(ddb, "describe_table", refuse)
     real_client = boto3.client
     monkeypatch.setattr(cu.boto3, "client", lambda name, **kw: ddb if name == "dynamodb" else real_client(name, **kw))
-    monkeypatch.setattr("sys.argv", ["clean_up.py", "--yes"])
+    monkeypatch.setattr("sys.argv", ["scripts/clean_up.py", "--yes"])
     with pytest.raises(SystemExit) as e:
         cu.main()
     out = capsys.readouterr()

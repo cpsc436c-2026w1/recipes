@@ -5,7 +5,7 @@ Feature: Chat on the dashboard, the main scenario
 
   Background:
     Given the shop's tables are loaded in DuckDB
-    And the stub LLM with the fixed replies of main/stub_replies.json
+    And the stub LLM with the fixed replies of sim/stub_replies.json
 
   @R10 @R11
   Scenario: A question the tables can answer
@@ -223,7 +223,7 @@ Feature: Chat on the dashboard, the main scenario
   @R42
   Scenario: A run in which one question fails
     Given an LLM that fails the question "How many orders are there?" with "HTTP 429 rate_limit_exceeded"
-    When main/run.py asks "How many orders are there?" and "What were total sales in Vancouver?"
+    When scripts/run.py asks "How many orders are there?" and "What were total sales in Vancouver?"
     Then printed line 1 has status "error" and an "error" field that holds "HTTP 429"
     And printed line 2 has status "answered" and no "error" field
     And the exit code is 1
@@ -246,7 +246,7 @@ Feature: Chat on the dashboard, the main scenario
   Scenario: The stub run needs no account, no token and no network, and prints its total cost
     Given no course token and no gateway address in the environment
     And every network connection fails the scenario
-    When main/run.py runs with "--target local --model stub"
+    When scripts/run.py runs with "--target local --model stub"
     Then the exit code is 0
     And 6 questions are printed, each with a status
     And the last printed line starts with "model: stub; total"

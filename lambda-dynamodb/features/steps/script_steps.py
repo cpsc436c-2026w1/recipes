@@ -177,12 +177,12 @@ def step_only_describe(context, table):
     assert len(calls) == 1 and "describe-table" in calls[0] and f"--table-name {table} " in calls[0], calls
 
 
-@then('the zip the script made holds only "{name}", the same bytes as main/handler.py')
+@then('the zip the script made holds only "{name}", the same bytes as src/handler.py')
 def step_zip(context, name):
     (path,) = list(context.tmp.glob("*-api.zip"))
     with zipfile.ZipFile(path) as z:
         assert z.namelist() == [name], z.namelist()
-        assert z.read(name) == (RECIPE / "main" / "handler.py").read_bytes()
+        assert z.read(name) == (RECIPE / "src" / "handler.py").read_bytes()
 
 
 @then('the role\'s policy allows on DynamoDB only the actions "{actions}"')
@@ -302,9 +302,9 @@ def step_only_reads(context, kinds):
         assert " ".join(c.split()[:2]) in _lst(kinds), c
 
 
-@then("python3 ran main/handler.py once, before the first call that creates something")
+@then("python3 ran src/handler.py once, before the first call that creates something")
 def step_handler_first(context):
-    assert len(context.run.handler_runs) == 1 and context.run.handler_runs[0].endswith("main/handler.py")
+    assert len(context.run.handler_runs) == 1 and context.run.handler_runs[0].endswith("src/handler.py")
     out = context.run.out
     assert out.index("python3 ") < out.index("$ aws iam create-role"), "the handler ran after the role was created"
 
@@ -323,13 +323,13 @@ def step_dynamodb_recipe(context, prefix):
         "AWS_SECRET_ACCESS_KEY": "testing", "AWS_CONFIG_FILE": os.devnull, "AWS_SHARED_CREDENTIALS_FILE": os.devnull,
         "KEEP": "1", "PREFIX": prefix}
     context.local_env = env
-    for script in ("main/run.sh", "ext-riders-and-drivers/run.sh"):
-        p = subprocess.run(["bash", str(RECIPE.parent / "dynamodb" / script), *(["--yes"] if script.endswith("clean_up.sh") else [])], env=env, capture_output=True, text=True,
+    for script in ("scripts/run.sh", "scripts/run_riders_and_drivers.sh"):
+        p = subprocess.run(["bash", str(RECIPE.parent / "dynamodb" / script), *(["--yes"] if script.endswith("scripts/clean_up.sh") else [])], env=env, capture_output=True, text=True,
                            timeout=240)
         assert p.returncode == 0, p.stdout[-1500:] + p.stderr[-1500:]
 
 
-@when('main/run.sh runs with PREFIX "{prefix}" and no Region set, its step 1 against the moto server and its aws '
+@when('scripts/run.sh runs with PREFIX "{prefix}" and no Region set, its step 1 against the moto server and its aws '
       "a stand-in")
 def step_local_handler(context, prefix):
     import sys
@@ -337,16 +337,16 @@ def step_local_handler(context, prefix):
     from harness import FAKE_AWS, LOGGING, put_tools
 
     # The script itself runs. Its `aws`, `curl` and `sleep` are the stand-ins of tests/harness.py, so nothing is
-    # created anywhere; its python3 is the real one, so step 1 runs main/handler.py, whose boto3 goes to the moto
-    # server (AWS_ENDPOINT_URL). No Region is set: the handler gets the one lib.sh exports.
+    # created anywhere; its python3 is the real one, so step 1 runs src/handler.py, whose boto3 goes to the moto
+    # server (AWS_ENDPOINT_URL). No Region is set: the handler gets the one scripts/lib.sh exports.
     real_python = f"#!/bin/sh\nexec {sys.executable} \"$@\"\n"
     bin_dir = put_tools(context.tmp / "bin", aws=FAKE_AWS, curl=LOGGING, sleep=LOGGING, python3=real_python)
     log = context.tmp / "aws.log"
     env = {k: v for k, v in context.local_env.items() if k not in ("AWS_REGION", "AWS_DEFAULT_REGION")}
     env |= {"PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_AWS_LOG": str(log), "PREFIX": prefix, "KEEP": "1",
             "TOOL_LOG": str(context.tmp / "tool.log")}
-    p = subprocess.run(["bash", str(RECIPE / "main" / "run.sh")], env=env, capture_output=True, text=True, timeout=180)
-    context.run = support.Run("main/run.sh", p.returncode, p.stdout, p.stderr, log.read_text().splitlines())
+    p = subprocess.run(["bash", str(RECIPE / "scripts" / "run.sh")], env=env, capture_output=True, text=True, timeout=180)
+    context.run = support.Run("scripts/run.sh", p.returncode, p.stdout, p.stderr, log.read_text().splitlines())
     context.lines = [line.split(" -> ", 1) for line in context.run.step("1").splitlines() if " -> " in line]
 
 

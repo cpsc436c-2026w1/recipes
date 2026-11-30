@@ -20,14 +20,14 @@ Feature: Tune a prompt against an eval, the main scenario
   @R11
   Scenario: Only the instructions change between candidates
     Given every call to the stub models is recorded
-    When main/run.py runs with "--runs 1"
+    When scripts/run.py runs with "--runs 1"
     Then every task call carried the table description as written
     And the task calls carried 3 different system prompts, one per candidate, each with the same field markers
 
   @R12
   Scenario: No test question reaches a model before the search has ended
     Given every call to the stub models is recorded
-    When main/run.py runs with "--runs 1"
+    When scripts/run.py runs with "--runs 1"
     Then the test questions were loaded once, after the last reflection call
     And no call before that carried a test question
     And every test question was asked after it
@@ -41,13 +41,13 @@ Feature: Tune a prompt against an eval, the main scenario
 
   @R13
   Scenario: --runs names another number of runs
-    When main/run.py runs with "--runs 2"
+    When scripts/run.py runs with "--runs 2"
     Then the report's row "after" is "83% | 83% / 83% | 10/12 | wrong value 2"
 
   @R14
   Scenario: A reply without SQL is its own failure type
     Given the stub task model returns nothing for "How many orders were paid by card?"
-    When main/run.py runs with "--runs 1"
+    When scripts/run.py runs with "--runs 1"
     Then the report's row "before" names the failure "no reply 1"
 
   @R15
@@ -68,7 +68,7 @@ Feature: Tune a prompt against an eval, the main scenario
   @R18
   Scenario: A question the new prompt breaks is counted as passing less often
     Given the stub task model returns nothing for "What is the average tip, in dollars, on cash orders?" once the instructions have a rule added
-    When main/run.py runs with "--runs 2"
+    When scripts/run.py runs with "--runs 2"
     Then the per-question row "q04" is "2 | 0"
     And the report holds "1 less often"
 

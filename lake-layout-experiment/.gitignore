@@ -3,7 +3,7 @@ __pycache__/
 .pytest_cache/
 state/
 build/
-evidence/
+evidence/*/
 results.duckdb
 results.duckdb.wal
 summary.md

@@ -46,34 +46,34 @@ source = "Course standard stack (Inspect AI)"
 
 [instruments]
 files = [
-    "main/hooks.py",
-    "main/contracts.py",
-    "main/agent.py",
-    "main/config.py",
-    "main/request_key.py",
-    "main/tracing.py",
-    "main/gateway_tools.py",
-    "main/infra.py",
-    "main/session.py",
-    "runtime/agent_entry.py",
-    "tools_lambda/handler.py",
+    "src/hooks.py",
+    "src/contracts.py",
+    "src/agent.py",
+    "src/config.py",
+    "src/request_key.py",
+    "src/tracing.py",
+    "src/gateway_tools.py",
+    "scripts/infra.py",
+    "src/session.py",
+    "src/runtime/agent_entry.py",
+    "src/tools_lambda/handler.py",
     "evals/task.py",
     "evals/scoring.py",
-    "clean_up.py",
+    "scripts/clean_up.py",
     ".env.example",
-    "ext-sdk-lambda/handler.py",
-    "ext-sdk-lambda/agent_strands.py",
-    "ext-sdk-lambda/agent_pydantic.py",
-    "ext-sdk-lambda/caps.py",
-    "ext-sdk-lambda/toollog.py",
-    "ext-sdk-lambda/verdict.py",
-    "ext-sdk-lambda/engine.py",
-    "ext-sdk-lambda/sqlcheck.py",
-    "ext-sdk-lambda/deploy.py",
-    "ext-sdk-lambda/clean_up.py",
-    "ext-sdk-lambda/invoke_url.py",
-    "ext-sdk-lambda/trip_eval.py",
-    "ext-sdk-lambda/.env.example",
+    "src/handler.py",
+    "src/agent_strands.py",
+    "src/agent_pydantic.py",
+    "src/caps.py",
+    "src/toollog.py",
+    "src/verdict.py",
+    "src/engine.py",
+    "src/sqlcheck.py",
+    "scripts/deploy.py",
+    "scripts/clean_up_sdk_lambda.py",
+    "scripts/invoke_url.py",
+    "evals/trip_eval.py",
+    ".env.sdk_lambda.example",
 ]
 
 [validates]
@@ -85,12 +85,12 @@ setup = "uv sync"
 test = "uv run pytest -q"
 scenarios = "uv run behave"
 eval = "uv run --env-file .env.example inspect eval evals/task.py"
-run_offline = "uv run --env-file .env.example python -m main.run ask --model stub --yes"
-run = "uv run --env-file .env python -m main.run deploy"
-invoke = "uv run --env-file .env python -m main.invoke"
-clean = "uv run --env-file .env python clean_up.py --yes"   # run it first without --yes: it lists what it would delete
+run_offline = "uv run --env-file .env.example python scripts/run.py ask --model stub --yes"
+run = "uv run --env-file .env python scripts/run.py deploy"
+invoke = "uv run --env-file .env python scripts/invoke.py"
+clean = "uv run --env-file .env python scripts/clean_up.py --yes"   # run it first without --yes: it lists what it would delete
 
-[resources]                         # what a deploy creates; clean_up.py removes it
+[resources]                         # what a deploy creates; scripts/clean_up.py removes it
 aws = [
     "DynamoDB tables $PREFIX-agent-books, $PREFIX-agent-holds",
     "Lambda function $PREFIX-agent-tools and its log group",
@@ -105,7 +105,7 @@ aws = [
 no_keys_in_code = true
 name_prefix_env = "PREFIX"
 model_calls_through = "course LLM gateway"
-settings_only_in_env_example = true     # no default in code; main/config.py and .env.example list the same names
+settings_only_in_env_example = true     # no default in code; src/config.py and .env.example list the same names
 caps_and_approval_in_hooks = true       # never move a cap, the approval or the request key into the prompt
 write_needs_person_approval = true
 write_idempotent_by_request_key = true

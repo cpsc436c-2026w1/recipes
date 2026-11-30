@@ -66,6 +66,6 @@ Feature: A refused record is set aside; temporary errors are retried
 
   @R26
   Scenario: Through the stand-in mapping, the refused record ends alone in the failure queue, and the next one is indexed
-    When main/run.py runs with no options
+    When scripts/run.py runs with no options
     Then it printed "bad record I11 (price_cad 'free'): in the index False; failure queue: 1 message(s), batch size [1], item ['I11']"
     And it printed "INSERT I12 written right after it: searchable on the next delivery"

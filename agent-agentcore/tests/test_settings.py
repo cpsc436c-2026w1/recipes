@@ -8,7 +8,7 @@ import sys
 import pytest
 from pydantic import ValidationError
 
-from main.config import ENV_NAMES, SECRETS, Settings, load_settings
+from config import ENV_NAMES, SECRETS, Settings, load_settings
 from tests.conftest import ROOT, example_lines
 from tests.fakes import MODEL
 
@@ -37,13 +37,16 @@ def test_no_setting_has_a_default_in_code():
 
 def test_only_the_settings_file_and_the_deployed_entry_points_read_the_environment():
     readers = set()
-    for path in [*ROOT.glob("main/*.py"), *ROOT.glob("evals/*.py"), ROOT / "clean_up.py",
-                 *ROOT.glob("tools_lambda/*.py"), *ROOT.glob("runtime/*.py")]:
+    from infra import RUNTIME_FILES
+
+    for path in [*(ROOT / "src" / name for name in RUNTIME_FILES), ROOT / "scripts/infra.py", ROOT / "scripts/run.py",
+                 ROOT / "scripts/invoke.py", ROOT / "evals/scoring.py", ROOT / "evals/task.py", ROOT / "scripts/clean_up.py",
+                 *ROOT.glob("src/tools_lambda/*.py"), *ROOT.glob("src/runtime/*.py")]:
         tree = ast.parse(path.read_text())
         if any(isinstance(n, ast.Attribute) and n.attr in ("environ", "getenv") for n in ast.walk(tree)):
             readers.add(str(path.relative_to(ROOT)))
     # deployed code reads what the deploy step set; everything else gets the settings object
-    assert readers == {"tools_lambda/handler.py", "runtime/agent_entry.py"}
+    assert readers == {"src/tools_lambda/handler.py", "src/runtime/agent_entry.py"}
 
 
 def test_the_settings_object_is_frozen(s):
@@ -61,7 +64,7 @@ def test_a_setting_that_is_not_set_stops_the_run_and_is_named(monkeypatch, name)
 
 def test_a_missing_setting_stops_the_command_before_any_call():
     env = {k: v for k, v in os.environ.items() if k != "MAX_TOOL_CALLS"}
-    done = subprocess.run([sys.executable, "-m", "main.run", "deploy"], cwd=ROOT, env=env, capture_output=True, text=True)
+    done = subprocess.run([sys.executable, "scripts/run.py", "deploy"], cwd=ROOT, env=env, capture_output=True, text=True)
     assert done.returncode != 0 and "Set MAX_TOOL_CALLS in .env" in done.stderr
 
 

@@ -10,7 +10,7 @@ dependencies = [
     "mcp>=1.20",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
-    # Pinned: the hook and interrupt names in main/hooks.py are the ones of this release.
+    # Pinned: the hook and interrupt names in src/hooks.py are the ones of this release.
     "strands-agents[openai]==1.64.0",
     # ext-sdk-lambda: the second SDK, the read-only SQL engine and its parse check (pinned at the versions read)
     "pydantic-ai-slim[openai]==2.71.0",
@@ -31,5 +31,5 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = ["src", "scripts", "sim", "."]
 testpaths = ["tests"]

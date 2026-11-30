@@ -380,11 +380,11 @@ def step_entries(context):
     put(context, "stage/trip-events/dt=2026-11-23/x-1.jsonl", "{}\n")
 
 
-@when("clean_up.py --yes runs")
+@when("scripts/clean_up.py --yes runs")
 def step_clean(context):
     import importlib.util
     spec = importlib.util.spec_from_file_location("clean_up_t", os.path.join(
-        os.path.dirname(__file__), "..", "..", "clean_up.py"))
+        os.path.dirname(__file__), "..", "..", "scripts/clean_up.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     context.exit_code = quiet(context, module.clean, sess(), True)

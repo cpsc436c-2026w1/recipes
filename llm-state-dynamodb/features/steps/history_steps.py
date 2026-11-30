@@ -1,4 +1,4 @@
-"""Steps for ChatHistory (main/history.py), against moto."""
+"""Steps for ChatHistory (src/history.py), against moto."""
 
 from __future__ import annotations
 

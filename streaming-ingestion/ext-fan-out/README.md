@@ -5,11 +5,27 @@ consumer, which feeds the dashboard, and the history consumer. In **fan-out**, e
 message. The run stops the history consumer while the updates are sent and shows that the dashboard still received
 every update.
 
-## What changes in main/
+## Files of this extension
+
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `src/fanout_consumer.py` | the consumer: Lambda runs it once per queue, as `$PREFIX-dashboard` and as `$PREFIX-history` |
+| `scripts/run_fan_out.py` | the run, from your terminal: creates the topic, the queues and the two functions, publishes the updates, prints each consumer's lag |
+| `features/extensions.feature`, `features/steps/steps.py` | the scenarios of R80 to R88 and their steps (the file also holds those of windowed aggregates) |
+| `tests/test_ext_fan_out.py` | the offline test of the run |
+
+Its run also imports `sim/updates.py`, `scripts/infra.py`, `scripts/lag.py` and `scripts/clean_up.py` of the main
+scenario; `scripts/clean_up.py` in turn imports `scripts/request_count.py` and `scripts/tags.py`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
+## What changes in the main scenario
 
 | Main scenario | This extension |
 |---|---|
-| producer puts records on the stream `$PREFIX-updates` | producer publishes to the topic `$PREFIX-updates-topic` with `PublishBatch` (`run.py` `publish`) |
+| producer puts records on the stream `$PREFIX-updates` | producer publishes to the topic `$PREFIX-updates-topic` with `PublishBatch` (`scripts/run_fan_out.py` `publish`) |
 | one Lambda consumer on the stream | two Lambda functions, `$PREFIX-dashboard` and `$PREFIX-history`, each on its own queue, running `fanout_consumer.py` |
 | failed batches go to `$PREFIX-consumer-failures` | each queue has a dead-letter queue for messages that could not be processed: `$PREFIX-dashboard-dlq` for the dashboard queue and `$PREFIX-history-dlq` for the history queue |
 | table `$PREFIX-updates` | tables `$PREFIX-dashboard` and `$PREFIX-history`, same item shape |
@@ -25,7 +41,7 @@ every update.
 | Failed messages (R84, R86, R88) | `ReportBatchItemFailures`; after 5 receives (the least AWS recommends with Lambda) the message moves to the dead-letter queue, which keeps it 14 days | one bad message does not come back forever, and the rest of the batch is not received again. A message's expiry in a dead-letter queue is calculated from when it was first sent, so the dead-letter queue keeps messages longer than the 4 days of the consumer's queue ([dead-letter queue retention](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/setting-up-dead-letter-queue-retention.html)) | poison message, dead-letter queue: L14; [SQS dead-letter queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html) |
 | Visibility timeout (R84) | 180 s during which a received message is invisible to other consumers, six times the function's 30 s timeout | a message still being processed must not become visible to another invocation of the function. The timeout also gives Lambda time to retry when a function invocation is throttled because it cannot run yet | at least six times the function's timeout: [Lambda, configuring a queue](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html) |
 | Repeats (R85) | the write is conditional on `update_id` | SNS and SQS standard deliver at least once | REL04-BP04; L14 |
-| Order | not kept | standard topics and queues do not keep order. When order per key matters, keep the stream of main/ and add a second consumer to it | L14 (queue, topic and log compared) |
+| Order | not kept | standard topics and queues do not keep order. When order per key matters, keep the stream of the main scenario and add a second consumer to it | L14 (queue, topic and log compared) |
 | How many copies of a consumer run (R87) | at most 2 concurrent Lambda invocations per queue (`MaximumConcurrency`) | a burst cannot use up the account's Lambda concurrency | [Lambda SQS scaling](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html) |
 
 ## Requirements
@@ -47,7 +63,7 @@ The scenarios are in `features/extensions.feature`.
   time, however often its message is delivered.
 - **R86** (complex) Where `ext-fan-out` is used, if a message of a batch cannot be stored, then the recipe shall
   report that message to Lambda as failed and store the others.
-- **R87** (complex) Where `ext-fan-out` is used, when `run.py --target aws` runs, the recipe shall create one
+- **R87** (complex) Where `ext-fan-out` is used, when `scripts/run_fan_out.py --target aws` runs, the recipe shall create one
   function per queue, with batches of at most 10 messages and at most 2 copies running, and start the history
   function's mapping only after the updates are published.
 - **R88** (optional) Where `ext-fan-out` is used, the recipe shall keep a message in a dead-letter queue for 14
@@ -55,7 +71,7 @@ The scenarios are in `features/extensions.feature`.
 
 ## Copy and test in your project
 
-1. Start with [streaming-ingestion/main/](../README.md). This extension builds on `main/` (updates and infrastructure helpers) and `ext-fan-out/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
+1. Start with the [main scenario of streaming-ingestion](../README.md). This extension builds on its updates and infrastructure helpers and on its own files: [Files of this extension](#files-of-this-extension) names them. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use).
 2. The AWS run creates an SNS topic, two SQS queues and a Lambda consumer and DynamoDB table per queue.
 3. Replace the stream producer call with publication to the topic. Adapt `fanout_consumer.py` for the two destinations and check that one stopped consumer leaves the other working. Run the offline check below on the original fixture before changing your inputs.
 
@@ -64,10 +80,10 @@ The scenarios are in `features/extensions.feature`.
 On your laptop, run the extension offline from `streaming-ingestion`:
 
 ```bash
-uv run python ext-fan-out/run.py --target local
+uv run python scripts/run_fan_out.py --target local
 ```
 
-In a sandbox terminal (the recipe README says what that is). Run by us on 2026-11-12 (`../output/ext-fan-out.txt`).
+In a sandbox terminal (the recipe README says what that is). Run by us on 2026-11-12 (`../evidence/ext-fan-out.txt`).
 In a sandbox terminal, sign in and check the account:
 
 ```bash
@@ -77,17 +93,17 @@ aws sts get-caller-identity                   # the account you expect, before a
 
 ```bash
 export PREFIX=recipe-yourname AWS_REGION=ca-central-1
-uv run python ext-fan-out/run.py --target aws --stopped-for 60
+uv run python scripts/run_fan_out.py --target aws --stopped-for 60
 ```
 
-`fanout_consumer.py` runs in Lambda, once as `$PREFIX-dashboard` and once as `$PREFIX-history`. `run.py` runs in
-your terminal. The run removes what it created unless you pass `--keep`. In `streaming-ingestion`, run
-`uv run python clean_up.py` (it lists what it would delete), then `uv run python clean_up.py --yes` to remove what is left. Cost: under 0.01 USD (from the price list, not measured): the first
+`fanout_consumer.py` runs in Lambda, once as `$PREFIX-dashboard` and once as `$PREFIX-history`. `scripts/run_fan_out.py` runs in
+your terminal. Unless you pass `--keep`, an AWS run ends by calling `clean()` of `scripts/clean_up.py`, which deletes every name of this recipe under `$PREFIX`, the stream and table `$PREFIX-updates` included. In your own project, pass `--keep`, or keep only your part in the clean-up you take. In `streaming-ingestion`, run
+`uv run python scripts/clean_up.py` (it lists what it would delete), then `uv run python scripts/clean_up.py --yes` to remove what is left. Cost: under 0.01 USD (from the price list, not measured): the first
 million SNS requests a month are free, SQS requests are 0.40 USD a million.
 
 ## What you should see
 
-From `output/ext-fan-out.txt` (a run on AWS with `--stopped-for 60`, 2026-11-12):
+From `evidence/ext-fan-out.txt` (a run on AWS with `--stopped-for 60`, 2026-11-12):
 
 ```text
 while history was stopped: dashboard stored 200, history stored 0, history queue holds 200

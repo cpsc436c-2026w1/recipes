@@ -15,7 +15,7 @@ def _no_real_aws(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_lambda_containers(monkeypatch):
     """moto runs a function in Docker for each item written while a stream mapping exists; the tests drive the
-    handler themselves (main/standin.py), so that hook does nothing here and no test waits on Docker."""
+    handler themselves (sim/standin.py), so that hook does nothing here and no test waits on Docker."""
     from moto.awslambda.models import LambdaBackend
 
     monkeypatch.setattr(LambdaBackend, "send_dynamodb_items", lambda self, *a, **kw: None)

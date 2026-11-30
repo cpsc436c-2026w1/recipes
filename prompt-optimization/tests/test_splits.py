@@ -7,7 +7,7 @@ import dspy
 import yaml
 
 from conftest import ROOT, load_script
-from main import data, run, stub
+import data, run, stub
 
 
 def norm(s: str) -> str:
@@ -15,8 +15,8 @@ def norm(s: str) -> str:
 
 
 def test_splits_are_disjoint():
-    dev = yaml.safe_load((ROOT / "data/questions.yml").read_text())
-    test = yaml.safe_load((ROOT / "data/test.yml").read_text())
+    dev = yaml.safe_load((ROOT / "evals/questions.yml").read_text())
+    test = yaml.safe_load((ROOT / "evals/test.yml").read_text())
     assert {q["split"] for q in dev} == {"train", "val"}
     assert not {q["id"] for q in dev} & {q["id"] for q in test}
     assert not {norm(q["question"]) for q in dev} & {norm(q["question"]) for q in test}
@@ -25,11 +25,11 @@ def test_splits_are_disjoint():
 
 
 def test_optimize_module_does_not_load_test():
-    tree = ast.parse((ROOT / "main/optimize.py").read_text())
+    tree = ast.parse((ROOT / "scripts/optimize.py").read_text())
     names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
     names |= {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
     assert "load_test" not in names
-    assert "test.yml" not in (ROOT / "main/optimize.py").read_text()
+    assert "test.yml" not in (ROOT / "scripts/optimize.py").read_text()
 
 
 def _record_calls(monkeypatch, module):
@@ -77,7 +77,7 @@ def test_main_optimizer_never_sees_test(monkeypatch, tmp_path):
 
 
 def test_direct_optimizer_never_sees_test(monkeypatch, tmp_path):
-    direct = load_script("ext-gepa-direct/optimize_direct.py")
+    direct = load_script("scripts/optimize_direct.py")
     log = _record_calls(monkeypatch, direct)
     direct.main(["--runs", "1", "--out", str(tmp_path)])
     _check_log(log)

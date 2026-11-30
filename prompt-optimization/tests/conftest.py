@@ -5,11 +5,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts"), str(ROOT / "sim")]
 
 
 def load_script(rel: str):
-    """Import an extension script by path (its folder name has a hyphen)."""
+    """Import an extension script by path."""
     path = ROOT / rel
     spec = importlib.util.spec_from_file_location(path.stem, path)
     mod = importlib.util.module_from_spec(spec)

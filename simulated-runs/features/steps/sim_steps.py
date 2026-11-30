@@ -711,7 +711,7 @@ def everything_made(context):
     check.alarm(s, log=lambda *_: None)
 
 
-@when("clean_up.py runs without --yes")
+@when("scripts/clean_up.py runs without --yes")
 def clean_dry(context):
     import clean_up
     context.lines = []
@@ -724,7 +724,7 @@ def lists_only(context):
     assert sess().client("lambda").list_functions()["Functions"]
 
 
-@when("clean_up.py --yes runs and then scripts/lake.py down --yes")
+@when("scripts/clean_up.py --yes runs and then scripts/lake.py down --yes")
 def clean_yes_down(context):
     import clean_up
     import lake
@@ -732,7 +732,7 @@ def clean_yes_down(context):
     assert lake.down(sess(), yes=True, log=lambda *_: None) == 0
 
 
-@then("clean_up.py --check finds nothing left by schedule group or by name prefix")
+@then("scripts/clean_up.py --check finds nothing left by schedule group or by name prefix")
 def nothing_left(context):
     import clean_up
     out = []
@@ -749,7 +749,7 @@ def borrowed_log(context, name):
     ensure_run_log(sess())
 
 
-@when("clean_up.py --yes runs")
+@when("scripts/clean_up.py --yes runs")
 def clean_yes(context):
     import clean_up
     assert not clean_up.clean(sess(), yes=True, log=lambda *_: None).failed

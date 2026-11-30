@@ -24,7 +24,7 @@ SCRIPTS = run_it_scripts()
 
 
 def test_run_it_names_scripts():
-    assert "main/run.sh" in SCRIPTS
+    assert "scripts/run.sh" in SCRIPTS
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
@@ -36,7 +36,7 @@ def test_each_run_it_script_exists_and_runs_dry(script, dry):
 
 def test_the_dry_form_is_in_the_readme():
     section = (RECIPE / "README.md").read_text().split("\n## Run it\n")[1].split("\n## ")[0]
-    assert "DRY=1 bash main/run.sh" in section
+    assert "DRY=1 bash scripts/run.sh" in section
 
 
 def test_recipe_toml_has_every_field():

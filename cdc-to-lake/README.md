@@ -19,7 +19,7 @@ item changed and the time the Lambda function received the change, so you can me
 
 1. The app writes trips to the DynamoDB table `$PREFIX-trips`. Its stream records every change with the old and the
    new item (`NEW_AND_OLD_IMAGES`).
-2. A Lambda event source mapping connects the stream to the function: it reads the stream in batches and calls `main/handler.py`.
+2. A Lambda event source mapping connects the stream to the function: it reads the stream in batches and calls `src/handler.py`.
 3. The function turns each record into one change row: the key, the operation (`INSERT`, `MODIFY`, `REMOVE`),
    `change_time` from the stream, `arrival_time` when the function received it, and the item's fields.
 4. The function sends the rows to an Amazon Data Firehose stream with an Iceberg table as its destination.
@@ -29,7 +29,7 @@ item changed and the time the Lambda function received the change, so you can me
    freshness query reports the newest `change_time` ("data last updated") and the longest change-to-arrival time.
 
 Offline, steps 1 and 3 run as written. Moto, a library that stands in for AWS services, supplies DynamoDB and Streams,
-and the run uses the same handler. A loop stands in for the event source mapping. `main/lake.py` stands in for
+and the run uses the same handler. A loop stands in for the event source mapping. `sim/local_lake.py` stands in for
 Firehose with a buffer and one commit. A real Iceberg table on disk with a SQLite catalog stands in for the Glue
 Data Catalog. DuckDB runs the same SQL as Athena.
 
@@ -49,11 +49,11 @@ Data Catalog. DuckDB runs the same SQL as Athena.
 | Buffer interval (R23, R33) | 60 s (course default, set in `BUFFER_SECONDS`) | The largest part of the lag; shorter means fresher data and more, smaller files (ext-maintenance) | Firehose API reference, [BufferingHints](https://docs.aws.amazon.com/firehose/latest/APIReference/API_BufferingHints.html) (0 to 900 s; a hint, which Firehose may change) |
 | Failed records (R14, R15, R35) | Retry within the function (3 attempts, course default), then report the first failed record (`ReportBatchItemFailures`), split the batch on error, give up on a batch after 10 retries (course default; 11 tries in all); what Lambda then gives up on is recorded in the queue `$PREFIX-cdc-failures` (the batch's shard and sequence numbers, not the records) | Without a limit Lambda retries a failed batch until its records leave the stream, so one bad record would hold back the rest of the shard for 24 hours. Records before the failed one are not sent again (those after it may be: the change log keeps a duplicate row, and `trips_current` picks one). A change that is dropped without a trace leaves the lake wrong for good and nobody knows; with the queue, its position in the stream is on record while the stream still holds it (24 hours) | Lambda docs, [Configuring partial batch response with DynamoDB and Lambda](https://docs.aws.amazon.com/lambda/latest/dg/services-ddb-batchfailurereporting.html); Firehose API reference, [PutRecordBatch](https://docs.aws.amazon.com/firehose/latest/APIReference/API_PutRecordBatch.html): resend only the records that failed; Lambda docs, [on-failure destinations for a DynamoDB stream](https://docs.aws.amazon.com/lambda/latest/dg/services-dynamodb-errors.html); Serverless Applications Lens [REL 2, failure management](https://docs.aws.amazon.com/wellarchitected/latest/serverless-applications-lens/failure-management.html) (Maximum Retry Attempts and Destination on Failure send a failing batch's details to a queue) |
 | Start position (R35) | `TRIM_HORIZON` | Changes made before the mapping existed still reach the lake | Lambda docs, event source mapping |
-| Roles (R36, R37) | `main/infra.py` `ensure_roles` creates one role per service with only the actions that service needs. A team can instead pass in roles using `LAMBDA_ROLE_ARN`, `FIREHOSE_ROLE_ARN` and `SCHEDULER_ROLE_ARN` | The permissions limit a mistake in one part to one stream, one table and one bucket. A team that already has roles can reuse them | [SEC03-BP02](https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_permissions_least_privileges.html) grant least privilege access |
+| Roles (R36, R37) | `scripts/infra.py` `ensure_roles` creates one role per service with only the actions that service needs. A team can instead pass in roles using `LAMBDA_ROLE_ARN`, `FIREHOSE_ROLE_ARN` and `SCHEDULER_ROLE_ARN` | The permissions limit a mistake in one part to one stream, one table and one bucket. A team that already has roles can reuse them | [SEC03-BP02](https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_permissions_least_privileges.html) grant least privilege access |
 | Athena workgroup | The small scenario uses `primary` by default. Set `ATHENA_WORKGROUP` to use a team workgroup with a per-query scan limit | Check the actual scan limit before replaying more data. Athena cancels a query that exceeds its workgroup's cutoff | [Athena User Guide, data usage controls](https://docs.aws.amazon.com/athena/latest/ug/workgroups-setting-control-limits-cloudwatch.html) |
 | Athena's result files (R57) | in a bucket the recipe created, S3 deletes everything under `athena-results/` 7 days after it was written (course default); a bucket passed in as `BUCKET` keeps its own rules | every query writes a result file and a metadata file there (53 objects after our run of the main scenario and the extensions), nobody reads them after the run, and the two nightly schedules of `ext-maintenance` add to them every night | Data Analytics Lens [BP 13.1](https://docs.aws.amazon.com/wellarchitected/latest/analytics-lens/design-principle-13.html) (remove unused data) |
 | Table capacity (R42) | on demand, with a ceiling of 100 read and 100 write request units per second (course default) | nothing to size for a few trips. Every write to the table is also a stream record, a Lambda call and a Firehose row, so a loop that writes without end is billed four times over; the ceiling throttles it at the source. An hour at the ceiling is at most about 0.25 USD of DynamoDB writes | [DynamoDB Well-Architected Lens](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-wal.html#bp-wal-pillars), cost optimization; [maximum throughput for on-demand tables](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode-max-throughput.html) |
-| One SQL text (R20, R26) | `main/sql/*.sql` runs in Athena and DuckDB | The offline test checks the same query that runs in Athena | Course choice |
+| One SQL text (R20, R26) | `scripts/sql/*.sql` runs in Athena and DuckDB | The offline test checks the same query that runs in Athena | Course choice |
 | Run over what an earlier run left (R39, R55) | a table or a Firehose stream that is still being deleted is waited out and created again; a clean-up reports it as already being deleted | a run right after a clean-up would otherwise fail on its first call | [CreateTable](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_CreateTable.html) names `ResourceInUseException` for a table that exists; that it is also the answer for one in `DELETING` is not on that page |
 
 ## Requirements
@@ -80,7 +80,7 @@ runs them offline. The requirements of an extension are in its own README, and t
 requirement and its scenario with it: `python3 tools/check_requirements.py` (repo root) fails when they do not
 match.
 
-**Function** (`main/handler.py`, in Lambda)
+**Function** (`src/handler.py`, in Lambda)
 
 - **R10** (event) When the function receives a batch of stream records, the recipe shall send one change row per
   record, in the order of the stream, to the Firehose stream named in `DELIVERY_STREAM`.
@@ -97,7 +97,7 @@ match.
 
 **Lake**
 
-- **R20** (event) When `python -m main.run` runs, the recipe shall write three trips, change one, remove one, and
+- **R20** (event) When `python scripts/run.py` runs, the recipe shall write three trips, change one, remove one, and
   print the latest state of each trip from the change log.
 - **R21** (ubiquitous) The recipe shall keep every change as a row of its own in `trip_changes`.
 - **R22** (ubiquitous) The recipe shall leave out of `trips_current` every trip whose latest change is a `REMOVE`.
@@ -107,11 +107,11 @@ match.
   among changes of the same second the one with the highest sequence number.
 - **R25** (event) When a run ends, the recipe shall print the newest change time in the lake and the longest time
   from a change to its arrival at the function.
-- **R26** (ubiquitous) The recipe shall run `python -m main.run` without an AWS account or a network connection.
+- **R26** (ubiquitous) The recipe shall run `python scripts/run.py` without an AWS account or a network connection.
 - **R27** (unwanted) If the same change reaches the lake twice, then the recipe shall count it once in its report.
   (`trips_current` shows each trip once in any case, by R22 and R24.)
 
-**Pipeline in the sandbox** (`python -m main.run --target aws`)
+**Pipeline in the sandbox** (`python scripts/run.py --target aws`)
 
 - **R30** (event) When a run with `--target aws` starts, the recipe shall create the table `$PREFIX-trips` with a
   stream that carries the new and the old image of every change.
@@ -120,7 +120,7 @@ match.
   partitioned by the day of `change_time`, and the view `trips_current`, in the Glue Data Catalog.
 - **R33** (ubiquitous) The recipe shall have Firehose append rows to `trip_changes` after a buffer of 60 seconds
   unless `BUFFER_SECONDS` names another number.
-- **R34** (event) When a run with `--target aws` starts, the recipe shall create the function from `main/handler.py`
+- **R34** (event) When a run with `--target aws` starts, the recipe shall create the function from `src/handler.py`
   alone, with Python 3.12, 256 MB of memory and a timeout of 60 seconds.
 - **R35** (ubiquitous) The recipe shall have Lambda read the stream from its oldest record, in batches of at most
   100 records or 5 seconds, and after 10 retries of a batch record the batch's position in the stream in the
@@ -145,15 +145,15 @@ match.
 
 **Clean-up**
 
-- **R50** (event) When `clean_up.py --yes` runs, the recipe shall delete everything a run and its extensions
+- **R50** (event) When `scripts/clean_up.py --yes` runs, the recipe shall delete everything a run and its extensions
   created for this `PREFIX`: schedules and schedule groups, alarms and the alert topic, the event source mapping,
   the functions and their log groups, the failures queue, the Firehose stream, the Glue tables and database, its
   objects and its bucket, the table, and its roles; the shared lake bucket, its run log and `trip_events_parquet`
   stay for `scripts/lake.py down`.
-- **R51** (event) When `clean_up.py` runs without `--yes` (or with `--dry-run`), the recipe shall print what it would remove and delete nothing.
-- **R52** (unwanted) If AWS refuses a step of `clean_up.py`, then the recipe shall exit with code 1 after it has
+- **R51** (event) When `scripts/clean_up.py` runs without `--yes` (or with `--dry-run`), the recipe shall print what it would remove and delete nothing.
+- **R52** (unwanted) If AWS refuses a step of `scripts/clean_up.py`, then the recipe shall exit with code 1 after it has
   tried every other step and printed `FAILED` for the refused one.
-- **R53** (event) When `clean_up.py --yes` runs and a resource is already gone, the recipe shall pass over it without a
+- **R53** (event) When `scripts/clean_up.py --yes` runs and a resource is already gone, the recipe shall pass over it without a
   failure.
 - **R54** (ubiquitous) The recipe shall leave in place what it did not create: every alarm other than its two,
   every role without its tag, and in a bucket named by `BUCKET` every object outside its four prefixes and the
@@ -176,19 +176,19 @@ match.
 ### Where each part runs
 
 "Laptop" is your own machine. "Sandbox terminal" is a terminal with credentials for your team sandbox: AWS
-CloudShell, or your laptop after its sign-in. One file of this recipe runs inside AWS: `main/handler.py`, in
+CloudShell, or your laptop after its sign-in. One file of this recipe runs inside AWS: `src/handler.py`, in
 Lambda. The other moving parts are services AWS runs (DynamoDB Streams, Firehose, Athena, EventBridge Scheduler);
 the scripts in your terminal create them and ask them questions.
 
 | Part | Files | Laptop, offline | Sandbox terminal | Runs in AWS |
 |---|---|---|---|---|
-| Function | `main/handler.py` | the offline run and the tests call it directly | `main/infra.py` zips it and creates the function | yes: Lambda runs it on every batch of stream records |
-| Creating the pipeline | `main/infra.py`, `main/config.py`, `main/sql/` | no | yes: table, roles, bucket, Glue database and table, Firehose stream, failures queue, function, event source mapping | no |
-| Scenario and report | `main/run.py`, `main/athena.py` | `python -m main.run`: moto, Iceberg on disk and DuckDB (`main/lake.py`) | `--target aws`: writes the trips and asks Athena | no; the queries run in Athena |
-| Lag probe and alarms | `ext-lag-alarm/lag.py` | a simulated clock | `--target aws`, each time you run it | no; CloudWatch evaluates the alarms |
-| Rollback, schema change | `ext-rollback-or-schema/*.py` | a local Iceberg table | `--target aws`: PyIceberg in your terminal against Glue and S3 | no |
-| Maintenance | `ext-maintenance/maintenance.py` | a local Iceberg table | `--target aws`; `--schedule` creates two schedules | the two schedules: EventBridge Scheduler starts the Athena queries every night; no code of yours |
-| Clean-up | `clean_up.py` | no: it always calls AWS (without `--yes` it only looks) | yes, with the `PREFIX` of the run | no |
+| Function | `src/handler.py` | the offline run and the tests call it directly | `scripts/infra.py` zips it and creates the function | yes: Lambda runs it on every batch of stream records |
+| Creating the pipeline | `scripts/infra.py`, `scripts/config.py`, `scripts/sql/` | no | yes: table, roles, bucket, Glue database and table, Firehose stream, failures queue, function, event source mapping | no |
+| Scenario and report | `scripts/run.py`, `scripts/athena.py` | `python scripts/run.py`: moto, Iceberg on disk and DuckDB (`sim/local_lake.py`) | `--target aws`: writes the trips and asks Athena | no; the queries run in Athena |
+| Lag probe and alarms | `scripts/lag.py` | a simulated clock | `--target aws`, each time you run it | no; CloudWatch evaluates the alarms |
+| Rollback, schema change | `scripts/rollback.py`, `scripts/schema_change.py` | a local Iceberg table | `--target aws`: PyIceberg in your terminal against Glue and S3 | no |
+| Maintenance | `scripts/maintenance.py` | a local Iceberg table | `--target aws`; `--schedule` creates two schedules | the two schedules: EventBridge Scheduler starts the Athena queries every night; no code of yours |
+| Clean-up | `scripts/clean_up.py` (`scripts/teardown.sh` starts it) | no: it always calls AWS (without `--yes` it only looks) | yes, with the `PREFIX` of the run | no |
 | Tests and scenarios | `tests/`, `features/` | yes, and in CI | only the examples tagged `@live` (`uv run behave --tags=@live`, `features/live.py`) | no |
 
 This recipe does not have a container or an instance.
@@ -218,14 +218,14 @@ cd cdc-to-lake
 uv sync
 uv run pytest -q
 uv run behave
-uv run python -m main.run
+uv run python scripts/run.py
 ```
 
 What you should see, line by line:
 
 1. `uv sync` installs boto3, PyIceberg, DuckDB, pytest, behave and moto (a library that stands in for AWS inside
    the process).
-2. `pytest` ends with a line like `52 passed`.
+2. `pytest` ends with a line like `138 passed`.
 3. `behave` ends with `0 failed`; it takes about three minutes.
 4. The run prints the report of [What you should see](#what-you-should-see).
 
@@ -233,7 +233,7 @@ Clean-up and cost: the offline run does not create anything and is not billed.
 
 ### 2. Sandbox terminal: the pipeline
 
-Run by us on 2026-11-13 at 04:31 UTC (`output/main.txt`). Sign in to your team sandbox first, and check that the
+Run by us on 2026-11-13 at 04:31 UTC (`evidence/main.txt`). Sign in to your team sandbox first, and check that the
 account is the one you expect:
 
 ```bash
@@ -242,14 +242,14 @@ aws sts get-caller-identity                   # the account you expect, before a
 ```
 
 To use roles you already have, export `LAMBDA_ROLE_ARN` and `FIREHOSE_ROLE_ARN` before the run.
-`main/infra.py` `role_policies` lists what each must be allowed to do.
+`scripts/infra.py` `role_policies` lists what each must be allowed to do.
 
 In `cdc-to-lake`, with a short name of your own in place of `yourname` (in CloudShell, install uv first:
 `pip install --user uv`):
 
 ```bash
 export PREFIX=recipe-yourname AWS_REGION=ca-central-1
-uv run python -m main.run --target aws
+uv run python scripts/run.py --target aws
 ```
 
 1. The run creates its own roles (`$PREFIX-cdc-lambda-role`, `$PREFIX-cdc-firehose-role`) unless you supply roles.
@@ -258,7 +258,7 @@ uv run python -m main.run --target aws
 
 Clean-up and cost: the run keeps everything, so that the extensions can use it, and the function, the Firehose
 stream and the bucket stay until you remove them. Clean up the same day, in the same terminal with the same
-`PREFIX`: `uv run python clean_up.py` (it lists what it would delete), then `uv run python clean_up.py --yes`. One run is under 0.01 USD
+`PREFIX`: `uv run python scripts/clean_up.py` (it lists what it would delete), then `uv run python scripts/clean_up.py --yes`. One run is under 0.01 USD
 ([Cost and clean-up](#cost-and-clean-up)).
 
 #### Before a larger replay
@@ -292,7 +292,7 @@ compaction rule on 2026-11-23 (UTC), with the `@live` examples (`uv run behave -
 
 ## What you should see
 
-Offline (`output/main-local.txt`):
+Offline (`evidence/main-local.txt`):
 
 ```
 rows queryable before the buffer was written: 0
@@ -305,7 +305,7 @@ longest change-to-arrival: 1 s
 ```
 
 The changes are not queryable until the buffer is written. The changed trip shows its new status. The removed trip
-is gone from `trips_current` but its `INSERT` and `REMOVE` rows stay in the log (5 changes for 3 trips). Times change on every run. On AWS (`output/main.txt`, a run on 2026-11-13 at 04:31 UTC) the report is the
+is gone from `trips_current` but its `INSERT` and `REMOVE` rows stay in the log (5 changes for 3 trips). Times change on every run. On AWS (`evidence/main.txt`, a run on 2026-11-13 at 04:31 UTC) the report is the
 same, with the first line replaced by the wait: changes were queryable after about 165 s with a 60 s buffer (polled
 every 15 s), and the longest change-to-arrival was 61 s. The extensions' runs that followed it, and the clean-up, are in the same
 folder.
@@ -316,7 +316,7 @@ folder.
 |---|---|---|---|
 | Lag monitoring with an alarm | A probe item measures change to queryable; a CloudWatch alarm when it passes `LAG_LIMIT_SECONDS`; one on Lambda's `IteratorAge`; a `freshness.json` with "data last updated" for the dashboard | `ext-lag-alarm/` | After step 6: a probe trip, two alarms, one S3 object |
 | Rollback or schema evolution | Undo a bad load with Iceberg snapshots (time travel, roll back, keep later good commits); add a column that old queries survive | `ext-rollback-or-schema/` | Step 5's table gains snapshots to return to; step 3's `ITEM_FIELDS` gains a column |
-| Table maintenance on a schedule | Compaction by a rule per day (`OPTIMIZE ... WHERE` for Iceberg, a CTAS and a partition switch for plain Parquet), snapshot expiry (`VACUUM`), a nightly function with two alarms, and the 30-day count measured before and after | `ext-maintenance/` | Step 5's many small commits are rewritten; a function runs every night until `ext-maintenance/clean_up.py --yes` |
+| Table maintenance on a schedule | Compaction by a rule per day (`OPTIMIZE ... WHERE` for Iceberg, a CTAS and a partition switch for plain Parquet), snapshot expiry (`VACUUM`), a nightly function with two alarms, and the 30-day count measured before and after | `ext-maintenance/` | Step 5's many small commits are rewritten; a function runs every night until `scripts/clean_up_maintenance.py --yes` |
 | Scheduled merge with late data | An hourly Athena `MERGE INTO` of raw JSON Lines into one row per trip, with counts per day, week or month rebuilt for late, repeated or corrected events; a run log, a lease and a quarantine | `ext-scheduled-merge/` | None of steps 1 to 6: it reads the lake bucket and replayer of `simulated-runs` |
 
 ## Cost and clean-up
@@ -336,14 +336,15 @@ One run: under 0.01 USD. Nothing runs on a schedule in the main scenario; the st
 consumer runs only when there are changes.
 
 ```bash
-PREFIX=recipe-yourname uv run python clean_up.py
-PREFIX=recipe-yourname uv run python clean_up.py --yes     # schedules, alarms, function, log group, Firehose, Glue, S3 objects, table, roles
+PREFIX=recipe-yourname uv run python scripts/clean_up.py
+PREFIX=recipe-yourname uv run python scripts/clean_up.py --yes     # schedules, alarms, function, log group, Firehose, Glue, S3 objects, table, roles
 PREFIX=recipe-yourname uv run python scripts/lake.py down --yes   # last, if an extension made the shared lake bucket
 ```
 
-`clean_up.py` first runs the clean-ups of `ext-maintenance` (the nightly compaction function, its schedule group,
+`bash scripts/teardown.sh` starts `scripts/clean_up.py` with the same options (`teardown.sh` is the name a team
+repository gives its teardown). `scripts/clean_up.py` first runs the clean-ups of `ext-maintenance` (the nightly compaction function, its schedule group,
 alarms and topic) and `ext-scheduled-merge` (the hourly merge), which can also be run alone
-(`uv run python ext-maintenance/clean_up.py --yes`, `uv run python ext-scheduled-merge/clean_up.py --yes`). The
+(`uv run python scripts/clean_up_maintenance.py --yes`, `uv run python scripts/clean_up_scheduled_merge.py --yes`). The
 shared lake bucket `$PREFIX-lake-<account>`, its workgroups and the run log come from `scripts/lake.py` and
 `scripts/run_log.py`, copies in this folder. `scripts/lake.py down` lists, and `down --yes` deletes, the files under
 `raw/trip-events/` that this folder's ledger records as its runs' own, then the workgroups and the bucket when the
@@ -351,9 +352,9 @@ ledger says it created them; it refuses while another recipe's files are left in
 
 ## Adapt it
 
-- To use your own table, change `KEY` and `ITEM_FIELDS` in `main/handler.py`, the columns in `main/sql/create_table.sql`,
-  and the key in `main/infra.py` `create_table`. `tests/test_schema.py` fails until the three agree.
-- Write your own questions against `trips_current` (latest state) or `trip_changes` (history) in `main/sql/`.
+- To use your own table, change `KEY` and `ITEM_FIELDS` in `src/handler.py`, the columns in `scripts/sql/create_table.sql`,
+  and the key in `scripts/infra.py` `create_table`. `tests/test_schema.py` fails until the three agree.
+- Write your own questions against `trips_current` (latest state) or `trip_changes` (history) in `scripts/sql/`.
   The offline test runs them in DuckDB first.
 - To get fresher data, lower `BUFFER_SECONDS`, then add `ext-maintenance` for the small files that follow.
 - A batch that still fails after 10 retries (11 tries) is given up, and its position in the stream is in the queue `$PREFIX-cdc-failures`:

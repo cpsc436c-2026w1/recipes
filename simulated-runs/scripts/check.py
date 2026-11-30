@@ -3,7 +3,7 @@
     CHECK_TARGET=kinesis:YOUR_STREAM CHECK_QUERY=dynamodb:YOUR_TABLE uv run python scripts/check.py up [--email you@example.com]
     uv run python scripts/check.py alarm                  # after the first read has put its point
     uv run python scripts/check.py invoke read [--date 2026-11-24]
-    uv run python clean_up.py --yes                       # deletes all of it
+    uv run python scripts/clean_up.py --yes                       # deletes all of it
 
 `up` makes, in this order: the run log (ensure_run_log), topic <PREFIX>-check-alerts (and an email subscription
 with --email: nothing is sent until the link in the first email is clicked), the function's role
@@ -162,7 +162,7 @@ def ensure_role(iam, name: str, service: str, policy: dict, account: str, log=pr
             raise
         arn = iam.create_role(RoleName=name, AssumeRolePolicyDocument=json.dumps(trust(service, account)),
                               Tags=tags("iam"))["Role"]["Arn"]
-        record("iam-role", name, "created", arn=arn, script="scripts/check.py up", clean="clean_up.py")
+        record("iam-role", name, "created", arn=arn, script="scripts/check.py up", clean="scripts/clean_up.py")
         log(f"created  IAM role {name}")
     iam.put_role_policy(RoleName=name, PolicyName="check", PolicyDocument=json.dumps(policy))
     return arn
@@ -180,7 +180,7 @@ def up(sess=None, email: str | None = None, log=print, sleep=time.sleep) -> dict
     ensure_run_log(sess)
     topic = sns.create_topic(Name=n["topic"], Tags=tags("sns"))["TopicArn"]
     if recorded("sns-topic", n["topic"]) != "created":
-        record("sns-topic", n["topic"], "created", arn=topic, script="scripts/check.py up", clean="clean_up.py")
+        record("sns-topic", n["topic"], "created", arn=topic, script="scripts/check.py up", clean="scripts/clean_up.py")
     if email:
         sns.subscribe(TopicArn=topic, Protocol="email", Endpoint=email)
         log("subscribed the email address: click the link in the first email, or nothing is delivered")
@@ -188,7 +188,7 @@ def up(sess=None, email: str | None = None, log=print, sleep=time.sleep) -> dict
                                                             function_policy(n, account, s), account, log)
     try:
         logs.create_log_group(logGroupName=n["log_group"], tags=tags("logs"))
-        record("log-group", n["log_group"], "created", script="scripts/check.py up", clean="clean_up.py")
+        record("log-group", n["log_group"], "created", script="scripts/check.py up", clean="scripts/clean_up.py")
     except ClientError as err:
         if err.response["Error"]["Code"] != "ResourceAlreadyExistsException":
             raise
@@ -215,7 +215,7 @@ def up(sess=None, email: str | None = None, log=print, sleep=time.sleep) -> dict
                 if "assume" not in str(e) or attempt == 9:
                     raise
                 sleep(3)
-        record("lambda-function", n["function"], "created", arn=arn, script="scripts/check.py up", clean="clean_up.py")
+        record("lambda-function", n["function"], "created", arn=arn, script="scripts/check.py up", clean="scripts/clean_up.py")
         log(f"created  Lambda function {n['function']}")
     lam.get_waiter("function_updated_v2").wait(FunctionName=n["function"])
     # Decision (README, "retries 0"): a failed call is the day's result; Lambda's 2 retries would send again.
@@ -233,12 +233,12 @@ def up(sess=None, email: str | None = None, log=print, sleep=time.sleep) -> dict
     try:
         group = sched.create_schedule_group(Name=n["group"], Tags=tags("scheduler"))["ScheduleGroupArn"]
         record("schedule-group", n["group"], "created", arn=group, script="scripts/check.py up",
-               clean="clean_up.py (deleting the group deletes its schedules)")
+               clean="scripts/clean_up.py (deleting the group deletes its schedules)")
     except ClientError as err:
         code = err.response["Error"]["Code"]
         if code in REFUSED:
             group_name = "default"
-            log(f"REFUSED  CreateScheduleGroup with tags ({code}): the schedules go in group default; clean_up.py "
+            log(f"REFUSED  CreateScheduleGroup with tags ({code}): the schedules go in group default; scripts/clean_up.py "
                 f"finds them by the name prefix {prefix()}-check-")
         elif code != "ConflictException":
             raise
@@ -262,7 +262,7 @@ def up(sess=None, email: str | None = None, log=print, sleep=time.sleep) -> dict
                     raise
                 sleep(3)                             # the Scheduler cannot assume a role made seconds ago
         if group_name == "default":
-            record("schedule", name, "created", script="scripts/check.py up", clean="clean_up.py (group default)")
+            record("schedule", name, "created", script="scripts/check.py up", clean="scripts/clean_up.py (group default)")
         log(f"schedule {name}: {expr} {s['CHECK_TZ']}")
     return {"function": function_arn, "topic": topic, "schedules": crons}
 
@@ -280,7 +280,7 @@ def alarm(sess=None, log=print) -> None:
         ComparisonOperator="LessThanThreshold", TreatMissingData="breaching", AlarmActions=[topic],
         Tags=tags("cloudwatch"))
     arn = cw.describe_alarms(AlarmNames=[n["alarm"]])["MetricAlarms"][0]["AlarmArn"]
-    record("cloudwatch-alarm", n["alarm"], "created", arn=arn, script="scripts/check.py alarm", clean="clean_up.py",
+    record("cloudwatch-alarm", n["alarm"], "created", arn=arn, script="scripts/check.py alarm", clean="scripts/clean_up.py",
            bills="monthly")
     log(f"created  alarm {n['alarm']} -> {n['topic']}")
 

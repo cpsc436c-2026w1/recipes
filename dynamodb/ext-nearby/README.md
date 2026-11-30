@@ -16,26 +16,46 @@ rectangle into 32 smaller ones, and points close together usually share the firs
 near Times Square, about 611 m by 925 m). The **precision** is the number of characters. A **ring** `k` around a cell
 is the cells `k` steps away from it in every direction: ring 1 is the 8 neighbours, ring 2 the 16 around those. The
 **great-circle distance** is the shortest distance over the Earth's surface between two latitudes and longitudes.
-The **ledger** (`ext-nearby/state/ledger.jsonl`) records each table the extension creates, so the clean-up deletes
+The **ledger** (`state/ledger.jsonl`) records each table the extension creates, so the clean-up deletes
 only those. **p50, p95 and p99** are the response times at or under which 50, 95 and 99 of 100 requests fall; the
 **service-level objective (SLO)** here is a p99 under 1 s.
 
-## What it changes in main/
+## Files of this extension
 
-- Nothing in `main/`. Two more tables, made by `ext-nearby/nearby.py`: `$PREFIX-drivers-by-cell` (partition key
+This folder holds only this README. The files of the extension are in the recipe's folders:
+
+| File | What it is |
+|---|---|
+| `scripts/nearby.py` | all the AWS work (boto3): the tables, the positions, the nearby and nearest requests, the replay and the bench |
+| `scripts/run_nearby.sh` | the run, from your terminal: starts `nearby.py` step by step |
+| `scripts/clean_up.py` | this extension's clean-up: deletes the tables its ledger records |
+| `scripts/tags.py` | the course tags and the ledger (a shared helper, copied unchanged) |
+| `sim/generate.py`, `sim/data/` | the generator of the simulated data sets, and SIM01 to SIM04 as it wrote them |
+| `features/nearby.feature`, `features/steps/nearby_steps.py` | the scenarios of R80 to R115 and their steps |
+| `tests/test_nearby.py`, `tests/test_clean_up_contract.py` | the offline tests |
+
+`scripts/nearby.py` imports `scripts/tags.py`; `scripts/clean_up.py` and `sim/generate.py` import `scripts/nearby.py`
+and, through it, `scripts/tags.py`. `scripts/run_nearby.sh` also reads `scripts/lib.sh` of the main scenario, and
+without `KEEP=1` it ends by starting `scripts/clean_up.sh`.
+
+Its scenarios also need `features/environment.py` (it sets the import path) and `features/support.py` (the steps import it): take both, and keep only the steps your scenarios use.
+
+## What it changes in the main scenario
+
+- Nothing in the main scenario. Two more tables, made by `scripts/nearby.py`: `$PREFIX-drivers-by-cell` (partition key
   `cell_type`, sort key `driver_id`) and `$PREFIX-points-by-cell` (partition key `cell_type`, sort key `point_id`).
   The partition key is `<cell>#<type>`, for example `dr5ru7#standard`.
 - The table `$PREFIX-drivers` of [`ext-riders-and-drivers`](../ext-riders-and-drivers/README.md) gets five
   attributes on its drivers: `cell`, `car_type`, `lat`, `lon`, `position_time`. Run that extension first with
   `KEEP=1`.
-- `clean_up.sh` runs `ext-nearby/clean_up.py --yes` first when this extension's ledger has a line.
+- `scripts/clean_up.sh` runs `scripts/clean_up.py --yes` first when this extension's ledger has a line.
 - All the AWS work is in one Python module, `nearby.py` (standard library and boto3): it is what a Lambda handler
   would call. It needs a boto3 that knows `OnDemandThroughput` (1.44.2 does, 1.34.46 does not); with one that does not
   it stops before any call to AWS and says so.
 
 ## Steps
 
-`run.sh` runs these, each printed before it runs:
+`scripts/run_nearby.sh` runs these, each printed before it runs:
 
 1. Create the two cell tables (kept when they are there) and borrow `$PREFIX-drivers`.
 2. Compute the 837 check answers of SIM01 (the simulated pickup requests, see Data) from the data alone, before AWS
@@ -116,8 +136,8 @@ around one reference point per pickup zone, chosen by hand inside each zone (zon
 | strong reads for the check only (R94) | eventually consistent Queries for requests, strongly consistent for the check | a strongly consistent read costs twice an eventual one. The dispatcher accepts that a position written a moment before may not show yet (L12); the check needs the promise of R94 | L12; [read consistency](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html) |
 | a position every 30 s, written every time (R80) | every position is written | it keeps the distances exact. Writing only on a change of cell costs much less always on (see Cost) and makes a distance up to a cell off; a system that needs only the cell writes only on a change | course choice |
 | replay (R94) | `nearby.py replay`, a loop of its own, at speed 5 | positions and nearby requests are not the trip events the course replayer sends. The loop sends them in time order, `speed` times faster than real time, and waits for each write, so no write is in flight at a request. At speed 5 SIM02 needs about 40 write units a second, under the 100 of `MAX_UNITS` | course choice |
-| tables made by `nearby.py` (R110) | boto3 `create_table` in `nearby.py`, not the `table()` function of `lib.sh` | the tables carry the course tags (`Project`, `Team`, `Owner`) from `scripts/tags.py` as well as the recipe's `purpose` and `prefix`, and each create goes into the ledger that `clean_up.py` reads. The behaviour of `table()` is kept: on demand, the `MAX_UNITS` ceiling, a table that is there is kept, one that is being deleted is waited out, only "not found" means absent | course constraints (tags, clean-up) |
-| clean-up by ledger (R113, R114) | `clean_up.py --yes` deletes only the tables its ledger records as created by this `PREFIX`; `$PREFIX-drivers` is borrowed and only its SIM02 drivers (`d-001` to `d-060`, which `seed` writes) lose the five attributes | a table the ledger does not record as created by this `PREFIX`, such as a teammate's or one another run made, is never deleted; the ledger is the clone's own file, so clean up from the clone that ran the recipe. `bash clean_up.sh --yes` deletes `$PREFIX-drivers` afterwards with the recipe's other tables; a bare `bash clean_up.sh` lists and deletes nothing | course constraints (clean-up) |
+| tables made by `nearby.py` (R110) | boto3 `create_table` in `nearby.py`, not the `table()` function of `scripts/lib.sh` | the tables carry the course tags (`Project`, `Team`, `Owner`) from `scripts/tags.py` as well as the recipe's `purpose` and `prefix`, and each create goes into the ledger that `clean_up.py` reads. The behaviour of `table()` is kept: on demand, the `MAX_UNITS` ceiling, a table that is there is kept, one that is being deleted is waited out, only "not found" means absent | course constraints (tags, clean-up) |
+| clean-up by ledger (R113, R114) | `clean_up.py --yes` deletes only the tables its ledger records as created by this `PREFIX`; `$PREFIX-drivers` is borrowed and only its SIM02 drivers (`d-001` to `d-060`, which `seed` writes) lose the five attributes | a table the ledger does not record as created by this `PREFIX`, such as a teammate's or one another run made, is never deleted; the ledger is the clone's own file, so clean up from the clone that ran the recipe. `bash scripts/clean_up.sh --yes` deletes `$PREFIX-drivers` afterwards with the recipe's other tables; a bare `bash scripts/clean_up.sh` lists and deletes nothing | course constraints (clean-up) |
 | the SLO (R95) | p99 under 1 s from the call of `nearby()` to its return, measured from a machine in ca-central-1 (CloudShell, or an EC2 instance) | that is the time a Lambda function in the Region would see; from a laptop, the network's round trip adds to it. The bench sends at most 15 requests a second (837 in about a minute, 67.5 read units a second): back to back, in the Region, it could pass the table's ceiling of 100 units a second, and DynamoDB throttles requests above it, so the p99 would measure the throttle ([maximum throughput exceeded](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/throttling-ondemand-capacity-exceeded-mitigation.html)). The percentile is the continuous one (DuckDB's `quantile_cont`); a failed request counts as infinitely slow | course choice |
 
 ## Requirements
@@ -175,13 +195,13 @@ The scenarios are in `features/nearby.feature`. A team keeps 2 to 5 lines per st
   record each in the ledger, and keep a table that is already there.
 - **R111** (unwanted) If `$PREFIX-drivers` is not found, then the recipe shall exit with code 1, name the command
   to run first and create nothing.
-- **R112** (event) When `ext-nearby/run.sh` runs with `DRY=1`, the recipe shall print its commands without a call
+- **R112** (event) When `scripts/run_nearby.sh` runs with `DRY=1`, the recipe shall print its commands without a call
   to AWS.
-- **R113** (event) When `ext-nearby/clean_up.py --yes` runs, the recipe shall delete only the tables its ledger
+- **R113** (event) When `scripts/clean_up.py --yes` runs, the recipe shall delete only the tables its ledger
   records as created, remove its five attributes from the drivers of `$PREFIX-drivers`, and keep that table.
-- **R114** (event) When `clean_up.sh --yes` runs and the ledger of `ext-nearby` has a line, the recipe shall run
-  `ext-nearby/clean_up.py --yes` first.
-- **R115** (event) When `ext-nearby/run.sh` ends without `KEEP=1`, the recipe shall run the clean-up of the whole
+- **R114** (event) When `scripts/clean_up.sh --yes` runs and the ledger of `ext-nearby` has a line, the recipe shall run
+  `scripts/clean_up.py --yes` first.
+- **R115** (event) When `scripts/run_nearby.sh` ends without `KEEP=1`, the recipe shall run the clean-up of the whole
   recipe.
 
 What it answers, in short: the nearby search never reads every item (it reads 9 cells by key, and a nearest-N
@@ -202,13 +222,13 @@ of a month is in Cost and clean-up.
 
 ## Copy and test in your project
 
-Start with [dynamodb](../README.md). This extension builds on `main/` and `lib.sh` and `ext-nearby/`. Its clean-up is the recipe's `clean_up.sh`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `ext-nearby/nearby.py`, `ext-nearby/scripts/` and `ext-nearby/clean_up.py`.
+Start with [dynamodb](../README.md). This extension builds on the main scenario (`scripts/run.sh`), on `scripts/lib.sh` and on its own files: [Files of this extension](#files-of-this-extension) names them. Its clean-up is the recipe's `scripts/clean_up.sh`. Try it first in your clone, in the recipe folder as it is. Then copy each file you take into your folder of the same name (`src/`, `scripts/`, `sim/`, `features/`, `tests/`), not into a copy of the recipe's folders: the imports work unchanged once your `pyproject.toml` has the recipe's pytest `pythonpath`, and [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository) says what else to change (the names of your resources, and any file whose name you already use). The files to adapt are `scripts/nearby.py`, `scripts/tags.py` and `scripts/clean_up.py`.
 
 The run creates the location lookup tables. It can use the fixtures included with the extension. Adapt the cell size, coordinates and lookup radius. Verify the results against the distance calculation before using the benchmark.
 
 ## Run it
 
-The capture of one live run is `../output/ext-nearby.txt`.
+The capture of one live run is `../evidence/ext-nearby.txt`.
 
 Run every command through `uv run`, so it uses the project's boto3: `nearby.py` needs one that knows
 `OnDemandThroughput` (1.44.2 does). A system `python3` may have an older one (1.34.46 does not), and `nearby.py`
@@ -227,26 +247,26 @@ so there is nothing to set. Use one `PREFIX` of your own for every step and for 
 
 ```bash
 export PREFIX=recipe-yourname AWS_REGION=ca-central-1
-KEEP=1 bash main/run.sh                       # first, once
-KEEP=1 bash ext-riders-and-drivers/run.sh     # the table $PREFIX-drivers stays
-DRY=1 uv run bash ext-nearby/run.sh           # prints every command, runs nothing
-KEEP=1 uv run bash ext-nearby/run.sh          # about 15 minutes; KEEP=1 keeps the tables for the calls below
+KEEP=1 bash scripts/run.sh                        # first, once
+KEEP=1 bash scripts/run_riders_and_drivers.sh     # the table $PREFIX-drivers stays
+DRY=1 uv run bash scripts/run_nearby.sh           # prints every command, runs nothing
+KEEP=1 uv run bash scripts/run_nearby.sh          # about 15 minutes; KEEP=1 keeps the tables for the calls below
 ```
 
-Without `KEEP=1`, `run.sh` ends with the whole recipe's clean-up (R115): it deletes the parent recipe's tables too,
+Without `KEEP=1`, `run_nearby.sh` ends with the whole recipe's clean-up (R115): it deletes the parent recipe's tables too,
 and the single calls below then fail. `SPEED=10` replays the hour in 6 minutes (about 80 write units a second, close
 to the ceiling of 100). CloudShell ends a session after 20 to 30 minutes without keyboard or pointer input, and a
 running process does not count ([CloudShell limits](https://docs.aws.amazon.com/cloudshell/latest/userguide/limits.html)):
 press a key now and then during the run. If the session ends anyway, sign in again, run the bare `bash
-clean_up.sh` to see which tables are left, and decide what to delete (Cost and clean-up).
+scripts/clean_up.sh` to see which tables are left, and decide what to delete (Cost and clean-up).
 
 The single calls, once the tables are there:
 
 ```bash
-uv run python ext-nearby/nearby.py nearby 40.7580 -73.9855 standard
-uv run python ext-nearby/nearby.py nearest 40.7580 -73.9855 weather 3
-uv run python ext-nearby/nearby.py bench
-uv run python ext-nearby/clean_up.py         # dry run: what the clean-up would delete
+uv run python scripts/nearby.py nearby 40.7580 -73.9855 standard
+uv run python scripts/nearby.py nearest 40.7580 -73.9855 weather 3
+uv run python scripts/nearby.py bench
+uv run python scripts/clean_up.py         # dry run: what the clean-up would delete
 ```
 
 ### AWS permissions
@@ -257,7 +277,7 @@ only. A transaction needs no permission of its own: DynamoDB checks the `PutItem
 permissions of the items in it
 ([IAM with transactions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis-iam.html)).
 If your role refuses one of these, the first transaction (step 3, `seed`) stops with an `AccessDeniedException`
-that names the action; run the bare `uv run bash clean_up.sh` to list what was made, delete it with `--yes`, and ask
+that names the action; run the bare `uv run bash scripts/clean_up.sh` to list what was made, delete it with `--yes`, and ask
 the course staff for the item permissions it names. Do not replace the
 transaction with separate writes: they cannot keep R81's promise, and a driver could be left in two cells.
 
@@ -271,7 +291,7 @@ and `s-ewr` under `dr5r#weather` and `s-jfk` under `dr5x#weather`. Step 6 answer
 `s-ewr` 17,626 m from ring 1 (9 Queries, covering 19,546 m); then `s-jfk` 23,036 m from rings 1 and 2 (25 Queries,
 covering 39,092 m); with `MAX_RINGS=1`, the three with `complete: false`. Step 7 prints the two errors, with 0 units.
 The bench (live only) reports p50, p95 and p99 for your run and compares the p99 with 1,000 ms; record your values,
-they need not match. One run's output, for example (*measured*, `../output/ext-nearby.txt`): `PASS: p50 19.8 ms,
+they need not match. One run's output, for example (*measured*, `../evidence/ext-nearby.txt`): `PASS: p50 19.8 ms,
 p95 22.9 ms, p99 33.8 ms against 1,000 ms over 837 requests`, 0 failures, 3,766.5 read units (837 × 9 Queries ×
 0.5, the same in every run). After the replay each of the 60 drivers was in exactly one cell item, under the
 cell and car type of its newest position in SIM02.
@@ -280,14 +300,14 @@ cell and car type of its newest position in SIM02.
 
 Prices: ca-central-1 on demand, Standard table class, 0.6875 USD per million write request units and 0.1375 USD per
 million read request units (the course price sheet `436c-student/prices.md` on the course server, DynamoDB file). Every cost cell is USD; a figure in brackets is CAD at 1 USD = 1.45 CAD, the course's
-planning rate; 1 GB = 2^30 bytes. **Measured** (the units `ReturnConsumedCapacity` reported in the live run, `../output/ext-nearby.txt`): one run, the
+planning rate; 1 GB = 2^30 bytes. **Measured** (the units `ReturnConsumedCapacity` reported in the live run, `../evidence/ext-nearby.txt`): one run, the
 row of the table below, used 29,239 write units (240 seed, 28,716 replay, 5 load, and 278 for the 69 cancelled
 transactions, which no reply reports: 2 units per item, *estimated* from the
 [transactions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html) page, "This
 capacity is consumed even when a transaction does not succeed") and 21,930.5 read units (60 seed, 18,081 replay,
 23 nearest, 3,766.5 bench): **0.023 USD (0.034 CAD), 0.08% of a 30 USD lease**. That figure is the measured units
 plus the estimated units of the cancelled transactions, times the prices: an estimate, not a bill. The whole session
-of that run (the parent's main/ and ext-riders-and-drivers, two benches, the clean-up) came to about 0.024 USD
+of that run (the parent's main scenario and ext-riders-and-drivers, two benches, the clean-up) came to about 0.024 USD
 (0.035 CAD). The 30-day and year columns are *computed* from those prices and the sizes
 below. Items are about 110 bytes, and a cell's drivers of one
 type stay under 4 KB (*assumed*: at most 32 standard drivers share a cell). 10% of positions move to another cell, an
@@ -320,25 +340,25 @@ This extension only (the two cell tables from the ledger, and the five attribute
 `$PREFIX-drivers`, which stays):
 
 ```bash
-uv run python ext-nearby/clean_up.py          # lists; deletes nothing
-uv run python ext-nearby/clean_up.py --yes    # deletes it
+uv run python scripts/clean_up.py          # lists; deletes nothing
+uv run python scripts/clean_up.py --yes    # deletes it
 ```
 
 Or the whole recipe (runs the extension's clean-up first, then deletes the parent's tables, `$PREFIX-drivers`
 included):
 
 ```bash
-uv run bash clean_up.sh                       # lists; deletes nothing
-uv run bash clean_up.sh --yes                 # deletes it
+uv run bash scripts/clean_up.sh                       # lists; deletes nothing
+uv run bash scripts/clean_up.sh --yes                 # deletes it
 ```
 
 The clean-up's last check looks for the two table names and prints `(no table ... left)`; a name still there that
-the ledger says this run created is a `FAILED` line and exit code 1. The ledger is `ext-nearby/state/ledger.jsonl`
+the ledger says this run created is a `FAILED` line and exit code 1. The ledger is `state/ledger.jsonl`
 (`LEDGER` names another); the recipes repository does not commit it, a team does.
 
 ## Adapt it
 
-- Your own points: a CSV `point_id, type, lat, lon` and `uv run python ext-nearby/nearby.py load --points my.csv`.
+- Your own points: a CSV `point_id, type, lat, lon` and `uv run python scripts/nearby.py load --points my.csv`.
 - Your own service area and types: `AREA` and `CAR_TYPES` at the top of `nearby.py`.
 - Another radius: keep the 3 × 3 block's reach above it. At precision 6 that is 611 m here; for a radius above that,
   use precision 5 (about 3,700 m) or read ring 2 as well.

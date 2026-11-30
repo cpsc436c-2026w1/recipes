@@ -1,14 +1,14 @@
 Feature: ext-read-path: my trip on the screen, also after a quiet time
   ext-read-path/README.md, "Requirements": R220 to R320. Data sets: ext-read-path/README.md, "Data". Offline, a
-  fake URL answers the calls with main/handler.py against moto, adds a request id and writes a REPORT line to a fake
-  log group; a fake clock stands in for the waits. @live examples run against the function of main/run.sh.
+  fake URL answers the calls with src/handler.py against moto, adds a request id and writes a REPORT line to a fake
+  log group; a fake clock stands in for the waits. @live examples run against the function of scripts/run.sh.
 
   @R220
   Rule: Each variant gets 200 calls, one at a time, from a fixed list of keys
 
     Example: The read mix
-      Given the variants of ext-read-path/variants.toml
-      When ext-read-path/run.sh plans its calls with seed 436
+      Given the variants of scripts/variants.toml
+      When scripts/run_read_path.sh plans its calls with seed 436
       Then the plan has 600 calls: 200 get-eventual, 200 get-strong and 200 rider
       And each of the trips t-0000 to t-0049 is read 4 times as get-eventual and 4 times as get-strong
       And each of the riders r-00 to r-04 is read 40 times
@@ -16,13 +16,13 @@ Feature: ext-read-path: my trip on the screen, also after a quiet time
 
     Example: The calls go one at a time
       Given the simulated data set SIM01 "stored-trips" in the fake tables
-      When ext-read-path/run.sh runs against the fake URL
+      When scripts/run_read_path.sh runs against the fake URL
       Then 600 calls are stored, each with its read units, caller time, HTTP status and request id
       And no call was sent before the answer of the call before it
 
     Example: Two key designs of a team
       Given variants.toml names the variants topic and topic-author with the same 50 keys
-      When ext-read-path/run.sh plans its calls with seed 436
+      When scripts/run_read_path.sh plans its calls with seed 436
       Then the plan has 400 calls: 200 topic and 200 topic-author
 
   @R230
@@ -53,14 +53,14 @@ Feature: ext-read-path: my trip on the screen, also after a quiet time
 
     Example: Started too early
       Given the last call to the URL was at 10:00:00 and the next gap of the plan is 15 minutes
-      When ext-read-path/run.sh --idle is started at 10:09:00
+      When scripts/run_read_path.sh --idle is started at 10:09:00
       Then no call is sent
       And it prints "next call due at 10:15:00"
 
     Example: Started after the gap
       Given the last call to the URL was at 10:00:00 and the next gap of the plan is 15 minutes
       And the REPORT line of the next call will have an Init Duration
-      When ext-read-path/run.sh --idle is started at 10:16:00
+      When scripts/run_read_path.sh --idle is started at 10:16:00
       Then one get is sent and stored as "after idle" with gap 15 and class cold
       And the next gap of the plan is 30 minutes
 
@@ -69,7 +69,7 @@ Feature: ext-read-path: my trip on the screen, also after a quiet time
 
     Example: Offline, three rounds
       Given the fake function's update finishes after 2 status reads
-      When ext-read-path/run.sh --fresh 3 --no-plan runs against the fake aws
+      When scripts/run_read_path.sh --fresh 3 --no-plan runs against the fake aws
       Then READ_PATH_ROUND is set to 1, 2 and 3, each before one get
       And each get is sent only after LastUpdateStatus is Successful
       And the 3 calls are stored as "fresh copy", each cold
@@ -80,14 +80,14 @@ Feature: ext-read-path: my trip on the screen, also after a quiet time
 
     Example: Offline, the writes and deletes
       Given the simulated data set SIM01 "stored-trips" in the fake tables
-      When ext-read-path/run.sh --busy-rider --no-plan runs against the fake URL
+      When scripts/run_read_path.sh --busy-rider --no-plan runs against the fake URL
       Then 300 trips of r-busy were written before the first rider call for r-busy and are deleted after the last
       And 200 calls are stored as rider for r-busy
 
     @live
     Example: The busy rider's Query reads more units than a quiet rider's
-      Given the API of main/run.sh is up with KEEP=1
-      When ext-read-path/run.sh --busy-rider runs in the sandbox
+      Given the API of scripts/run.sh is up with KEEP=1
+      When scripts/run_read_path.sh --busy-rider runs in the sandbox
       Then the median read units are 3.0 for rider r-busy and 0.5 for rider r-03
 
   @R280
@@ -96,7 +96,7 @@ Feature: ext-read-path: my trip on the screen, also after a quiet time
     Example: Offline, the writer's pace and its throttled writes
       Given the simulated data set SIM01 "stored-trips" in the fake tables
       And the fake DynamoDB throttles 4 of the writer's updates once each
-      When ext-read-path/run.sh --busy-rider --writer 5 --no-plan runs against the fake URL
+      When scripts/run_read_path.sh --busy-rider --writer 5 --no-plan runs against the fake URL
       Then 400 busy-rider calls are stored, 200 with writer off and 200 with writer on
       And the writer sent no more than 5 updates in any second
       And the writer reports 4 throttled and 4 retried writes, and 300 updates done
@@ -159,7 +159,7 @@ Feature: ext-read-path: my trip on the screen, also after a quiet time
     Example: A run with every option, offline, and one call fails
       Given the simulated data set SIM01 "stored-trips" in the fake tables
       And the fake URL fails one call
-      When ext-read-path/run.sh --busy-rider --writer 5 --fresh 3 runs against the fake aws
+      When scripts/run_read_path.sh --busy-rider --writer 5 --fresh 3 runs against the fake aws
       Then the only items written, updated or deleted are the 300 trips of r-busy, and none of them is left
       And the only change to the function is READ_PATH_ROUND, which is removed at the end
       And the only files it wrote are results.duckdb and its ledger lines, which end with both undone
@@ -167,7 +167,7 @@ Feature: ext-read-path: my trip on the screen, also after a quiet time
     Example: The busy rider's trips are deleted also when the calls stop with an error
       Given the simulated data set SIM01 "stored-trips" in the fake tables
       And the fake URL breaks on the 10th busy-rider call
-      When ext-read-path/run.sh --busy-rider --no-plan runs against the fake URL
+      When scripts/run_read_path.sh --busy-rider --no-plan runs against the fake URL
       Then the run ends with an error
       And none of the 300 trips of r-busy is left
 
@@ -178,7 +178,7 @@ Feature: ext-read-path: my trip on the screen, also after a quiet time
       Given the simulated data set SIM01 "stored-trips" in the fake tables
       And rider r-busy already has one trip in the fake tables
       And the fake function already has READ_PATH_ROUND
-      When ext-read-path/run.sh --busy-rider --fresh 3 runs against the fake aws
+      When scripts/run_read_path.sh --busy-rider --fresh 3 runs against the fake aws
       Then the run stops with exit code 1 before its first call
       And it prints "already has items"
       And it prints "already has the variable READ_PATH_ROUND"
@@ -189,6 +189,6 @@ Feature: ext-read-path: my trip on the screen, also after a quiet time
       And a stopped run left one of the 300 trips of r-busy in the fake tables
       And the fake function already has READ_PATH_ROUND
       And the ledger records both as created by an earlier run
-      When ext-read-path/run.sh --busy-rider --fresh 3 --no-plan runs against the fake aws
+      When scripts/run_read_path.sh --busy-rider --fresh 3 --no-plan runs against the fake aws
       Then none of the 300 trips of r-busy is left
       And READ_PATH_ROUND is removed at the end, and PREFIX is kept

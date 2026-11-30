@@ -14,7 +14,7 @@ from behave import given, then, when
 import read_path_fakes as F
 from harness import RECIPE
 
-import read_path  # noqa: E402  (read_path_fakes put ext-read-path on sys.path)
+import read_path  # noqa: E402  (read_path_fakes put scripts and sim on sys.path)
 import writer as writer_mod  # noqa: E402
 
 
@@ -80,7 +80,7 @@ def _run(context, argv):
         rp["throttle_state"] = F.throttle_once(writer_ddb, rp["throttle"])
     _note_writes(rp["ddb"], rp["writes"], rp["lam"].journal)
     _note_writes(writer_ddb, rp["writes"], rp["lam"].journal)
-    # the handler behind the fake URL has its own two clients (main/handler.py), which read while the writer writes
+    # the handler behind the fake URL has its own two clients (src/handler.py), which read while the writer writes
     _one_call_at_a_time(rp["ddb"], writer_ddb, api.handler.client, api.handler.ddb.meta.client)
     lines = []
     deps = read_path.Deps(send=api, sess=F.Sess(rp["ddb"], rp["lam"], rp["logs"]), now=rp["clock"].now,
@@ -109,9 +109,9 @@ def _rows(con, sql):
 
 # ---- the plan
 
-@given("the variants of ext-read-path/variants.toml")
+@given("the variants of scripts/variants.toml")
 def step_variants(context):
-    context.variants = read_path.load_variants(RECIPE / "ext-read-path" / "variants.toml", "https://fake/")
+    context.variants = read_path.load_variants(RECIPE / "scripts" / "variants.toml", "https://fake/")
 
 
 @given("variants.toml names the variants topic and topic-author with the same 50 keys")
@@ -123,7 +123,7 @@ def step_team_variants(context):
                          "body": {"key_field": "topic_id"}}]
 
 
-@when("ext-read-path/run.sh plans its calls with seed {seed:d}")
+@when("scripts/run_read_path.sh plans its calls with seed {seed:d}")
 def step_plan(context, seed):
     context.plan = read_path.plan(context.variants, seed)
     context.plan_again = read_path.plan(context.variants, seed)
@@ -162,13 +162,13 @@ def step_sim01(context):
     _tables(context)
 
 
-@when("ext-read-path/run.sh runs against the fake URL")
+@when("scripts/run_read_path.sh runs against the fake URL")
 def step_run_plain(context):
     _run(context, [])
 
 
-@when("ext-read-path/run.sh {args} runs against the fake URL")
-@when("ext-read-path/run.sh {args} runs against the fake aws")
+@when("scripts/run_read_path.sh {args} runs against the fake URL")
+@when("scripts/run_read_path.sh {args} runs against the fake aws")
 def step_run_args(context, args):
     _run(context, args.split())
 
@@ -262,7 +262,7 @@ def step_next_cold(context):
     _rp(context)["cold_next"] = True
 
 
-@when("ext-read-path/run.sh --idle is started at {hhmmss}")
+@when("scripts/run_read_path.sh --idle is started at {hhmmss}")
 def step_idle(context, hhmmss):
     rp = _rp(context)
     rp["clock"].t = datetime.fromisoformat(f"2026-11-23T{hhmmss}+00:00")
@@ -451,7 +451,7 @@ def step_summary(context):
     con = duckdb.connect(str(context.tmp / "results.duckdb"))
     prices = tomllib.loads((RECIPE / "prices.toml").read_text())
     context.summary = read_path.summary(con, prices)
-    context.srows = _rows_params(con, (RECIPE / "ext-read-path" / "summary.sql").read_text(),
+    context.srows = _rows_params(con, (RECIPE / "scripts" / "summary.sql").read_text(),
                                  read_path.price_params(prices))
     con.close()
 
@@ -578,8 +578,8 @@ def step_var_there(context):
 @given("the ledger records both as created by an earlier run")
 def step_ledger_created(context):
     from tags import record
-    record("dynamodb-items", "recipe-rider-trips:r-busy", "created", script="ext-read-path/run.sh --busy-rider")
-    record("lambda-env", "recipe-api:READ_PATH_ROUND", "created", script="ext-read-path/run.sh --fresh")
+    record("dynamodb-items", "recipe-rider-trips:r-busy", "created", script="scripts/run_read_path.sh --busy-rider")
+    record("lambda-env", "recipe-api:READ_PATH_ROUND", "created", script="scripts/run_read_path.sh --fresh")
 
 
 @then("the run stops with exit code 1 before its first call")
@@ -607,8 +607,8 @@ def step_none_left(context):
 
 # ---- live (excluded by default: behave.ini)
 
-@given("the API of main/run.sh is up with KEEP=1")
-@when("ext-read-path/run.sh --busy-rider runs in the sandbox")
+@given("the API of scripts/run.sh is up with KEEP=1")
+@when("scripts/run_read_path.sh --busy-rider runs in the sandbox")
 @then("the median read units are 3.0 for rider r-busy and 0.5 for rider r-03")
 def step_live_rp(context):
     raise AssertionError("a @live example: run it in a sandbox by hand, README 'Run it live'")

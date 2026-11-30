@@ -33,16 +33,18 @@ def test_every_uv_run_python_command_of_the_readme_names_an_env_file():
 
 
 @pytest.mark.parametrize("argv", [
-    ["-m", "main.run", "ask", "--model", "stub", "--yes", "--request-id", "req-1"],
-    ["-m", "main.run", "ask", "--model", "stub", "--no", "--request-id", "req-1"],
-    ["-m", "main.run", "ask", "--model", "stub", "--stub", "runaway", "--yes", "--request-id", "req-1"],
-    ["-m", "main.run", "ask", "--model", "stub", "--stub", "wrong_arguments", "--yes", "--request-id", "req-1"],
+    ["ask", "--model", "stub", "--yes", "--request-id", "req-1"],
+    ["ask", "--model", "stub", "--no", "--request-id", "req-1"],
+    ["ask", "--model", "stub", "--stub", "runaway", "--yes", "--request-id", "req-1"],
+    ["ask", "--model", "stub", "--stub", "wrong_arguments", "--yes", "--request-id", "req-1"],
 ])
 def test_the_captured_offline_runs_are_what_the_commands_print_now(argv):
-    done = subprocess.run([sys.executable, *argv], cwd=ROOT, capture_output=True, text=True, timeout=120)
-    captured = (ROOT / "output" / "main-local.txt").read_text()
-    command = "$ uv run --env-file .env.example python " + " ".join(argv)
-    assert command in captured
+    done = subprocess.run([sys.executable, "scripts/run.py", *argv], cwd=ROOT, capture_output=True, text=True, timeout=120)
+    captured = (ROOT / "evidence" / "main-local.txt").read_text()
+    commands = [line for line in captured.splitlines()
+                if line.startswith("$ uv run --env-file .env.example python ") and line.endswith(" " + " ".join(argv))]
+    assert len(commands) == 1, commands
+    command = commands[0]
     block = captured.split(command + "\n", 1)[1].split("\n\n", 1)[0]
     assert block == done.stdout.strip() + f"\nexit code {done.returncode}"
 
@@ -71,5 +73,5 @@ def test_the_readme_keeps_the_wording_rulings():
 def test_the_example_domain_is_named_in_one_place_each():
     """A team replaces the tools in contracts, tools, store and the data file; the hooks name no tool of the example
     except through WRITE_TOOLS and the approval's reason."""
-    hooks = (ROOT / "main" / "hooks.py").read_text()
+    hooks = (ROOT / "src" / "hooks.py").read_text()
     assert "search_books" not in hooks and "get_holds" not in hooks

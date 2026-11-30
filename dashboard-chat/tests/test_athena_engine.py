@@ -20,12 +20,12 @@ from moto import mock_aws
 
 from athena_engine import AthenaEngine, Deadline, LocalInvoker
 from chat_athena import RealClock, ask
-from main.sqlcheck import SqlRejected, check_sql
+from sqlcheck import SqlRejected, check_sql
 from settings import (DAILY_LIMIT_RESULT, MB, QUERY_LIMIT_RESULT, SCAN_LIMIT_RESULT, Limits, Names, athena_usd,
                       billed_mb)
 from standin import SIM01_COUNTS, Offline, ScriptedModel, StandInAthena, VirtualClock, make_sim01
 
-EXT = Path(__file__).resolve().parent.parent / "ext-athena-engine"
+EXT = Path(__file__).resolve().parent.parent / "scripts"
 ONE_ZONE = "SELECT COUNT(*) AS trips FROM trips WHERE pickup_zone_id = 161 AND requested_day = DATE '2024-03-14'"
 
 
@@ -147,7 +147,7 @@ def test_role_refusal_is_access_denied_and_bills_nothing(tmp_path, aws):
     assert off.billed_today_bytes() == 0
 
 
-# The reasons the live R170 run got (output/ext-athena-engine-live.txt): the role's Glue refusals end the query as
+# The reasons the live R170 run got (evidence/ext-athena-engine-live.txt): the role's Glue refusals end the query as
 # FAILED, after StartQueryExecution went through.
 GLUE_REFUSALS = [
     "FAILED: Execution Error, return code 1 from org.apache.hadoop.hive.ql.exec.DDLTask. MetaException(message:User: "
@@ -218,7 +218,7 @@ def test_billed_mb_and_cost():
 
 
 def test_trace_item_has_scanned_billed_and_both_costs(off, tmp_path):
-    from main.traces import LocalTraces
+    from traces import LocalTraces
 
     traces = LocalTraces(tmp_path / "t.jsonl")
     a = ask("q", model=ScriptedModel([ONE_ZONE], off.clock), engine=off.engine, clock=off.clock, traces=traces)
@@ -239,13 +239,13 @@ def test_fourth_query_of_one_reply_is_refused(off):
 
 
 def test_tool_result_is_the_refusal_word_for_word(off):
-    from main.chat import ToolRefused, _run_tool
-    from main.model import ToolCall
+    from chat import ToolRefused, _run_tool
+    from model import ToolCall
 
     off.engine.new_question(Deadline(off.clock, 18))
     for _ in range(3):
         off.engine.queries.append({"ran": True})
-    from main.chat import Answer
+    from chat import Answer
 
     result = _run_tool(ToolCall("c", "run_sql", {"sql": ONE_ZONE}), off.engine, Answer("r", "q", "u", "x"), 0.0, ())
     assert result == {"error": QUERY_LIMIT_RESULT}
@@ -352,8 +352,8 @@ def trickle_url():
 def test_late_invocation_deadline_trickled_model_reply(trickle_url, scale, tmp_path):
     """(c) a model reply trickled one byte at a time: httpx's timeout never fires; the question still ends by the
     deadline, and the worker left behind writes no trace."""
-    from main.model import GatewayModel
-    from main.traces import LocalTraces
+    from model import GatewayModel
+    from traces import LocalTraces
 
     limits = Limits().scaled(scale)
     model = GatewayModel(trickle_url, "test-token", "qwen3.6-35b-a3b")
@@ -436,7 +436,7 @@ def test_chat_workgroup_from_helper(aws, ledger):
     assert cfg["BytesScannedCutoffPerQuery"] == 104_857_600 and cfg["EnforceWorkGroupConfiguration"] is True
     assert cfg["ResultConfiguration"]["OutputLocation"].endswith("/athena-results/chat-wg/")
     assert cfg["EngineVersion"]["SelectedEngineVersion"] == "Athena engine version 3"
-    clean = _load("athena_clean_up", "clean_up.py")
+    clean = _load("athena_clean_up", "clean_up_athena_engine.py")
     steps = clean.clean_up(Names("test"), yes=True, sess=sess)
     assert "athena workgroup test-chat-wg" in steps.removed
 
@@ -487,7 +487,7 @@ def test_clean_up_deletes_what_it_owns_and_keeps_the_bucket(aws, ledger, tmp_pat
         glue.create_table(DatabaseName="test_chat", TableInput={"Name": t})
     sess.client("athena").create_work_group(Name="test-chat-wg", Configuration={})
     record("athena-workgroup", "test-chat-wg", "borrowed")  # made by someone else: kept
-    clean = _load("athena_clean_up", "clean_up.py")
+    clean = _load("athena_clean_up", "clean_up_athena_engine.py")
     steps = clean.clean_up(names, yes=True, sess=sess)
     assert not steps.failed, steps.failed
     keys = [o["Key"] for o in s3.list_objects_v2(Bucket=bucket).get("Contents", [])]
@@ -499,7 +499,7 @@ def test_clean_up_deletes_what_it_owns_and_keeps_the_bucket(aws, ledger, tmp_pat
 
 
 def test_clean_up_without_yes_contacts_nothing(monkeypatch):
-    clean = _load("athena_clean_up", "clean_up.py")
+    clean = _load("athena_clean_up", "clean_up_athena_engine.py")
     monkeypatch.setattr(clean.boto3, "Session", lambda **k: (_ for _ in ()).throw(AssertionError("AWS called")))
     steps = clean.clean_up(Names("test"), yes=False)
     assert steps.dry_run and len(steps.removed) == 7
@@ -559,7 +559,7 @@ assert socket and StandInAthena and LocalInvoker  # imported for the reader
 def test_query_stopped_at_the_deadline_still_reaches_the_trace(tmp_path):
     """The function stops the query at the deadline and returns a moment after: the grace lets its billed bytes
     and the model's cost into the trace (wall clock, scaled)."""
-    from main.traces import LocalTraces
+    from traces import LocalTraces
 
     limits = Limits().scaled(SCALE)
 

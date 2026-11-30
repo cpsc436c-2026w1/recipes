@@ -160,17 +160,17 @@ def step_fake_bucket_keep(context, script, bucket):
     _fake(context, script, BUCKET=bucket, KEEP="1")
 
 
-@given('main/run.sh has run against the local stand-in with KEEP=1 and PREFIX "{prefix}"')
+@given('scripts/run.sh has run against the local stand-in with KEEP=1 and PREFIX "{prefix}"')
 def step_main_ran(context, prefix):
     context.prefix = prefix
-    run = support.shared_run(context, "main", "main/run.sh", KEEP="1", PREFIX=prefix)
+    run = support.shared_run(context, "main", "scripts/run.sh", KEEP="1", PREFIX=prefix)
     assert run.code == 0, run.out[-1500:] + run.err[-1500:]
     context.main = run
 
 
-@given("ext-riders-and-drivers/run.sh has run after it with KEEP=1")
+@given("scripts/run_riders_and_drivers.sh has run after it with KEEP=1")
 def step_riders_ran(context):
-    run = support.shared_run(context, "riders", "ext-riders-and-drivers/run.sh", KEEP="1", PREFIX=context.prefix)
+    run = support.shared_run(context, "riders", "scripts/run_riders_and_drivers.sh", KEEP="1", PREFIX=context.prefix)
     assert run.code == 0, run.out[-1500:] + run.err[-1500:]
 
 

@@ -1,5 +1,5 @@
 Feature: Extension: one trace item per model call or tool call
-  Tracer and calls_of in ext-traces/trace_store.py, the file a team copies, and trace_run.py.
+  Tracer and calls_of in src/trace_store.py, the file a team copies, and trace_run.py.
   ext-traces/README.md, "Requirements": R60 to R66. Against moto, with a clock the scenario moves.
 
   Background:

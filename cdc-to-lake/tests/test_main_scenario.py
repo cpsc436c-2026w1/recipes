@@ -6,10 +6,10 @@ import io
 import boto3
 from moto import mock_aws
 
-from main.config import Settings
-from main.infra import create_function, create_table, firehose_config, function_zip
-from main.lake import LocalFirehose, LocalLake
-from main.run import CHANGED, REMOVED, run_local
+from config import Settings
+from infra import create_function, create_table, firehose_config, function_zip
+from local_lake import LocalFirehose, LocalLake
+from run import CHANGED, REMOVED, run_local
 
 
 def test_changed_item_appears_in_the_lake(tmp_path):

@@ -4,7 +4,7 @@
 
 [[step]]
 name = "ext-backfill"
-command = "cd ../project-skeleton && env -u VIRTUAL_ENV uv run python ext-backfill/clean_up.py --yes"
+command = "cd ../project-skeleton && env -u VIRTUAL_ENV uv run python scripts/clean_up_backfill.py --yes"
 
 [[step]]
 name = "shared bucket and workgroups"

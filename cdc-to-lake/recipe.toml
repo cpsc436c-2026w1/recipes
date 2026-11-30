@@ -46,29 +46,29 @@ source = "Lambda docs (asynchronous error handling); DynamoDB docs (condition ex
 
 [instruments]
 files = [
-  "main/handler.py",
-  "main/infra.py",
-  "main/sql/create_table.sql",
-  "main/sql/current_view.sql",
-  "main/sql/freshness.sql",
-  "ext-lag-alarm/lag.py",
-  "ext-rollback-or-schema/rollback.py",
-  "ext-rollback-or-schema/schema_change.py",
-  "ext-maintenance/maintenance.py",
-  "ext-maintenance/compact_days.py",
-  "ext-maintenance/nightly_ops.py",
-  "ext-maintenance/land_parquet.py",
-  "ext-maintenance/clean_up.py",
-  "ext-scheduled-merge/merge_run.py",
-  "ext-scheduled-merge/merge.py",
-  "ext-scheduled-merge/sql/trips_source.sql",
-  "ext-scheduled-merge/sql/merge_trips.sql",
-  "ext-scheduled-merge/sql/rebuild_counts.sql",
-  "ext-scheduled-merge/sql/athena_tables.sql",
-  "ext-scheduled-merge/live_run.py",
-  "ext-scheduled-merge/clean_up.py",
-  "main/jobs.py",
-  "clean_up.py",
+  "src/handler.py",
+  "scripts/infra.py",
+  "scripts/sql/create_table.sql",
+  "scripts/sql/current_view.sql",
+  "scripts/sql/freshness.sql",
+  "scripts/lag.py",
+  "scripts/rollback.py",
+  "scripts/schema_change.py",
+  "scripts/maintenance.py",
+  "src/compact_days.py",
+  "scripts/nightly_ops.py",
+  "sim/land_parquet.py",
+  "scripts/clean_up_maintenance.py",
+  "src/merge_run.py",
+  "scripts/merge.py",
+  "src/sql/trips_source.sql",
+  "src/sql/merge_trips.sql",
+  "src/sql/rebuild_counts.sql",
+  "src/sql/athena_tables.sql",
+  "scripts/live_run.py",
+  "scripts/clean_up_scheduled_merge.py",
+  "scripts/jobs.py",
+  "scripts/clean_up.py",
 ]
 
 [validates]
@@ -79,29 +79,29 @@ shows = "a changed item appears in the lake query and a removed one leaves the c
 setup = "uv sync"
 test = "uv run pytest -q"
 scenarios = "uv run behave"        # offline: the scenarios of the README's Requirements
-run = "uv run python -m main.run --target aws"
-run_offline = "uv run python -m main.run"
-clean = "uv run python clean_up.py --yes"   # run it first without --yes: it lists what it would delete
+run = "uv run python scripts/run.py --target aws"
+run_offline = "uv run python scripts/run.py"
+clean = "uv run python scripts/clean_up.py --yes"   # run it first without --yes: it lists what it would delete
 
 [extension_commands]
-ext-lag-alarm = "uv run python ext-lag-alarm/lag.py --target aws"
-ext-rollback-or-schema = "uv run python ext-rollback-or-schema/rollback.py --target aws"
-ext-rollback-or-schema-schema = "uv run python ext-rollback-or-schema/schema_change.py --target aws"
-ext-maintenance = "uv run python ext-maintenance/maintenance.py --target aws --schedule"
-ext-maintenance-register = "uv run python ext-maintenance/maintenance.py --target aws --register-partitions"
-ext-maintenance-measure = "uv run python ext-maintenance/maintenance.py --target aws --measure --all-days"
-ext-maintenance-clean = "uv run python ext-maintenance/clean_up.py --yes"
-ext-scheduled-merge-offline = "uv run python ext-scheduled-merge/merge.py"
-ext-scheduled-merge = "uv run python ext-scheduled-merge/merge.py --target aws up"
-ext-scheduled-merge-live = "uv run python ext-scheduled-merge/live_run.py"
-ext-scheduled-merge-clean = "uv run python ext-scheduled-merge/clean_up.py --yes"
+ext-lag-alarm = "uv run python scripts/lag.py --target aws"
+ext-rollback-or-schema = "uv run python scripts/rollback.py --target aws"
+ext-rollback-or-schema-schema = "uv run python scripts/schema_change.py --target aws"
+ext-maintenance = "uv run python scripts/maintenance.py --target aws --schedule"
+ext-maintenance-register = "uv run python scripts/maintenance.py --target aws --register-partitions"
+ext-maintenance-measure = "uv run python scripts/maintenance.py --target aws --measure --all-days"
+ext-maintenance-clean = "uv run python scripts/clean_up_maintenance.py --yes"
+ext-scheduled-merge-offline = "uv run python scripts/merge.py"
+ext-scheduled-merge = "uv run python scripts/merge.py --target aws up"
+ext-scheduled-merge-live = "uv run python scripts/live_run.py"
+ext-scheduled-merge-clean = "uv run python scripts/clean_up_scheduled_merge.py --yes"
 
 [env]
 PREFIX = "first part of every AWS resource name; default recipe"
 AWS_REGION = "ca-central-1"
 LAMBDA_ROLE_ARN = "optional: existing role for the Lambda function (stream read, Firehose write, failures queue, logs); created otherwise"
 FIREHOSE_ROLE_ARN = "optional: existing role Firehose assumes (Glue table, S3 bucket); created otherwise"
-SCHEDULER_ROLE_ARN = "optional: the role of the schedules ext-maintenance made before its revision (clean_up.py removes them); --schedule now creates $PREFIX-compact-scheduler-role"
+SCHEDULER_ROLE_ARN = "optional: the role of the schedules ext-maintenance made before its revision (scripts/clean_up.py removes them); --schedule now creates $PREFIX-compact-scheduler-role"
 MERGE_READS_RAW = "ext-maintenance: 1 when ext-scheduled-merge reads the same raw files (set by --schedule when the merge is deployed)"
 K_DAYS = "ext-scheduled-merge: days of lateness the rebuild covers; default 3"
 PERIOD = "ext-scheduled-merge: day, week or month; default day"
@@ -109,7 +109,7 @@ BUCKET = "optional; default {PREFIX}-cdc-lake-{account id}"
 BUFFER_SECONDS = "Firehose buffer interval; default 60"
 LAG_LIMIT_SECONDS = "alarm limit for change to queryable; default 300"
 
-[resources]                         # what a real run creates; clean_up.py removes all of it
+[resources]                         # what a real run creates; scripts/clean_up.py removes all of it
 dynamodb = ["table $PREFIX-trips (with its stream)"]
 lambda = ["function $PREFIX-cdc-to-firehose", "event source mapping on the table's stream", "log group /aws/lambda/$PREFIX-cdc-to-firehose"]
 firehose = ["stream $PREFIX-trip-changes"]
@@ -117,7 +117,7 @@ sqs = ["queue $PREFIX-cdc-failures (the batches Lambda gave up on)"]
 glue = ["database ${PREFIX}_cdc (hyphens become underscores)", "table trip_changes", "view trips_current"]
 s3 = ["bucket $PREFIX-cdc-lake-<account> (unless BUCKET is set)", "prefixes lake/, athena-results/, firehose-errors/, freshness/"]
 cloudwatch = ["alarm $PREFIX-cdc-lag", "alarm $PREFIX-cdc-iterator-age", "alarms $PREFIX-compact-errors, $PREFIX-compact-missed (ext-maintenance)"]
-scheduler = ["schedule $PREFIX-lake-optimize, schedule $PREFIX-lake-vacuum (ext-maintenance before its revision; clean_up.py)", "group $PREFIX-maintenance-compaction with $PREFIX-compact-schedule and $PREFIX-lake-vacuum (ext-maintenance/clean_up.py)", "group $PREFIX-scheduled-merge with $PREFIX-merge-hourly (ext-scheduled-merge/clean_up.py)"]
+scheduler = ["schedule $PREFIX-lake-optimize, schedule $PREFIX-lake-vacuum (ext-maintenance before its revision; scripts/clean_up.py)", "group $PREFIX-maintenance-compaction with $PREFIX-compact-schedule and $PREFIX-lake-vacuum (scripts/clean_up_maintenance.py)", "group $PREFIX-scheduled-merge with $PREFIX-merge-hourly (scripts/clean_up_scheduled_merge.py)"]
 lambda_jobs = ["function $PREFIX-compact-days (ext-maintenance)", "function $PREFIX-merge-run (ext-scheduled-merge)"]
 lake_shared = ["bucket $PREFIX-lake-<account>, workgroups $PREFIX-wg and $PREFIX-ctas-wg, run log $PREFIX-runs: simulated-runs' helpers (scripts/lake.py down)"]
 glue_lake = ["database ${PREFIX}_lake: trip_events, trips, zone_counts (ext-scheduled-merge); trip_events_parquet (ext-maintenance, kept)"]
@@ -127,9 +127,9 @@ iam = ["roles $PREFIX-cdc-lambda-role, $PREFIX-cdc-firehose-role, $PREFIX-cdc-sc
 [constraints]
 no_keys_in_code = true
 name_prefix_env = "PREFIX"
-roles_least_privilege = "main/infra.py role_policies"   # created per service unless an *_ROLE_ARN is set; clean_up.py removes only tagged ones
+roles_least_privilege = "scripts/infra.py role_policies"   # created per service unless an *_ROLE_ARN is set; scripts/clean_up.py removes only tagged ones
 append_only_change_log = true        # never update or delete rows in trip_changes from the stream; AppendOnly = true
-one_sql_text = true                  # main/sql/*.sql must run in Athena and in DuckDB
-columns_in_three_places = "main/handler.py ITEM_FIELDS, main/sql/create_table.sql, main/lake.py iceberg_schema (tests/test_schema.py)"
+one_sql_text = true                  # scripts/sql/*.sql must run in Athena and in DuckDB
+columns_in_three_places = "src/handler.py ITEM_FIELDS, scripts/sql/create_table.sql, sim/local_lake.py iceberg_schema (tests/test_schema.py)"
 tests_offline = true                 # moto, local Iceberg, DuckDB; no network, no account
 schedules_removed_by_clean_up = true

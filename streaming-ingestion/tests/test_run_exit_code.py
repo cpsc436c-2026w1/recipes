@@ -30,7 +30,7 @@ def fake_clean_up(failed):
 
 
 def main_run(monkeypatch, broken=False):
-    mod = load("si_main_run", "main/run.py")
+    mod = load("si_main_run", "scripts/run.py")
     monkeypatch.setattr(mod, "infra", MagicMock())
     monkeypatch.setattr(mod, "producer", MagicMock())
     monkeypatch.setattr(mod, "lag", MagicMock())
@@ -41,7 +41,7 @@ def main_run(monkeypatch, broken=False):
 
 
 def fan_out_run(monkeypatch, broken=False):
-    mod = load("si_fan_out_run", "ext-fan-out/run.py")
+    mod = load("si_fan_out_run", "scripts/run_fan_out.py")
     monkeypatch.setattr(mod, "infra", MagicMock())
     monkeypatch.setattr(mod, "lag", MagicMock())
     monkeypatch.setattr(mod, "make_topic_and_queues", MagicMock())
@@ -54,7 +54,7 @@ def fan_out_run(monkeypatch, broken=False):
 
 
 def windowed_run(monkeypatch, broken=False):
-    mod = load("si_windowed_run", "ext-windowed-aggregates/run.py")
+    mod = load("si_windowed_run", "scripts/run_windowed_aggregates.py")
     monkeypatch.setattr(mod, "infra", MagicMock())
     monkeypatch.setattr(mod, "producer", MagicMock())
     monkeypatch.setattr(mod, "deploy", MagicMock(return_value="uuid"))

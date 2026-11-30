@@ -288,7 +288,7 @@ def no_waits(context):
 
 
 def load(name: str, rel: str):
-    """A module by its path: main/run.py and the two extensions' run.py are all called run."""
+    """A module by its path, under a name of the caller's choice."""
     spec = importlib.util.spec_from_file_location(name, ROOT / rel)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -311,8 +311,8 @@ def run(context, fn, *args, **kwargs):
     return result
 
 
-SCRIPTS = {"main/run.py": "main/run.py", "windowed aggregates": "ext-windowed-aggregates/run.py",
-           "fan-out": "ext-fan-out/run.py"}
+SCRIPTS = {"scripts/run.py": "scripts/run.py", "windowed aggregates": "scripts/run_windowed_aggregates.py",
+           "fan-out": "scripts/run_fan_out.py"}
 
 
 def run_script(context, which: str, args: str):
@@ -323,14 +323,14 @@ def run_script(context, which: str, args: str):
 
 
 def run_clean_up(context, *args: str):
-    """clean_up.py as the command line runs it, with these arguments (not behave's own)."""
+    """scripts/clean_up.py as the command line runs it, with these arguments (not behave's own)."""
     import runpy
 
     sys.modules.pop("clean_up", None)
-    argv, sys.argv = sys.argv, [str(ROOT / "clean_up.py"), *args]
+    argv, sys.argv = sys.argv, [str(ROOT / "scripts/clean_up.py"), *args]
     try:
         with no_waits(context):
-            return run(context, runpy.run_path, str(ROOT / "clean_up.py"), run_name="__main__")
+            return run(context, runpy.run_path, str(ROOT / "scripts/clean_up.py"), run_name="__main__")
     finally:
         sys.argv = argv
 
@@ -368,7 +368,7 @@ def items(table: str) -> list[dict]:
 
 
 def lag_rows(printed: str) -> dict[str, tuple[float, float]]:
-    """The table of the lag main/run.py prints: part -> (median s, p95 s)."""
+    """The table of the lag scripts/run.py prints: part -> (median s, p95 s)."""
     import re
 
     return {m.group(1).strip(): (float(m.group(2)), float(m.group(3)))

@@ -345,6 +345,8 @@ def test_an_ours_tag_gives_a_reason_and_points_at_no_code(tmp_path, tag, pointer
     ("<!--src: receipt: output/main.txt -->", True),
     ("<!--src: receipt: ../output/ext-cache.txt, the last line -->", True),
     ("<!--src: receipt: ../llm-gateway/output/main-offline.txt shows 429 -->", True),
+    ("<!--src: receipt: evidence/main.txt -->", True),                       # a recipe with the team layout
+    ("<!--src: receipt: ../streaming-ingestion/evidence/main.txt -->", True),
     ("<!--src: receipt: ../llm-gateway/main/app.py -->", False),
     ("<!--src: receipt: the three API pages, read 2026-11-13 -->", False),
     ("<!--src: receipt: main/handler.py send -->", False),

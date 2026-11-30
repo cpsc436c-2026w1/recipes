@@ -15,7 +15,7 @@ REGION = "ca-central-1"
 def load_run():
     import importlib.util
     from pathlib import Path
-    path = Path(__file__).parent.parent / "ext-windowed-aggregates" / "run.py"
+    path = Path(__file__).parent.parent / "scripts" / "run_windowed_aggregates.py"
     spec = importlib.util.spec_from_file_location("windowed_run", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

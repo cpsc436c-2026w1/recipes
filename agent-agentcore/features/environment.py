@@ -13,7 +13,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+for folder in (ROOT / "sim", ROOT / "scripts", ROOT / "src", ROOT):
+    sys.path.insert(0, str(folder))
 
 from tests.offline_env import example_env  # noqa: E402
 

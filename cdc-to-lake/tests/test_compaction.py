@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path += [p for p in [str(ROOT / "ext-maintenance"), str(ROOT / "scripts"), str(ROOT / "tests"), str(ROOT)] if p not in sys.path]   # appended: the recipe's clean_up.py stays first
+sys.path += [p for p in [str(ROOT / "src"), str(ROOT / "scripts"), str(ROOT / "sim"), str(ROOT / "tests")] if p not in sys.path]
 
 import compact_days as cd  # noqa: E402
 import nightly_ops  # noqa: E402
@@ -21,7 +21,7 @@ TWO_DAYS_ON = datetime(2026, 11, 25, 11, 0, tzinfo=timezone.utc)
 
 
 def load_clean_up():
-    spec = importlib.util.spec_from_file_location("maintenance_clean_up", ROOT / "ext-maintenance" / "clean_up.py")
+    spec = importlib.util.spec_from_file_location("maintenance_clean_up", ROOT / "scripts" / "clean_up_maintenance.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -186,7 +186,7 @@ def test_optimize_and_files_statements():
 def test_files_per_day_come_from_partitions_not_files():
     # Athena's "<table>$files" has no partition column (query 6055abcb-f53a-4d3c-a8d8-227cf71fc08f failed with
     # COLUMN_NOT_FOUND on partition.ts_day, 2026-11-23); "<table>$partitions" has partition.<column>_day as a date and
-    # file_count, the data files of the day (query da226747-190e-42e3-aba6-a2e56b139406). output/athena-probes.txt
+    # file_count, the data files of the day (query da226747-190e-42e3-aba6-a2e56b139406). evidence/athena-probes.txt
     sql = cd.files_sql("d", "t", "change_time")
     assert sql == ('SELECT CAST(partition.change_time_day AS varchar) AS day, file_count AS files '
                    'FROM "d"."t$partitions" ORDER BY 1')
