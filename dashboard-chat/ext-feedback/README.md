@@ -47,7 +47,7 @@ The scenarios are in `features/feedback.feature`.
 
 ## Copy and test in your project
 
-1. Start with [dashboard-chat/main/](../README.md). Copy `main/` and `scripts/` and `ext-feedback/` into your team repo, keeping the relative paths. For a standalone run, keep the full recipe folder so the setup, tests, fixtures and cleanup can find their inputs.
+1. Start with [dashboard-chat/main/](../README.md). This extension builds on `main/` and `scripts/` and `ext-feedback/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
 2. Use the existing CLI trace store. The vote updates the item's feedback field and uses the same trace key.
 3. Pass the question's trace ID from your UI to `feedback.py` and use the report to check that a down vote can be found again. Run the offline check below on the original fixture before changing your inputs.
 

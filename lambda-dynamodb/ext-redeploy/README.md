@@ -37,7 +37,7 @@ The scenarios are in `features/extensions.feature`.
 
 ## Copy and test in your project
 
-Start with [lambda-dynamodb](../README.md). Copy `main/` and `lib.sh` and `ext-redeploy/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are `run.sh`.
+Start with [lambda-dynamodb](../README.md). This extension builds on `main/` and `lib.sh` and `ext-redeploy/`. Its clean-up is the recipe's `clean_up.py` and `clean_up.sh`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The file to adapt is `run.sh`.
 
 Reuse the existing Lambda function, IAM role and function URL. Update main/handler.py and redeploy its package. Call the old URL to check the changed behavior.
 

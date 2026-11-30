@@ -1,7 +1,7 @@
 # The steps of scripts/teardown.sh: every recipe's clean-up and every team script's `down`. Steps with hourly parts
 # run first (hourly = true), in the order written; `last = true` runs at the end (the shared bucket). A command is
 # run from this folder; a Python script runs in the same process (`uv run python` is not needed here).
-# Add one [[step]] per recipe you copied, for example:
+# Add one [[step]] for each clean-up your project has. In a clone of the recipes, for example:
 #   [[step]]
 #   name = "ext-backfill"
 #   command = "../project-skeleton/ext-backfill/clean_up.py --yes"

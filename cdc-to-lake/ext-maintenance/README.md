@@ -139,7 +139,7 @@ Run log items of job `compact-days`: per run (`run_id` its start time) `run_stat
 
 ## Copy and test in your project
 
-1. Start with [cdc-to-lake/main/](../README.md). Copy `main/` (including its SQL) and `scripts/` and `ext-maintenance/` into your team repo, keeping the relative paths. For a standalone run, keep the full recipe folder so the setup, tests, fixtures and cleanup can find their inputs.
+1. Start with [cdc-to-lake/main/](../README.md). This extension builds on `main/` (including its SQL) and `scripts/` and `ext-maintenance/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
 2. Use the existing lake and query workgroup. The scheduled path creates a function, schedule and alarms. Use the extension's `clean_up.py` for its schedule and function.
 3. Set the partition and file-count threshold in `compact_days.py` and compare the query's results and scanned bytes before and after maintenance. Run the offline check below on the original fixture before changing your inputs.
 

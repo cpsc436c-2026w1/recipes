@@ -55,7 +55,7 @@ The scenarios are in `features/nightly_report.feature`.
 
 ## Copy and test in your project
 
-Start with [dynamodb](../README.md). Copy `main/` and `lib.sh` and `ext-nightly-report/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are `run.sh`.
+Start with [dynamodb](../README.md). This extension builds on `main/` and `lib.sh` and `ext-nightly-report/`. Its clean-up is the recipe's `clean_up.sh`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The file to adapt is `run.sh`.
 
 Reuse the trips table, switch on point-in-time recovery and export its data to S3 for the Athena report. Change the report's group and measure while keeping the export and live reads separate.
 

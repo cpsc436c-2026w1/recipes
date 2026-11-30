@@ -32,9 +32,13 @@ The README section "Using more than one recipe" says what to check. In short:
   run every part under one `PREFIX`, and rename what two recipes name the same (`$PREFIX-api` in `project-skeleton`
   and `lambda-dynamodb`; `$PREFIX-updates` in `project-skeleton` and `streaming-ingestion`). The lake recipes share
   one bucket on purpose, and `lambda-dynamodb` uses the tables of `dynamodb`.
-- Copy what the team takes into the team's repository ("Copy and test in your project" in an extension README,
-  "Adapt it" in a recipe README). Keep each copied recipe folder as its own uv project, or merge them as the README
-  says.
+- Try a recipe in its own folder of the clone, unchanged. Put what the team takes into the team's existing repository
+  structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in
+  `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move: fix the imports and paths
+  that pointed at the recipe's layout, tag the copied scenarios with the team's requirement IDs, add the packages to
+  the team's `pyproject.toml`, and rerun the copied tests. The README section "Where recipe parts go in your
+  repository" has the table ("Copy and test in your project" in an extension README says which files a part needs,
+  "Adapt it" in a recipe README where the team's fields and data go).
 - Each recipe was tested on its own. Before joining two parts, check what each relied on. A write that is safe to
   repeat because one condition guards it stops being safe when a second write follows it: put both in one
   transaction (`streaming-ingestion/ext-windowed-aggregates`, `concurrency-correctness/ext-idempotent-retry`).

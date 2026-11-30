@@ -73,11 +73,12 @@ scenario in `features/shiny_app.feature` checks it.
 
 ## Copy and test in your project
 
-1. Start with [`dashboard-chat/main/`](../README.md). Copy `main/`, `ext-shiny-app/` and
-   `pyproject.toml` together with their relative paths. `app.py`, `source.py` and `client.py`
-   run the page. Keep `stub_gateway.py`, `stub_replies.json`, `chatformat.py` and `browser_check.py`
-   for the offline check. Copy `fargate/` and `Dockerfile` if using that deployment.
-2. Point `main/data.py` at a small set of your tables and set `APP_TABLE`. The local page reads them
+1. Start with [`dashboard-chat/main/`](../README.md). This extension builds on `main/`, `ext-shiny-app/` and the
+   packages in `pyproject.toml`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
+   `app.py`, `source.py` and `client.py` run the page. Keep `stub_gateway.py`, `stub_replies.json`, `chatformat.py` and `browser_check.py`
+   for the offline check. For the Fargate deployment, also take the scripts in `fargate/` (to `scripts/`) and the
+   `Dockerfile`, and change the paths they name (`COPY`, `CMD`, the `-f` of the build).
+2. Point `data.py` (in the recipe: `main/data.py`) at a small set of your tables and set `APP_TABLE`. The local page reads them
    through DuckDB and uses the stub or the course gateway. The Fargate deployment adds the task, image
    repository, secret, log group, security group and execution role. It can use a role your team already provides.
 3. For evidence of this route, keep the fixture question, before and after counts, displayed SQL and a screenshot.

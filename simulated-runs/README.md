@@ -180,8 +180,8 @@ delivery id), `{"fault": "late", "delivery_id", "event_id"}`, `{"fault": "never"
 
 ## Run it
 
-> ⚠️ Commands run in two places. Offline commands run in a terminal on your laptop, in the copied recipe folder, and
-> need no AWS account. AWS commands run in a **sandbox terminal**, in the same folder, with the region set to
+> ⚠️ Commands run in two places. Offline commands run in a terminal on your laptop, in the recipe folder of your
+> clone, and need no AWS account. AWS commands run in a **sandbox terminal**, in the same folder, with the region set to
 > `ca-central-1`. A sandbox terminal is a terminal signed in to your team sandbox: AWS CloudShell, or your laptop after sign-in. Running an AWS command with another account's credentials
 > creates resources there.
 

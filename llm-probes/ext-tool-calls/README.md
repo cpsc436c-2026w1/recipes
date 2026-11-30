@@ -34,7 +34,7 @@ The form of these sentences and the six EARS forms are explained in the recipe R
 
 ## Copy and test in your project
 
-Start with [llm-probes](../README.md). Copy `main/` and `ext-tool-calls/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are `tool_calls.py`.
+Start with [llm-probes](../README.md). This extension builds on `main/` and `ext-tool-calls/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The file to adapt is `tool_calls.py`.
 
 Use the existing gateway and model list, or the offline stub. The probe creates no AWS resources. Replace the example tool schema and check that the gateway returns arguments and accepts a matching result.
 

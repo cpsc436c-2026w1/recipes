@@ -132,7 +132,7 @@ synthetic table with these counts (`standin.py`), not DS01's rows; `deploy.py --
 
 ## Copy and test in your project
 
-1. Start with [dashboard-chat/main/](../README.md). Copy `main/` and `scripts/` and `ext-athena-engine/` into your team repo, keeping the relative paths. For a standalone run, keep the full recipe folder so the setup, tests, fixtures and cleanup can find their inputs.
+1. Start with [dashboard-chat/main/](../README.md). This extension builds on `main/` and `scripts/` and `ext-athena-engine/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
 2. Use the lake data and provision the bounded query workgroup, two Glue tables, a Lambda function and role, and a daily usage table.
 3. Adapt the source tables in `settings.py` and `load.py`. Keep the limits in `chat_athena.py`, `athena_engine.py` and `query_fn.py`, then verify scanned bytes and cost in the trace. Run the offline check below on the original fixture before changing your inputs.
 

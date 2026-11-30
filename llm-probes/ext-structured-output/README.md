@@ -34,7 +34,7 @@ The form of these sentences and the six EARS forms are explained in the recipe R
 
 ## Copy and test in your project
 
-Start with [llm-probes](../README.md). Copy `main/` and `ext-structured-output/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are `structured_output.py`.
+Start with [llm-probes](../README.md). This extension builds on `main/` and `ext-structured-output/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The file to adapt is `structured_output.py`.
 
 Use the existing gateway and model list, or the offline stub. The probe creates no AWS resources. Replace the example schema and check that both replies match your required fields and types.
 

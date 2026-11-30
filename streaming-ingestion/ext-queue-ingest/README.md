@@ -104,7 +104,7 @@ change to the code.
 
 ## Copy and test in your project
 
-1. Start with [`streaming-ingestion/main/`](../README.md). Copy `main/`, `scripts/`, `sim/`, `src/` and `ext-queue-ingest/` into your team repo, keeping the relative paths. For a standalone run, keep the full recipe folder so the setup, tests, fixtures and cleanup can find their inputs.
+1. Start with [`streaming-ingestion/main/`](../README.md). This extension builds on `main/`, `scripts/`, `sim/`, `src/` and `ext-queue-ingest/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
 2. The AWS run creates an SQS input queue and dead-letter queue, a Lambda consumer and a DynamoDB table. The S3 option writes to the lake bucket.
 3. Use the queue in place of Kinesis. Keep the completion ID for the once-only write in `queue_consumer.py` and check that `replay_dlq.py` returns a repaired message. Run the offline check below on the original fixture before changing your inputs.
 

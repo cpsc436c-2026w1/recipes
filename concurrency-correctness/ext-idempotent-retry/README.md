@@ -62,7 +62,7 @@ The scenarios are in `features/idempotent_retry.feature`.
 
 ## Copy and test in your project
 
-Start with [concurrency-correctness](../README.md). Copy `main/` and `ext-idempotent-retry/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are `tips.py` and `run.py`.
+Start with [concurrency-correctness](../README.md). This extension builds on `main/` and `ext-idempotent-retry/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `tips.py` and `run.py`.
 
 Use the DynamoDB table from the scenario to store the tip and request ID together. Adapt the key to your write and send the same ID on retry. Check that the tip increased once after the lost reply.
 

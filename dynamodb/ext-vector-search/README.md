@@ -75,7 +75,7 @@ The scenarios are in `features/vector_search.feature`.
 
 ## Copy and test in your project
 
-Start with [dynamodb](../README.md). Copy `main/` and `lib.sh` and `ext-vector-search/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are `run.sh`, `vectors.py` and the JSON fixtures.
+Start with [dynamodb](../README.md). This extension builds on `main/` and `lib.sh` and `ext-vector-search/`. Its clean-up is the recipe's `clean_up.sh`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `run.sh`, `vectors.py` and the JSON fixtures.
 
 The AWS path uses the trips table and creates its vector index. Swap in your message text and query vector. Check that the similar messages rank above unrelated ones.
 

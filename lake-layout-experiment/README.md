@@ -146,8 +146,8 @@ Table format, every layout: `pickup_time` (timestamp, from `pickup_datetime`), `
 
 ## Run it
 
-> ⚠️ Commands run in two places. Offline commands run in a terminal on your laptop, in the copied recipe folder, and
-> need no AWS account. Live commands run in a **sandbox terminal**, in the same folder, in `ca-central-1`.
+> ⚠️ Commands run in two places. Offline commands run in a terminal on your laptop, in the recipe folder of your
+> clone, and need no AWS account. Live commands run in a **sandbox terminal**, in the same folder, in `ca-central-1`.
 > A sandbox terminal is a terminal signed in to your team sandbox: AWS CloudShell, or your laptop after sign-in.
 > For this recipe's live run use your laptop: the run takes most of an hour, and CloudShell ends a session after 20 to
 > 30 minutes without keyboard input.

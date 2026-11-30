@@ -146,7 +146,7 @@ the real model classes of both SDKs against a stand-in HTTP server that answers 
 
 ## Copy and test in your project
 
-Start with [agent-agentcore](../README.md). Copy `scripts/` and `data/` and `ext-sdk-lambda/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are the SDK files, `deploy.py` and `clean_up.py`.
+Start with [agent-agentcore](../README.md). This extension builds on `scripts/` and `data/` and `ext-sdk-lambda/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are the SDK files, `deploy.py` and `clean_up.py`.
 
 The deployment creates a Lambda function and IAM-authenticated URL, a role, log group and token parameter, and stores its package in the shared lake bucket. Swap in your data and fixed questions. Keep the read-only SQL tool, caps and the check that the returned number occurs in the tool log.
 

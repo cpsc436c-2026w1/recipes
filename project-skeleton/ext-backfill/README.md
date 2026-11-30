@@ -120,7 +120,7 @@ per story, with its own numbers.
 
 ## Copy and test in your project
 
-1. Start with [`project-skeleton/rep-lakehouse-first/`](../README.md). Copy `rep-lakehouse-first/`, `rep-operational-first/`, `skeleton/` and `scripts/` and `ext-backfill/` into your team repo, keeping the relative paths. For a standalone run, keep the full recipe folder so the setup, tests, fixtures and cleanup can find their inputs.
+1. Start with [`project-skeleton/rep-lakehouse-first/`](../README.md). This extension builds on `rep-lakehouse-first/`, `rep-operational-first/`, `skeleton/` and `scripts/` and `ext-backfill/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
 2. Use the shared lake bucket and workgroup. The extension builds a backfill table or writes to a DynamoDB table you supply, and records resources it creates separately from resources it borrows.
 3. Set the history source and period in `history.toml`. Check the per-day count against the source before pointing the demo at the combined live and backfill data. Run the offline check below on the original fixture before changing your inputs.
 

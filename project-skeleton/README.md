@@ -405,16 +405,19 @@ code is then 1.
 
 ### Copy and test in your project
 
-Copy `project-skeleton/` as a folder into your team repo so `pyproject.toml`, `skeleton/`, `scripts/`,
-`tests/` and `clean_up.py` stay beside the representative directories. Run your representative offline
-before changing the fixture or the deployment. `recipe.toml` lists the files to start from when you bring
-the behavior into existing project code.
+Run your representative offline first, in your clone, in `project-skeleton/` as it is: for that run
+`pyproject.toml`, `skeleton/`, `scripts/`, `tests/` and `clean_up.py` must stay beside the representative
+directories. Then put the files you take into your repository's existing structure (code in `src/`, deploy and
+teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`),
+not into a copy of `project-skeleton/`, and fix the imports and paths that pointed at the recipe's layout:
+[Where recipe parts go in your repository](../README.md#where-recipe-parts-go-in-your-repository). `recipe.toml` lists the files to start from.
+Every representative imports `skeleton/`: take it with the files of your row.
 
 | Start in | Files to adapt for one job story | Resources on AWS |
 |---|---|---|
-| `rep-lakehouse-first/` | Keep `run.py` and `lakehouse.py`. Feed your events into the pipeline and change the count in `skeleton/number.py` to match what the analyst needs. | Creates the Kinesis stream, Firehose delivery stream, role and Glue table. Creates the S3 bucket and Athena workgroup if absent or uses the team's existing ones. |
-| `rep-operational-first/` | Keep `run.py`, `handler.py` and `operational.py`. Update the routes and DynamoDB keys together, and check the API count against the exported rows. | Creates the Lambda function and URL and its DynamoDB table. Creates or uses the shared lake bucket and Athena workgroup for the export. |
-| `rep-genai-first/` | Keep `run.py`, `genai.py` and `stub.py`. Also retain `rep-operational-first/` for the offline table. Adapt the read-only tool and assert the reply uses the number it returned. Keep `lake_example.py` and the other representatives if you need the lake example. | Reads the operational table and calls the course gateway with your token. The optional lake example uses the operational export and workgroup. |
+| `rep-lakehouse-first/` | Take `run.py` and `lakehouse.py`. Feed your events into the pipeline and change the count in `skeleton/number.py` to match what the analyst needs. | Creates the Kinesis stream, Firehose delivery stream, role and Glue table. Creates the S3 bucket and Athena workgroup if absent or uses the team's existing ones. |
+| `rep-operational-first/` | Take `run.py`, `handler.py` and `operational.py`. Update the routes and DynamoDB keys together, and check the API count against the exported rows. | Creates the Lambda function and URL and its DynamoDB table. Creates or uses the shared lake bucket and Athena workgroup for the export. |
+| `rep-genai-first/` | Take `run.py`, `genai.py` and `stub.py`. Also take `operational.py` from `rep-operational-first/`: the offline table comes from it. Adapt the read-only tool and assert the reply uses the number it returned. Take `lake_example.py` too if you need the lake example; it reads the operational export. | Reads the operational table and calls the course gateway with your token. The optional lake example uses the operational export and workgroup. |
 
 ### Adapt the code
 

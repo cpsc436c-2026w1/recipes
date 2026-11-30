@@ -41,6 +41,9 @@ practice behind it. Comments in the code that start with `Decision (...)` point 
 The project skeleton recipe has one `rep-<name>/` folder for each project shape in place of `main/`
 and `ext-*`, and its README compares them in one table.
 
+This layout is the recipe's own. Your team repository keeps its own structure: "Where recipe parts go in your
+repository" ([below](#where-recipe-parts-go-in-your-repository)) says where each part goes.
+
 ## Course constraints for every recipe
 
 1. **Region and names.** Everything runs in `ca-central-1`. Every resource name starts with `$PREFIX` (default
@@ -217,6 +220,45 @@ run once.
 | Vector search inside DynamoDB | [dynamodb](dynamodb/) `ext-vector-search/` |
 | Your own gateway in front of a provider key | [llm-gateway](llm-gateway/) `ext-deploy/` |
 
+## Where recipe parts go in your repository
+
+A recipe is laid out for its own run. Its files find each other through the recipe's folders (`main/`,
+`ext-<name>/`, `output/`), so a recipe runs unchanged only in its own folder. Your team repository has its own
+structure, the one on the Checkpoint 2 page: `docs/`, `src/`, `scripts/`, `sim/`, `features/`, `evidence/`. Using a
+recipe therefore has two steps.
+
+1. **Try the recipe where it is.** In your clone of this repository, in the recipe's folder, unchanged: run
+   `uv run pytest -q`, then the README's "Run it". Trying a recipe needs no copy in your repository.
+2. **Take the parts you need into your existing structure**, not into a copy of the recipe's folders. This holds
+   when you take all of a recipe too. Take the files a part imports as well: the imports at the top of each file
+   name them. The table says where each part goes and what to change after the move.
+
+| Part of a recipe | Where it is in the recipe | Where it goes in your repository | What to change after the move |
+|---|---|---|---|
+| Code of the system: handlers, consumers, pages, agents, queries, the libraries they import | `main/`, `ext-<name>/`, `src/`, and the other folders of Python files (`skeleton/` and `rep-<name>/` in project-skeleton, `runtime/`, `tools_lambda/`, `function/`, `pipeline/`) | `src/` | the imports between the files (`from main.chat import` becomes an import from your package), and the paths a file builds from its own place (`Path(__file__)`, `sys.path`) |
+| Scripts that create resources or start a run | `infra.py`, `deploy.py`, `run.py` or `*.sh` in `main/` or in an extension (and `lib.sh`, which the shell scripts read); `scripts/` | `scripts/`, one script for each service | your names for the resources; the paths a `Dockerfile` or a shell script names (`COPY`, `CMD`, `-f`) |
+| Clean-up | `clean_up.py` or `clean_up.sh`, the recipe's and an extension's own | `scripts/`, each started as one step of your `scripts/teardown.sh` | the names it deletes; a script that imports it (`import clean_up`) then finds it in `scripts/`; after it runs, list what is left |
+| Generators and simulated data | `sim/`, `data/`, an extension's own `sim/`, the data files beside the code (`*.jsonl`, `*.csv`, `*.json`) | `sim/` | your events and fields |
+| Scenarios | `features/*.feature`, `features/steps/`, `features/environment.py`, `features/support.py` | `features/`, `features/steps/` | the tags: `@R20` in a recipe is the recipe's own requirement. Tag each scenario with your requirement IDs from `docs/requirements.md`; `tools/check_trace.py` reports a tag it does not find there. One feature file can hold the scenarios of several extensions: take the scenarios of your part and the steps they use |
+| Tests | `tests/` | `tests/` | the imports and the paths to test data; keep every test of a part you took |
+| Evals of a model's answers | `evals/` in the recipe or in an extension | `evals/` | the paths to the cases |
+| Captured runs | `output/` | not copied: what your own run returned goes to `evidence/` | nothing |
+| Requirements and decisions | the recipe's README | `docs/requirements.md` and `docs/design.md`, in your own words | your job stories, IDs and numbers |
+| Packages | `pyproject.toml` | your `pyproject.toml`, then `uv lock` | take the higher version where two recipes differ; keep the `[build-system]` part when the recipe installs a package from `src/` |
+| `README.md`, `recipe.toml`, `uv.lock` | the recipe folder | not copied | nothing |
+
+A recipe's README names a file by its place in the recipe (`main/consumer.py`). After the move, read it as the same
+file in the place you gave it.
+
+After the move, run the tests you took in your repository (`uv run pytest -q`, `uv run behave`) before anything runs
+in AWS. A recipe passes its tests in its own layout; in yours, the moved files are yours to check.
+
+Six recipes already have `src/`, `scripts/` and `sim/` folders (`cdc-to-lake`, `cost-and-teardown`,
+`lambda-dynamodb`, `s3-event-etl`, `simulated-runs`, `streaming-ingestion`): those files go to your folders of the
+same name. Where two recipes bring the same shared helper (`scripts/tags.py`, `scripts/lake.py`, `sim/replay.py`,
+`src/rides/events.py`), keep one copy: they are the same file. Where a recipe file has the name of a file of yours,
+merge the two by hand.
+
 ## Using more than one recipe
 
 Most projects take parts from several recipes: ingestion from one, a table design from another, a page from a third.
@@ -224,8 +266,8 @@ Each recipe was written and tested on its own, so every join between two of them
 
 1. **Pick each part by need.** "Recipes by problem" and "Recipes by design item" name the folder for each need. Often
    it is an extension inside another recipe.
-2. **Try each recipe on its own first, under its own prefix** (`PREFIX=t07-ingest`, `PREFIX=t07-chat`), and clean it
-   up under that prefix. A recipe's clean-up deletes by name under `$PREFIX` or by the recipe's ledger
+2. **Try each recipe on its own first, in its folder of your clone, under its own prefix** (`PREFIX=t07-ingest`,
+   `PREFIX=t07-chat`), and clean it up under that prefix. A recipe's clean-up deletes by name under `$PREFIX` or by the recipe's ledger
    (`state/ledger.jsonl`, one line for each resource its scripts created), so it leaves another prefix alone.
    **In your project, run every part under one `PREFIX`, with your own names for your resources.** Unchanged, some
    recipes use the same name after the prefix: `project-skeleton` and `lambda-dynamodb` both make a function
@@ -234,13 +276,16 @@ Each recipe was written and tested on its own, so every join between two of them
    the lake recipes share one bucket, `$PREFIX-lake-<account>`, its workgroups and the run log, as their READMEs
    say, and `lambda-dynamodb` uses the tables of `dynamodb`, which it needs under its own `PREFIX`, made with
    `KEEP=1`.
-3. **Copy what you take into your own repository.** Each extension README has "Copy and test in your project" (which
-   folders to copy, keeping the relative paths). Each recipe README has "Adapt it" (where your fields, keys and
-   data go). Change the names and the data to your own.
-4. **Keep each copied recipe folder as its own uv project** (its `pyproject.toml` and `uv.lock`), and run its tests
-   and its clean-up from that folder. If you merge several into one `pyproject.toml`, take the higher version where
-   two recipes differ (`agent-agentcore` pins `duckdb==2.0.0`; others ask for `>=1.1`, `>=1.4` or `>=2.0.0`), carry
-   over each recipe's `[tool.pytest.ini_options]` paths, then run `uv lock` and every copied recipe's tests.
+3. **Put what you take into your existing repository structure**, not into a copy of the recipe's folders: code in
+   `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in
+   `tests/`. "Where recipe parts go in your repository" (the section before this one) has the table and what to
+   change after the move. Each extension README has "Copy and test in your project" (which files the part needs).
+   Each recipe README has "Adapt it" (where your fields, keys and data go). Change the names and the data to your
+   own.
+4. **Use one uv project: your repository's.** Add the packages each part needs to your `pyproject.toml` (the
+   recipe's `pyproject.toml` lists them). Where two recipes differ, take the higher version (`agent-agentcore` pins
+   `duckdb==2.0.0`; others ask for `>=1.1`, `>=1.4` or `>=2.0.0`). Make pytest's `pythonpath` name your own folders
+   (a recipe's `[tool.pytest.ini_options]` names the recipe's). Then run `uv lock` and every test you took.
 5. **Before you join two parts, check what each relied on.** An example: the consumer in `streaming-ingestion/main`
    can safely run twice on the same record, because its one write carries the condition `attribute_not_exists`: the
    second run stores nothing. Add a second write after it (a daily total, a "current" item), and a retry after a
@@ -249,8 +294,8 @@ Each recipe was written and tested on its own, so every join between two of them
    `concurrency-correctness/ext-idempotent-retry` do.
 6. **Keep the tests of the parts you took, and add one for each join**: the case that crosses the two parts (a record
    delivered twice, a late one, a refused call). Run `uv run pytest -q` offline before anything runs in AWS.
-7. **Plan one teardown for every part.** `cost-and-teardown` shows one: it lists what is running
-   (`scripts/inventory.py`) and runs each recipe's clean-up from a steps file (`scripts/teardown.toml`, one entry
+7. **Plan one teardown for every part: your `scripts/teardown.sh`.** `cost-and-teardown` shows one: it lists what
+   is running (`scripts/inventory.py`) and runs every clean-up from a steps file (`scripts/teardown.toml`, one entry
    per clean-up). One run covers one prefix and its ledger, so run it once for each prefix you used; its README shows
    how to set another prefix and ledger. List what is running after the clean-up: a finished clean-up command alone
    does not show that everything is gone.

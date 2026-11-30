@@ -22,7 +22,7 @@ passes 50, 80 and 100 % of its budget.
 
 ## Copy and test in your project
 
-Start with [llm-gateway](../README.md). Copy `main/` (client example) and `ext-deploy/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are the whole extension project including its `src/`, `infra/`, `Makefile` and `pyproject.toml`.
+Start with [llm-gateway](../README.md). This extension builds on `main/` (client example) and `ext-deploy/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are the whole extension project including its `src/`, `infra/`, `Makefile` and `pyproject.toml`.
 
 A separate gateway deploy uses a provider secret and CloudFormation provisions its Lambda URL, DynamoDB tables and SNS topic. Point the existing client to the new GatewayBaseUrl and use its issued key. Verify the budget and rate refusals with the local tests first.
 

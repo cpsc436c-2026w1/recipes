@@ -56,7 +56,7 @@ and [`features/local_runs.feature`](../features/local_runs.feature).
 
 ## Copy and test in your project
 
-Start with [llm-state-dynamodb](../README.md). Copy `main/` and `ext-answer-cache/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are `answer_cache.py` and `cache_run.py`.
+Start with [llm-state-dynamodb](../README.md). This extension builds on `main/` and `ext-answer-cache/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `answer_cache.py` and `cache_run.py`.
 
 Use the recipe's DynamoDB store on AWS and the base retrieval and model client. Offline, the store is simulated. Call the cache before retrieval and preserve user and data version in the key. Confirm that a new version misses.
 

@@ -26,7 +26,7 @@ indexing function are unchanged. Run `main/run.py --target aws` first: this exte
 
 ## Copy and test in your project
 
-Start with [zero-etl-search](../README.md). Copy `main/`, `data/` and `ext-embeddings/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are `enqueue.py`, `embed.py` and `worker.py`.
+Start with [zero-etl-search](../README.md). This extension builds on `main/`, `data/` and `ext-embeddings/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `enqueue.py`, `embed.py` and `worker.py`.
 
 Borrow the source table and stream. Add a Lambda enqueue function, SQS queues and a separate vector search collection and index. Select which fields determine the embedding. Verify that a text change re-embeds the item and a price-only change does not.
 

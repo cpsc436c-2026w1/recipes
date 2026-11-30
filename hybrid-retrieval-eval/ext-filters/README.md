@@ -39,7 +39,7 @@ The form table and the rules are in the [recipe README](../README.md#requirement
 
 ## Copy and test in your project
 
-Start with [hybrid-retrieval-eval](../README.md). Copy `main/` and `ext-filters/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are `filters.py`, `filters_run.py` and `filter_queries.jsonl`.
+Start with [hybrid-retrieval-eval](../README.md). This extension builds on `main/` and `ext-filters/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `filters.py`, `filters_run.py` and `filter_queries.jsonl`.
 
 The filter uses the chosen base search backend and index. Map your facets to indexed fields and check that both searches apply the same filter before ranks are combined.
 

@@ -28,7 +28,7 @@ two writers to one index would each write every change.
 
 ## Copy and test in your project
 
-Start with [zero-etl-search](../README.md). Copy `main/`, `data/` and `ext-zero-etl/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are `pipeline.py`, `pipeline.example.yaml`, `zero_etl.py` and `standin_pipeline.py`.
+Start with [zero-etl-search](../README.md). This extension builds on `main/`, `data/` and `ext-zero-etl/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `pipeline.py`, `pipeline.example.yaml`, `zero_etl.py` and `standin_pipeline.py`.
 
 Use the source table and keyword index. The alternative deployment creates an Ingestion pipeline, IAM role and export bucket where allowed. Set the source and destination in `pipeline.py`. The pipeline replaces the Lambda stream consumer. Check that an update and delete reach the index.
 

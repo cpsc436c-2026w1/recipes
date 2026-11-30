@@ -36,7 +36,7 @@ The form of these sentences and the six EARS forms are explained in the recipe R
 
 ## Copy and test in your project
 
-Start with [prompt-optimization](../README.md). Copy `main/` and `ext-gepa-direct/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are `optimize_direct.py`.
+Start with [prompt-optimization](../README.md). This extension builds on `main/` and `ext-gepa-direct/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The file to adapt is `optimize_direct.py`.
 
 Use the gateway client and keep separate training and test questions. It creates evaluation results locally. Pass your app's system prompt to GEPA, then check the tuned prompt on the test questions.
 

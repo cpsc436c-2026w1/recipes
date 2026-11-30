@@ -36,7 +36,7 @@ The scenarios are in `features/extensions.feature`.
 
 ## Copy and test in your project
 
-1. Start with [cdc-to-lake/main/](../README.md). Copy `main/` and `scripts/` and `ext-lag-alarm/` into your team repo, keeping the relative paths. For a standalone run, keep the full recipe folder so the setup, tests, fixtures and cleanup can find their inputs.
+1. Start with [cdc-to-lake/main/](../README.md). This extension builds on `main/` and `scripts/` and `ext-lag-alarm/`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository).
 2. Use the deployed source table, consumer, Iceberg table and workgroup. The probe writes a sample item and a freshness JSON object and configures two CloudWatch alarms.
 3. Point `lag.py` at your current-state view and set your freshness threshold. Check that the probe becomes queryable and the JSON timestamp advances. Run the offline check below on the original fixture before changing your inputs.
 

@@ -51,7 +51,7 @@ The form of these sentences and the six EARS forms are explained in the recipe R
 
 ## Copy and test in your project
 
-Start with [model-routing](../README.md). Copy `main/` and `ext-eval/` with the recipe's setup and cleanup files, keeping their relative paths. The files to adapt are `routing_eval.py`, `labelled.jsonl` and `stub_replies.json`.
+Start with [model-routing](../README.md). This extension builds on `main/` and `ext-eval/`. Its clean-up is the recipe's `clean_up.py`. Try it first in your clone, in the recipe folder as it is: its files find each other through the recipe's own layout. Then put the files you take into your repository's existing structure (code in `src/`, deploy and teardown scripts in `scripts/`, simulated data in `sim/`, scenarios in `features/`, tests in `tests/`), not into a copy of the recipe's folders. After the move, fix the imports and paths that pointed at the recipe's layout: [Where recipe parts go in your repository](../../README.md#where-recipe-parts-go-in-your-repository). The files to adapt are `routing_eval.py`, `labelled.jsonl` and `stub_replies.json`.
 
 Use the base models through the existing gateway or the offline stub. No resources are deployed by the eval. Replace the labelled requests with examples from your app and compare routing accuracy and cost per request.
 
