@@ -151,3 +151,33 @@ def test_ledger_rows_of_another_account_or_prefix_are_not_taken(monkeypatch, tmp
     rows = inventory._ledger(here, out.append)
     assert [r.name for r in rows.values()] == ["recipe-test-mine"]
     assert len(out) == 2 and all(line.startswith("skipped  ledger row") for line in out)
+
+
+# ---- scripts/demo_run.py's count (live run, 2026-11-30): the database name in quotes, a refused query in one line
+
+def test_demo_run_quotes_the_database_name_and_says_a_refused_query_in_one_line(aws, team, monkeypatch, capsys, tmp_path):
+    import botocore.client
+    from botocore.exceptions import ClientError
+
+    import lake
+    lake.ensure_workgroup("t00-wg", sess=aws)
+    demo_run = load("scripts/demo_run.py", "demo_run_t")
+    monkeypatch.setattr(demo_run.subprocess, "run", lambda *a, **k: None)      # no replay: the count only
+    real, sent, refuse = botocore.client.BaseClient._make_api_call, [], []
+
+    def call(client, operation, params):
+        if operation == "StartQueryExecution":
+            sent.append(params["QueryString"])
+            if refuse:
+                raise ClientError({"Error": {"Code": "AccessDeniedException", "Message": "put in by the test"}},
+                                  operation)
+        return real(client, operation, params)
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", call)
+    assert demo_run.main(["--run-id", "run-1"]) == 0
+    assert sent == ['SELECT count(*) AS deliveries FROM "t00_cost".trip_events_demo']
+    assert len(json.loads((tmp_path / "evidence" / "run-1" / "queries.json").read_text())) == 1
+    refuse.append(True)
+    capsys.readouterr()
+    assert demo_run.main(["--run-id", "run-2"]) == 1
+    assert capsys.readouterr().out.splitlines() == ["athena   refused: AccessDeniedException: put in by the test"]
+    assert json.loads((tmp_path / "evidence" / "run-2" / "queries.json").read_text()) == []

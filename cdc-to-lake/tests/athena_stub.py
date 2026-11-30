@@ -71,5 +71,5 @@ class StubAthena:
 
 
 def database_table(sql: str) -> tuple[str, str]:
-    db, table = re.search(r"FROM (\w+)\.(\w+) WHERE dt", sql).groups()
+    db, table = re.search(r'FROM "(\w+)"\.(\w+) WHERE dt', sql).groups()      # the queries quote the database name
     return db, table

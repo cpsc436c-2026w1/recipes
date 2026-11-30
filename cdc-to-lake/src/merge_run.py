@@ -149,12 +149,15 @@ class AthenaEngine:
         paths = ",\n    ".join(f"'{store.path(o.key)}'" for o in objects)
         return (f"(SELECT event_type, event_id, trip_id, pickup_zone_id, driver_id, fare,\n"
                 f"         CAST(from_iso8601_timestamp(event_time) AS timestamp) AS event_time\n"
-                f"  FROM {self.cfg.database}.trip_events\n"
+                f"  FROM {self.table('trip_events')}\n"
                 f"  WHERE dt IN ({days})\n"
                 f"    AND \"$path\" IN (\n    {paths}))")
 
     def table(self, name: str) -> str:
-        return f"{self.cfg.database}.{name}"
+        """The database name is quoted: Athena refuses an unquoted name that starts with a digit in a query (a PREFIX
+        such as 436c-team gives one; the MERGE of the live run of 2026-11-30 failed with "identifiers must not start
+        with a digit"). The table DDL of sql/athena_tables.sql takes the name as it is."""
+        return f'"{self.cfg.database}".{name}'
 
     def start(self, sql: str, step: str) -> str:
         try:

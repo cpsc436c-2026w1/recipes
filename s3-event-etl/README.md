@@ -145,6 +145,14 @@ bash scripts/live_run.sh "$ALERT_EMAIL"           # Glue: SIM01, repeats, 3 fail
 ENGINE=athena bash scripts/live_run.sh            # Athena: one MERGE from the sweep
 ```
 
+S3 can take a few minutes to start sending events after `etl.py up` writes the trigger: "After you create or change
+the bucket notification configuration, it usually takes about five minutes for the changes to take effect"
+([Amazon S3 User Guide](https://docs.aws.amazon.com/AmazonS3/latest/userguide/how-to-enable-disable-notification-intro.html));
+in two live runs the objects landed seconds after `up` got no event. When SIM01's staged objects are not there after
+2 minutes, or the copy's after 1 minute, `live_run.sh` prints `waited ... for S3's events` and invokes the sweep
+function, which checks every raw object that has no item in the run log; when a wait passes its limit, or
+`etl.py up` fails, it prints one line and goes on to the clean-up.
+
 Or step by step, from the same terminal. `etl.py up` creates the lake bucket `$PREFIX-lake-$ACCOUNT_ID` and the
 workgroup `$PREFIX-wg` first (through `scripts/lake.py`), when they are missing:
 

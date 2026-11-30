@@ -26,8 +26,10 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+from botocore.exceptions import ClientError
+
 import infra  # noqa: E402
-from tags import record, tags  # noqa: E402
+from tags import record, recorded, tags  # noqa: E402
 
 
 def names(prefix: str, account: str) -> dict:
@@ -111,17 +113,35 @@ def count(session, prefix: str, start: datetime | None, end: datetime | None) ->
     return {f"{q} {a}": c for (q, a), c in sorted(got.items())}
 
 
-def down(session, prefix: str, dry_run: bool = False) -> list[str]:
+def down(session, prefix: str, dry_run: bool = False, notes: list[str] | None = None) -> list[str]:
+    """Remove the trail, then its bucket; returns what was removed (with dry_run: what is there). Each delete is
+    written to the ledger. A look-up that CloudTrail refuses adds one line to `notes` and is not an error when the
+    ledger has no trail made from this folder; when the ledger says `created`, the refusal is raised."""
     n = names(prefix, infra.account_id(session))
     s3, ct = session.client("s3"), session.client("cloudtrail")
+    script = "scripts/request_count.py"
     done = []
     try:
         ct.get_trail(Name=n["trail"])
+        found = True
+    except ct.exceptions.TrailNotFoundException:
+        found = False
+    except ClientError as err:
+        # A lease may refuse CloudTrail. `up` writes the trail to the ledger when it makes one, so with no `created`
+        # line there is no trail of this folder to remove, and the bucket part still runs. A trail the ledger
+        # records bills while it exists: then the refusal is raised.
+        if not err.response["Error"]["Code"].startswith("AccessDenied") \
+                or recorded("cloudtrail-trail", n["trail"]) == "created":
+            raise
+        found = False
+        if notes is not None:
+            notes.append(f"trail {n['trail']}: not looked up, CloudTrail refused the call and the ledger has no "
+                         f"trail made by request_count.py")
+    if found:
         if not dry_run:
             ct.delete_trail(Name=n["trail"])
+            record("cloudtrail-trail", n["trail"], "deleted", script=script)
         done.append(f"trail {n['trail']}")
-    except ct.exceptions.TrailNotFoundException:
-        pass
     try:
         keys = [o["Key"] for page in s3.get_paginator("list_objects_v2").paginate(Bucket=n["bucket"])
                 for o in page.get("Contents", [])]
@@ -131,6 +151,7 @@ def down(session, prefix: str, dry_run: bool = False) -> list[str]:
                                                                "Quiet": True})
         if not dry_run:
             s3.delete_bucket(Bucket=n["bucket"])
+            record("s3-bucket", n["bucket"], "deleted", script=script)
         done.append(f"bucket {n['bucket']} ({len(keys)} objects)")
     except s3.exceptions.NoSuchBucket:
         pass
@@ -157,8 +178,11 @@ def main(argv=None) -> int:
     if args.action == "down":
         dry = args.dry_run or not args.yes
         verb = "would remove" if dry else "removed"
-        for line in down(session, prefix, dry) or ["nothing: trail and bucket absent"]:
+        notes: list[str] = []
+        for line in down(session, prefix, dry, notes) or ([] if notes else ["nothing: trail and bucket absent"]):
             print(f"{verb} {line}")
+        for line in notes:
+            print(line)
         if dry:
             print("Nothing deleted. Run again with --yes to delete these.")
         return 0

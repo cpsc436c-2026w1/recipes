@@ -30,7 +30,7 @@ Feature: Nightly report from an export
   Scenario: The Athena database carries the PREFIX
     When "scripts/run_nightly_report.sh" runs with DRY=1 and PREFIX "recipe-ana"
     Then the output holds "$ athena: CREATE DATABASE IF NOT EXISTS recipe_ana_lake"
-    And the output holds "FROM recipe_ana_lake.trips_export GROUP BY 1 ORDER BY 1"
+    And the output holds "FROM "recipe_ana_lake".trips_export GROUP BY 1 ORDER BY 1"
     And 1 printed command holds "aws glue delete-database --name recipe_ana_lake"
 
   @R65

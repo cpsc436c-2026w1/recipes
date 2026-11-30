@@ -538,7 +538,7 @@ def step_iceberg_still(context, day, table, n):
 def step_count_compacted(context, day, n):
     lake = lake_of(context)
     row = lake.query(f"SELECT count(*) AS n, count_if(\"$path\" NOT LIKE 's3://{lake.bucket}/{lake.cd.COMPACTED}%') "
-                     f"AS outside FROM {lake.db}.{lake.raw} WHERE dt = '{day}'")[0]
+                     f"AS outside FROM \"{lake.db}\".{lake.raw} WHERE dt = '{day}'")[0]
     lake.printed.append(f"count of dt={day}: {row['n']} rows, {row['outside']} outside compacted/")
     assert (int(row["n"]), int(row["outside"])) == (n, 0), row
     lake.marks["day"] = day
@@ -547,7 +547,7 @@ def step_count_compacted(context, day, n):
 @then("the count of trip_events_parquet for dt={day} is {n:d}")
 def step_count_day(context, day, n):
     lake = lake_of(context)
-    row = lake.query(f"SELECT count(*) AS n FROM {lake.db}.{lake.raw} WHERE dt = '{day}'")[0]
+    row = lake.query(f"SELECT count(*) AS n FROM \"{lake.db}\".{lake.raw} WHERE dt = '{day}'")[0]
     lake.printed.append(f"count of dt={day}: {row['n']} rows; the day's location {lake.location(day)}")
     assert int(row["n"]) == n, row
 

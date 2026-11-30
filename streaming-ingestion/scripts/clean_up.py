@@ -199,10 +199,14 @@ def clean(session, prefix: str, mapping_wait_s: float = 60.0, dry_run: bool = Fa
     with steps.part(f"trail {prefix}-sqs-requests"):
         import request_count
 
-        for what in request_count.down(session, prefix, dry_run=True):
-            steps.do(what, lambda: request_count.down(session, prefix) if what.startswith("trail") else None)
-        if not any(x.startswith(("trail", "bucket")) and f"{prefix}-sqs-requests" in x for x in steps.removed):
-            steps.absent.append(f"trail and bucket {prefix}-sqs-requests")
+        notes: list[str] = []           # a look-up CloudTrail refused, with no trail of this folder in the ledger
+        found = request_count.down(session, prefix, dry_run=True, notes=notes)
+        if found and not steps.dry_run:
+            found = request_count.down(session, prefix)       # one call deletes the trail, then the bucket
+        steps.removed += found                                # only after the deletes went through
+        steps.absent += notes
+        if not found:
+            steps.absent.append(("bucket of trail " if notes else "trail and bucket ") + f"{prefix}-sqs-requests")
 
     run_log = f"{prefix}-runs"
     with steps.part(f"table {run_log}"):

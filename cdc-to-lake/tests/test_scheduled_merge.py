@@ -129,10 +129,25 @@ def test_athena_reads_only_the_run_s_objects_and_days():
     store = m.Store(None, "recipe-test-lake-111122223333")
     objs = [m.Obj(f"raw/trip-events/dt={d}/a.jsonl", d, utc("2026-11-23T09:00:00Z")) for d in (DAY, "2026-11-22")]
     sql = m.merge_sql(engine, objs, store)
-    assert sql.count("MERGE INTO recipe_test_lake.trips t") == 1
+    assert sql.count('MERGE INTO "recipe_test_lake".trips t') == 1
     assert "WHERE dt IN ('2026-11-22', '2026-11-23')" in sql
     assert "'s3://recipe-test-lake-111122223333/raw/trip-events/dt=2026-11-23/a.jsonl'" in sql
     assert "--" not in sql                              # comment lines are taken out before the text is sent
+
+
+def test_the_database_name_is_quoted_in_the_statements_athena_runs():
+    """Athena refuses an unquoted database name that starts with a digit in a query; a PREFIX such as 436c-team
+    gives one (live run, 2026-11-30: "identifiers must not start with a digit" for the MERGE into trips)."""
+    engine = m.AthenaEngine(None, m.Config(prefix="436c-team"))
+    store = m.Store(None, "436c-team-lake-111122223333")
+    objs = [m.Obj(f"raw/trip-events/dt={DAY}/a.jsonl", DAY, utc("2026-11-23T09:00:00Z"))]
+    merge = m.merge_sql(engine, objs, store)
+    rebuild = m.rebuild_sql(engine, datetime(2026, 11, 19).date(), datetime(2026, 11, 24).date(), "day")
+    assert 'MERGE INTO "436c_team_lake".trips t' in merge and 'FROM "436c_team_lake".trip_events\n' in merge
+    assert 'MERGE INTO "436c_team_lake".zone_counts t' in rebuild
+    assert 'FROM "436c_team_lake".trips\n' in rebuild and 'FROM "436c_team_lake".zone_counts\n' in rebuild
+    for sql, tables in ((merge, 2), (rebuild, 3)):          # every place the name is written, it is quoted
+        assert sql.count("436c_team_lake") == sql.count('"436c_team_lake".') == tables, sql
 
 
 def test_rebuild_ranges():

@@ -139,7 +139,7 @@ def test_clean_up_between_the_two_runs_finishes_the_day_and_copies_it_back(lake,
     back = lake.raw()
     assert len(back) == 3 and all(k.rsplit("/", 1)[1].startswith("compacted-") for k in back)
     assert cd.listing(lake.s3, lake.bucket, "compacted/") == {}
-    counts = [s for s in lake.athena.statements("SELECT count(*) AS n FROM recipe_test_lake.trip_events_parquet")]
+    counts = [s for s in lake.athena.statements('SELECT count(*) AS n FROM "recipe_test_lake".trip_events_parquet')]
     assert len(counts) >= 2                                 # counted before and after the partition moved back
 
 
@@ -181,6 +181,53 @@ def test_optimize_and_files_statements():
     assert cd.Config(prefix="recipe-x").iceberg_tables == [("recipe_x_cdc", "trip_changes", "change_time"),
                                                             ("recipe_x_lake", "trips", "requested_time")]
     assert cd.Config(query_days=365).limit == 8
+
+
+def test_the_database_name_is_quoted_in_the_queries_of_a_night(aws, monkeypatch):
+    """Athena refuses an unquoted database name that starts with a digit in a query; a PREFIX such as 436c-team
+    gives one. The CTAS and every count quote it; OPTIMIZE and VACUUM keep the bare name."""
+    import lake as shared_lake
+    import run_log
+    monkeypatch.setenv("PREFIX", "436c-team")
+    monkeypatch.setenv("MAX_FILES_PER_QUERY", "30")           # a day with more than 1 file is compacted
+    shared_lake.up(aws, log=lambda *_: None)
+    run_log.ensure_run_log(aws)
+    bucket = shared_lake.bucket_name(aws)
+    s3, glue = aws.client("s3"), aws.client("glue")
+    cfg = cd.Config(bucket=bucket)
+    nightly_ops.ensure_raw_table(glue, cfg, bucket)
+    athena = StubAthena(s3, glue, bucket)
+    for i in range(3):
+        s3.put_object(Bucket=bucket, Key=f"raw/trip-events/dt={DAY}/f-{i}.parquet", Body=b"PAR1")
+    athena.day_rows[DAY] = 36
+    cd.register(glue, "436c_team_lake", "trip_events_parquet", bucket, [DAY])
+    athena.files = {"436c_team_cdc.trip_changes": {"2026-11-22": 5}}
+    cd.nightly(MOVE, cfg, s3=s3, glue=glue, table=aws.resource("dynamodb").Table("436c-team-runs"), athena=athena,
+               log=lambda *_: None)
+    assert "compacted/" in cd.partition_location(glue, "436c_team_lake", "trip_events_parquet", DAY)
+    cd.vacuum(cfg, athena, log=lambda *_: None)
+    sent = athena.statements()
+    queries = [s for s in sent if s.startswith(("SELECT", "CREATE TABLE"))]
+    assert len([s for s in queries if s.startswith('CREATE TABLE "436c_team_lake".compact_')]) == 1, queries
+    assert len([s for s in queries if s.startswith("SELECT count(*) AS n")]) == 3, queries    # CTAS, day, switched
+    for sql in queries:                                       # every place the name is written, it is quoted
+        assert sql.count("436c_team_") == sql.count('"436c_team_lake".') + sql.count('"436c_team_cdc".') > 0, sql
+    assert [s.split(" REWRITE")[0] for s in sent if s.startswith(("OPTIMIZE", "VACUUM"))] == [
+        "OPTIMIZE 436c_team_cdc.trip_changes", "VACUUM 436c_team_cdc.trip_changes", "VACUUM 436c_team_lake.trips"]
+
+
+def test_the_clean_ups_count_quotes_the_database_name(monkeypatch):
+    monkeypatch.setenv("PREFIX", "436c-team")
+    sent = []
+
+    class Athena:
+        def run(self, sql, workgroup, database=None):
+            sent.append((sql, workgroup, database))
+            return [{"n": "36"}]
+
+    assert load_clean_up().count_day(Athena(), cd.Config(), DAY) == 36
+    assert sent == [("SELECT count(*) AS n FROM \"436c_team_lake\".trip_events_parquet WHERE dt = '2026-11-21'",
+                     "436c-team-wg", "436c_team_lake")]
 
 
 def test_files_per_day_come_from_partitions_not_files():

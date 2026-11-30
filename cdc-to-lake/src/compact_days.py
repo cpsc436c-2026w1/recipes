@@ -285,6 +285,9 @@ def day_bounds(day: str) -> tuple[str, str]:
 
 
 def optimize_sql(db: str, table: str, column: str | None, day: str | None) -> str:
+    # The database name is not quoted here or in VACUUM: Athena took both with a name that starts with a digit
+    # (typed in a terminal, 2026-11-30), and its pages show no quoted form (VACUUM: "double quotes will not work in
+    # place of backticks").
     sql = f"OPTIMIZE {db}.{table} REWRITE DATA USING BIN_PACK"
     if column and day:
         start, end = day_bounds(day)
@@ -448,22 +451,25 @@ class Night:
         switched = False
         try:
             cols = [c["Name"] for c in glue.get_table(DatabaseName=db, Name=table)["Table"]["StorageDescriptor"]["Columns"]]
-            self.athena.run(f"CREATE TABLE {db}.{name} WITH (format = 'PARQUET', write_compression = 'ZSTD', "
+            # The database name is quoted in the CTAS and the counts: Athena refuses an unquoted name that starts
+            # with a digit in a query (a PREFIX such as 436c-team gives one).
+            self.athena.run(f"CREATE TABLE \"{db}\".{name} WITH (format = 'PARQUET', write_compression = 'ZSTD', "
                             f"external_location = '{new}', bucketed_by = ARRAY['trip_id'], bucket_count = 1) AS "
-                            f"SELECT {', '.join(cols)} FROM {db}.{table} WHERE dt = '{day}'", cfg.ctas_workgroup, db)
+                            f"SELECT {', '.join(cols)} FROM \"{db}\".{table} WHERE dt = '{day}'",
+                            cfg.ctas_workgroup, db)
             if after_list:
                 after_list(day)
             if listing(s3, ob, op) != files:
                 raise CopyFailed("files changed during the copy")
-            got = int(self.athena.run(f"SELECT count(*) AS n FROM {db}.{name}", cfg.workgroup, db)[0]["n"])
-            want = int(self.athena.run(f"SELECT count(*) AS n FROM {db}.{table} WHERE dt = '{day}'",
+            got = int(self.athena.run(f"SELECT count(*) AS n FROM \"{db}\".{name}", cfg.workgroup, db)[0]["n"])
+            want = int(self.athena.run(f"SELECT count(*) AS n FROM \"{db}\".{table} WHERE dt = '{day}'",
                                        cfg.workgroup, db)[0]["n"])
             if got != want:
                 raise CopyFailed(f"{got} rows, expected {want}")
             set_location(glue, db, table, day, new)
             switched = True
             row = self.athena.run(f"SELECT count(*) AS n, count_if(\"$path\" NOT LIKE '{s3_url(cfg.bucket, COMPACTED)}%') "
-                                  f"AS outside FROM {db}.{table} WHERE dt = '{day}'", cfg.workgroup, db)[0]
+                                  f"AS outside FROM \"{db}\".{table} WHERE dt = '{day}'", cfg.workgroup, db)[0]
             if int(row["n"]) != want or int(row["outside"]) != 0:
                 raise CopyFailed(f"after the switch {row['n']} rows ({row['outside']} outside compacted/), "
                                  f"expected {want}")

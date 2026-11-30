@@ -41,6 +41,7 @@ REGION = "ca-central-1"
 SCRIPT, CLEAN = "scripts/etl.py up", "scripts/clean_up.py --yes"
 JOB_SCRIPT_KEY = "jobs/s3-event-etl/etl_job.py"
 PASSED_ON = ("ETL_MIN_GAP_MIN", "MAX_RUNS_PER_DAY")    # your limits, set in the terminal, reach both functions
+NOT_VALIDATED = "Unable to validate the following destination configurations"   # S3's InvalidArgument text
 GLUE_CONF = ("spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions"
              " --conf spark.sql.catalog.glue_catalog=org.apache.iceberg.spark.SparkCatalog"
              " --conf spark.sql.catalog.glue_catalog.catalog-impl=org.apache.iceberg.aws.glue.GlueCatalog"
@@ -218,21 +219,29 @@ def create_job(sess, n: dict, bucket: str, role: str) -> None:
         glue.update_job(JobName=n["job"], JobUpdate=spec)
 
 
-def add_entry(s3, bucket: str, entry: dict) -> None:
+def add_entry(s3, bucket: str, entry: dict, sleep=time.sleep, log=print) -> None:
     """Add or replace our entry by its Id, keep every other one, write the whole configuration back."""
     config = s3.get_bucket_notification_configuration(Bucket=bucket)
     config.pop("ResponseMetadata", None)
     mine = config.get("LambdaFunctionConfigurations", [])
     config["LambdaFunctionConfigurations"] = [e for e in mine if e.get("Id") != entry["Id"]] + [entry]
-    try:
-        s3.put_bucket_notification_configuration(Bucket=bucket, NotificationConfiguration=config)
-    except ClientError as err:
-        if "overlap" in str(err).lower():
-            others = [e.get("Id") for kind in ("LambdaFunctionConfigurations", "QueueConfigurations",
-                                               "TopicConfigurations") for e in config.get(kind, [])
-                      if e.get("Id") != entry["Id"]]
-            raise SystemExit(f"S3 refused the entry: its prefix and suffix overlap another entry's ({', '.join(others)})")
-        raise
+    for attempt in range(10):          # S3 checks that it may invoke the function: a new permission takes seconds
+        try:
+            s3.put_bucket_notification_configuration(Bucket=bucket, NotificationConfiguration=config)
+            return
+        except ClientError as err:
+            if "overlap" in str(err).lower():
+                others = [e.get("Id") for kind in ("LambdaFunctionConfigurations", "QueueConfigurations",
+                                                   "TopicConfigurations") for e in config.get(kind, [])
+                          if e.get("Id") != entry["Id"]]
+                raise SystemExit(f"S3 refused the entry: its prefix and suffix overlap another entry's "
+                                 f"({', '.join(others)})")
+            # "Unable to validate the following destination configurations" right after AddPermission (live run,
+            # 2026-11-30); S3 says the same of a destination that is gone, so the tries end after 54 s
+            if NOT_VALIDATED not in str(err) or attempt == 9:
+                raise
+            log(f"not yet  S3 cannot validate the entry's function; written again in 6 s (try {attempt + 1} of 10)")
+            sleep(6)
 
 
 def remove_entry(s3, bucket: str, entry_id: str) -> bool:
@@ -313,7 +322,7 @@ def up(sess=None, email: str | None = None, deps: bool = True, log=print, sleep=
             raise
     add_entry(s3, bucket, {"Id": n["entry"], "LambdaFunctionArn": check_arn, "Events": ["s3:ObjectCreated:*"],
                            "Filter": {"Key": {"FilterRules": [{"Name": "prefix", "Value": "raw/trip-events/"},
-                                                              {"Name": "suffix", "Value": ".jsonl"}]}}})
+                                                              {"Name": "suffix", "Value": ".jsonl"}]}}}, sleep, log)
     record("s3-notification", n["entry"], "created", script=SCRIPT, clean=CLEAN)
     log(f"trigger  {n['entry']}: raw/trip-events/*.jsonl -> {n['check']}")
     return n

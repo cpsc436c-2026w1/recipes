@@ -330,7 +330,8 @@ def step_ddl(context, table, location, partition):
 
 @then('one Athena statement creates the view "{view}"')
 def step_view(context, view):
-    assert len([q for q in context.calls.queries if f"CREATE OR REPLACE VIEW {view} AS" in q]) == 1
+    db, _, name = view.partition(".")          # the statement quotes the database name (a name may start with a digit)
+    assert len([q for q in context.calls.queries if f'CREATE OR REPLACE VIEW "{db}".{name} AS' in q]) == 1
 
 
 @then("the table is created with snapshots kept for {seconds:d} seconds and at least {n:d} of them")

@@ -7,10 +7,18 @@ from moto import mock_aws
 
 import clean_up
 import infra
+import request_count
 import run as main_run
+from tags import record, recorded
 
 PREFIX = "recipe-test"
 REGION = "ca-central-1"
+TRAIL = f"{PREFIX}-sqs-requests"
+
+
+@pytest.fixture(autouse=True)
+def _ledger(tmp_path, monkeypatch):
+    monkeypatch.setenv("LEDGER", str(tmp_path / "ledger.jsonl"))      # never the folder's own ledger
 
 
 def load(name, rel):
@@ -166,3 +174,67 @@ def test_a_run_that_fails_while_deploying_still_cleans_up(monkeypatch):
     assert s.client("kinesis").list_streams()["StreamNames"] == []
     assert s.client("lambda").list_functions()["Functions"] == []
     assert s.client("dynamodb").list_tables()["TableNames"] == []
+
+
+# ---------- the optional trail of scripts/request_count.py: an account that refuses CloudTrail, and what is left
+
+@mock_aws
+def test_a_refused_trail_look_up_is_not_a_failure_when_the_ledger_has_no_trail_of_this_folder(monkeypatch, capsys):
+    s = OneSession()
+    refuse(s.client("cloudtrail"), "get_trail", "AccessDeniedException", times=99)     # seen live, on GetTrail
+    steps = clean_up.clean(s, PREFIX)
+    assert steps.failed == []
+    note = (f"trail {TRAIL}: not looked up, CloudTrail refused the call and the ledger has no trail made by "
+            f"request_count.py")
+    assert steps.absent[-2:] == [note, f"bucket of trail {TRAIL}"]
+    assert f"absent   {note}" in capsys.readouterr().out
+    monkeypatch.setenv("PREFIX", PREFIX)
+    monkeypatch.setattr(clean_up.boto3, "Session", lambda **kw: s)
+    assert clean_up.main(["--yes"]) == 0
+
+
+@mock_aws
+def test_a_refused_trail_look_up_fails_the_clean_up_when_the_ledger_says_this_folder_made_the_trail(capsys):
+    s = OneSession()
+    request_count.up(s, PREFIX)
+    refuse(s.client("cloudtrail"), "get_trail", "AccessDeniedException", times=99)
+    steps = clean_up.clean(s, PREFIX)                       # a trail bills while it exists: not knowing is a failure
+    assert len(steps.failed) == 1 and steps.failed[0].startswith(f"trail {TRAIL}: AccessDeniedException")
+    assert "NOT complete" in capsys.readouterr().out
+    assert steps.report(log=lambda line: None) == 1
+
+
+@mock_aws
+def test_a_refused_trail_delete_is_a_failure_whatever_the_ledger_says():
+    s = OneSession()
+    n = request_count.up(s, PREFIX)
+    record("cloudtrail-trail", n["trail"], "deleted")       # the ledger no longer says created; the trail is there
+    refuse(s.client("cloudtrail"), "delete_trail", "AccessDeniedException", times=99)
+    steps = clean_up.clean(s, PREFIX)
+    assert len(steps.failed) == 1 and steps.failed[0].startswith(f"trail {TRAIL}: AccessDeniedException")
+    assert not any(TRAIL in x for x in steps.removed)       # nothing is reported removed
+
+
+@mock_aws
+def test_a_bucket_left_without_its_trail_is_deleted_not_only_reported():
+    s = OneSession()
+    n = request_count.up(s, PREFIX)
+    s3 = s.client("s3")
+    s.client("cloudtrail").delete_trail(Name=n["trail"])
+    s3.put_object(Bucket=n["bucket"], Key="AWSLogs/x.json.gz", Body=b"x")
+    what = f"bucket {n['bucket']} (1 objects)"
+    assert what in clean_up.clean(s, PREFIX, dry_run=True).removed                      # listed, and still there
+    assert n["bucket"] in [b["Name"] for b in s3.list_buckets()["Buckets"]]
+    steps = clean_up.clean(s, PREFIX)
+    assert steps.failed == [] and what in steps.removed
+    assert n["bucket"] not in [b["Name"] for b in s3.list_buckets()["Buckets"]]
+
+
+@mock_aws
+def test_down_writes_deleted_to_the_ledger_for_the_trail_and_the_bucket():
+    s = boto3.Session(region_name=REGION)
+    n = request_count.up(s, PREFIX)
+    request_count.down(s, PREFIX, dry_run=True)
+    assert recorded("cloudtrail-trail", n["trail"]) == "created"                        # a dry run records nothing
+    assert request_count.down(s, PREFIX) == [f"trail {n['trail']}", f"bucket {n['bucket']} (0 objects)"]
+    assert (recorded("cloudtrail-trail", n["trail"]), recorded("s3-bucket", n["bucket"])) == ("deleted", "deleted")

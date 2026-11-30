@@ -156,7 +156,8 @@ match.
 - **R61** (complex) While nothing of the recipe is left, when `scripts/clean_up.py --yes` runs, the recipe shall report every
   resource as absent and exit with code 0.
 - **R62** (unwanted) If AWS refuses a step of the clean-up, then the recipe shall print that step as `FAILED`,
-  attempt every other step, and exit with code 1.
+  attempt every other step, and exit with code 1. A refused look-up of the request-count trail is not such a step when
+  the ledger has no trail made by `scripts/request_count.py`: the recipe prints that it was not looked up.
 - **R63** (ubiquitous) The recipe shall remove only resources with the exact names it builds from `$PREFIX`.
 - **R64** (complex) While the stream, a table, a mapping or the schedule group is still being deleted, when
   `scripts/clean_up.py --yes` runs, the recipe shall report it as already being deleted and not ask for its deletion again.

@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 import boto3
+from botocore.exceptions import ClientError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from demo_up import names  # noqa: E402
@@ -39,16 +40,24 @@ def main(argv=None) -> int:
     from tags import record                 # scripts/lake.py down deletes the slot files of the run ids recorded here
     record("s3-replay", args.run_id, "created", script="scripts/demo_run.py", clean="scripts/lake.py down")
     athena = sess.client("athena")
-    qid = athena.start_query_execution(
-        QueryString=f"SELECT count(*) AS deliveries FROM {n['database']}.{n['glue_table']}",
-        WorkGroup=n["workgroup"])["QueryExecutionId"]
-    while (state := athena.get_query_execution(QueryExecutionId=qid)["QueryExecution"]["Status"]["State"]) in (
-            "QUEUED", "RUNNING"):
-        time.sleep(2)
-    rows = athena.get_query_results(QueryExecutionId=qid)["ResultSet"]["Rows"] if state == "SUCCEEDED" else []
-    print(f"athena   {state}: {rows[1]['Data'][0].get('VarCharValue') if len(rows) > 1 else '-'} deliveries in the lake")
+    try:
+        # The database name is quoted: Athena refuses an unquoted name that starts with a digit in a query (a PREFIX
+        # such as 436c-team gives one).
+        qid = athena.start_query_execution(
+            QueryString=f"SELECT count(*) AS deliveries FROM \"{n['database']}\".{n['glue_table']}",
+            WorkGroup=n["workgroup"])["QueryExecutionId"]
+    except ClientError as err:              # a refused start gives no query id: the run's other evidence is kept
+        qid, state = None, "refused"
+        print(f"athena   refused: {err.response['Error']['Code']}: {err.response['Error']['Message']}")
+    else:
+        while (state := athena.get_query_execution(QueryExecutionId=qid)["QueryExecution"]["Status"]["State"]) in (
+                "QUEUED", "RUNNING"):
+            time.sleep(2)
+        rows = athena.get_query_results(QueryExecutionId=qid)["ResultSet"]["Rows"] if state == "SUCCEEDED" else []
+        print(f"athena   {state}: {rows[1]['Data'][0].get('VarCharValue') if len(rows) > 1 else '-'} "
+              f"deliveries in the lake")
     ev.mkdir(parents=True, exist_ok=True)
-    (ev / "queries.json").write_text(json.dumps([qid]))
+    (ev / "queries.json").write_text(json.dumps([qid] if qid else []))
     time.sleep(60)          # the function reads the stream about once a second; let it finish the last batches
     return 0 if state == "SUCCEEDED" else 1
 

@@ -80,6 +80,6 @@ LOCATION 's3://$BUCKET/$D/data/'"
 
 say "7. Trips per pickup zone, from the copy (the live table is not touched)"
 athena "SELECT Item.pickup_zone.S AS zone, count(*) AS trips, avg(CAST(Item.fare_quote.N AS double)) AS avg_fare
-FROM $DB.trips_export GROUP BY 1 ORDER BY 1"
+FROM \"$DB\".trips_export GROUP BY 1 ORDER BY 1"
 
 finish

@@ -124,7 +124,7 @@ def estimate(files_before: int, marked_files: list[int], statements: int) -> flo
 
 
 def count_by_zone_sql(db: str, table: str, first: str) -> str:
-    return (f"SELECT pickup_zone_id, count(*) AS trips FROM {db}.{table} WHERE dt >= '{first}' "
+    return (f"SELECT pickup_zone_id, count(*) AS trips FROM \"{db}\".{table} WHERE dt >= '{first}' "
             f"AND event_type = 'trip_requested' GROUP BY 1 ORDER BY 1")
 
 

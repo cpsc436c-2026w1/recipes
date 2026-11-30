@@ -30,7 +30,8 @@ def source_sql(database: str, bucket: str, todo: dict[str, list[str]]) -> str:
             f"CAST(from_iso8601_timestamp(event_time) AS date) AS event_day, delivery_id, "
             f"CAST(from_iso8601_timestamp(received_time) AS timestamp(6)) AS received_time, source_key "
             f"FROM (SELECT *, {source_key_sql(bucket)} AS source_key, row_number() OVER (PARTITION BY event_id "
-            f"ORDER BY received_time) AS n FROM {database}.trip_events_stage "
+            # the database name is quoted: Athena refuses an unquoted name that starts with a digit in a query
+            f"ORDER BY received_time) AS n FROM \"{database}\".trip_events_stage "
             f"WHERE dt IN ({days}) AND \"$path\" IN ({paths})) WHERE n = 1)")
 
 

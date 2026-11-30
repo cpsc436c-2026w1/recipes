@@ -174,6 +174,30 @@ def _queue_url(sess, name):
     return sess.client("sqs").get_queue_url(QueueName=name)["QueueUrl"]
 
 
+def _replay_files(sess, run_id) -> tuple[str, list[dict]]:
+    """The lake bucket and the object versions in it that one replay wrote. The ledger row `s3-replay` is a marker
+    with a run id for its name (scripts/demo_run.py writes it); the files are the ones scripts/lake.py `own_raw`
+    gives for that run id alone. A bucket that is gone holds none."""
+    import lake
+    s3, bucket = sess.client("s3"), lake.bucket_name(sess)
+    try:
+        found = [{"Key": v["Key"], "VersionId": v["VersionId"]}
+                 for page in s3.get_paginator("list_object_versions").paginate(Bucket=bucket, Prefix=lake.RAW)
+                 for v in page.get("Versions", []) + page.get("DeleteMarkers", [])]
+    except ClientError as err:
+        if _gone(err, "NoSuchBucket", "404"):
+            return bucket, []
+        raise
+    own = set(lake.own_raw({v["Key"] for v in found}, [{"type": "s3-replay", "name": run_id, "state": "created"}]))
+    return bucket, [v for v in found if v["Key"] in own]
+
+
+def _replay_delete(sess, run_id):
+    bucket, objs = _replay_files(sess, run_id)
+    for i in range(0, len(objs), 1000):
+        sess.client("s3").delete_objects(Bucket=bucket, Delete={"Objects": objs[i:i + 1000], "Quiet": True})
+
+
 KINDS: dict[str, Kind] = {
     "s3-bucket": Kind("S3 bucket", _bucket_exists, _delete_bucket, "HeadBucket"),
     "kinesis-stream": Kind("Kinesis data stream", _stream_exists,
@@ -227,6 +251,10 @@ KINDS: dict[str, Kind] = {
                      lambda s, n: s.client("scheduler").delete_schedule(**_schedule(n)), "GetSchedule"),
     "s3-notification": Kind("S3 notification entry", _notification_exists, _notification_delete,
                             "GetBucketNotificationConfiguration"),
+    # "delete by hand" until the live teardown of this recipe's own run (2026-11-30): the row is on every ledger
+    # scripts/demo_run.py wrote, and scripts/lake.py down deletes the files but does not write the row's `deleted` line
+    "s3-replay": Kind("S3 files of a replay", lambda s, n: bool(_replay_files(s, n)[1]), _replay_delete,
+                      "ListObjectVersions"),
 }
 
 

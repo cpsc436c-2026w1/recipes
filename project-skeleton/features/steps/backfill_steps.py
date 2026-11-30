@@ -599,8 +599,8 @@ def step_items(context, table, n):
 
 @then("the script waited twice, under limits of {a} s and {b} s")
 def step_waits(context, a, b):
-    waits = support.WAITS
-    assert len(waits) == 2 and 0 <= waits[0] < float(a) and 0 <= waits[1] < float(b), waits
+    waits = support.WAITS                    # written down rounded to a millisecond, so a wait just under its limit reads as the limit
+    assert len(waits) == 2 and 0 <= waits[0] <= float(a) and 0 <= waits[1] <= float(b), waits
 
 
 @then('the run stops with an error that holds "{text}" and the first unprocessed trip_id')

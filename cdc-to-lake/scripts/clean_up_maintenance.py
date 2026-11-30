@@ -68,7 +68,8 @@ class Steps:
 
 def count_day(athena, cfg: cd.Config, day: str) -> int:
     db, table = cfg.raw_table
-    return int(athena.run(f"SELECT count(*) AS n FROM {db}.{table} WHERE dt = '{day}'", cfg.workgroup, db)[0]["n"])
+    # the database name is quoted: Athena refuses an unquoted name that starts with a digit in a query
+    return int(athena.run(f"SELECT count(*) AS n FROM \"{db}\".{table} WHERE dt = '{day}'", cfg.workgroup, db)[0]["n"])
 
 
 def restore_day(night: cd.Night, moved: dict, steps: Steps) -> None:

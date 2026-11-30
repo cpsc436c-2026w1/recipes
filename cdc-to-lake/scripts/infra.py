@@ -97,7 +97,9 @@ def create_lake_table(glue, athena, s: Settings, account: str) -> None:
     out = s.athena_output(account)
     athena_q.run(athena, sql("create_table", database=s.database, table=s.lake_table,
                              location=s.location(account)), s.workgroup, out)
-    athena_q.run(athena, sql("current_view", view=f"{s.database}.{s.view}", table=f"{s.database}.{s.lake_table}"),
+    # The database name is quoted in the view statement: Athena refuses an unquoted name that starts with a digit
+    # in a query (a PREFIX such as 436c-team gives one). The table DDL above takes the name as it is.
+    athena_q.run(athena, sql("current_view", view=f'"{s.database}".{s.view}', table=f'"{s.database}".{s.lake_table}'),
                  s.workgroup, out)
 
 
