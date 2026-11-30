@@ -295,7 +295,7 @@ The table lists the packages the recipes use, their purposes and the recipes whe
 | [Playwright](https://playwright.dev/python/) | opening a page in a browser, in the scenarios tagged `@browser`; skipped when Chromium is not installed | dashboard-chat, lambda-dynamodb |
 | [marimo](https://marimo.io/) | the search demo notebook | zero-etl-search (`demo/`) |
 | [PyYAML](https://pyyaml.org/) | reading YAML files: eval cases, stub data, a pipeline definition | prompt-optimization, zero-etl-search |
-| [uvicorn](https://www.uvicorn.org/) | running the HTTP server | llm-gateway (`ext-deploy/`), mcp-server-minimal |
+| [uvicorn](https://uvicorn.dev/) | running the HTTP server | llm-gateway (`ext-deploy/`), mcp-server-minimal |
 | [tzdata](https://pypi.org/project/tzdata/) | time zone data for Python's `zoneinfo` where the system has none (simulated-runs uses it; the other three declare it) | cost-and-teardown, lambda-dynamodb, s3-event-etl, simulated-runs |
 
 ### Worth looking into
