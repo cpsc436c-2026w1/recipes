@@ -8,7 +8,7 @@ built the way it is, as well as how.
 Recipes are not assignments and are not graded. Use one when your project needs the piece, copy what you need, and
 change the names and the data to your own.
 
-The course recommends the recipes and does not require them: a team may copy a whole recipe, take one part of it, or build that part its own way.
+Recipes are recommended (every recipe passes its tests offline, most have a captured run on AWS, and they sometimes capture non-obvious points your team might need), but they are *not required*: a team may copy a whole recipe, take one part of it, or build that part its own way. We are pretty sure every team will find at least a couple useful.
 
 ## Checkpoint 2 starting routes
 
@@ -100,26 +100,35 @@ and `ext-*`, and its README compares them in one table.
 | Operational store to the lake | [dynamodb](dynamodb/) `ext-nightly-report/`; [cdc-to-lake](cdc-to-lake/) `main/` |
 | Change data capture | [cdc-to-lake](cdc-to-lake/) `main/` |
 | Lag monitoring | [cdc-to-lake](cdc-to-lake/) `ext-lag-alarm/` |
-| Table maintenance | [cdc-to-lake](cdc-to-lake/) `ext-maintenance/` |
-| Scheduled merge with late data | [cdc-to-lake](cdc-to-lake/) `ext-scheduled-merge/` |
+| Table maintenance, compaction by a rule | [cdc-to-lake](cdc-to-lake/) `ext-maintenance/` |
+| Scheduled merge with late data, late data correction | [cdc-to-lake](cdc-to-lake/) `ext-scheduled-merge/` |
+| Layout experiment | [lake-layout-experiment](lake-layout-experiment/) |
 | File checks and quarantine as files land | [s3-event-etl](s3-event-etl/) `pipeline/` |
 | Backfill of past data | [project-skeleton](project-skeleton/) `ext-backfill/` |
 | Rollback or schema evolution | [cdc-to-lake](cdc-to-lake/) `ext-rollback-or-schema/` |
 | Dashboard / page with freshness | [lambda-dynamodb](lambda-dynamodb/) `ext-dashboard-page/` |
-| Chat on the dashboard | [dashboard-chat](dashboard-chat/) `main/`, `ext-shiny-app/` |
+| Chat on the dashboard | [dashboard-chat](dashboard-chat/) `main/`, `ext-shiny-app/`, `ext-feedback/` (a user's thumbs up or down on an answer, stored with its trace) |
+| Athena as the chat's engine | [dashboard-chat](dashboard-chat/) `ext-athena-engine/` |
 | Answer or retrieval cache | [dashboard-chat](dashboard-chat/) `ext-answer-cache/`; [llm-state-dynamodb](llm-state-dynamodb/) `ext-answer-cache/` |
 | Guardrails with a red-team log; injection through stored text (rider comments reach the model only through a tool whose SQL the code writes, as marked data; a citation check and a number check in code; typed attacks and attacks in data rows counted apart, with an eval of 16 cases × 3 runs) | [dashboard-chat](dashboard-chat/) `ext-guardrails-redteam/` |
 | Trace analysis and alarms | [dashboard-chat](dashboard-chat/) `ext-trace-alarms/`; [llm-state-dynamodb](llm-state-dynamodb/) `ext-traces/`; [limits-and-alarms](limits-and-alarms/) `main/`; [lambda-dynamodb](lambda-dynamodb/) `ext-metrics/` |
 | Latency experiments | [lambda-dynamodb](lambda-dynamodb/) `ext-read-path/` |
 | Nearby and nearest-N lookups by key | [dynamodb](dynamodb/) `ext-nearby/` |
-| Agent under controlled autonomy | [limits-and-alarms](limits-and-alarms/) `ext-runaway-loop/` |
+| Vector search over text stored in DynamoDB, with filters | [dynamodb](dynamodb/) `ext-vector-search/` |
+| Redeploying a changed function | [lambda-dynamodb](lambda-dynamodb/) `ext-redeploy/` |
+| Agent under controlled autonomy | [limits-and-alarms](limits-and-alarms/) `ext-runaway-loop/`; [agent-agentcore](agent-agentcore/) `main/`, `ext-sdk-lambda/` |
 | Hybrid retrieval with an eval | [hybrid-retrieval-eval](hybrid-retrieval-eval/) `main/`, `ext-filters/`; [zero-etl-search](zero-etl-search/) `main/`, `demo/`, `ext-embeddings/` |
+| A search index kept in step by a managed pipeline, with no sync code (OpenSearch Ingestion; it does not run in the course sandbox, see its README) | [zero-etl-search](zero-etl-search/) `ext-zero-etl/` |
 | Model routing, cheap model first | [model-routing](model-routing/) `main/`, `ext-eval/`; [hybrid-retrieval-eval](hybrid-retrieval-eval/) `ext-model-routing/` |
-| MCP server | [mcp-server-minimal](mcp-server-minimal/) `main/`, `ext-confirmed-write/` |
+| MCP server | [mcp-server-minimal](mcp-server-minimal/) `main/`, `ext-confirmed-write/`; [agent-agentcore](agent-agentcore/) `main/` (the agent's tools behind an AgentCore Gateway) |
 | Prompt optimisation, with an eval example (part of the generative-AI-first shape, not an extension on the proposal page) | [prompt-optimization](prompt-optimization/) `main/`, `ext-gepa-direct/`, `ext-eval-matrix/` |
 | Eval per group of questions, a paired comparison of two alternatives, a version without the model | [prompt-optimization](prompt-optimization/) `ext-eval-matrix/` (`--case rides`, `--compare A,B`) |
 | Every model call (any GenAI extension) | [llm-gateway](llm-gateway/) `main/`; check the endpoint first with [llm-probes](llm-probes/) |
+| What a model endpoint supports, checked before you design on it (structured output, tool calls, streaming, prompt cache, reply control, embeddings) | [llm-probes](llm-probes/) `main/`, `ext-structured-output/`, `ext-tool-calls/`, `ext-streaming/`, `ext-prompt-cache/`, `ext-reply-control/`, `ext-embeddings/` |
+| Model calls in a fixed workflow (prompt chain, parallel calls, evaluator-optimizer) | [workflow-patterns](workflow-patterns/) `main/` |
 | Your own gateway in front of a provider key | [llm-gateway](llm-gateway/) `ext-deploy/` |
+| Simulated data with known answers, for demos and checks (any extension) | [simulated-runs](simulated-runs/) |
+| Every resource on one list, what a run costs, and a teardown (any extension that creates resources) | [cost-and-teardown](cost-and-teardown/) |
 
 ## Recipes by problem
 
@@ -176,16 +185,16 @@ run once.
 | Compaction job for small files; snapshot expiry | [cdc-to-lake](cdc-to-lake/) `ext-maintenance/` |
 | CloudWatch alarm on late or missing data in the lake | [cdc-to-lake](cdc-to-lake/) `ext-lag-alarm/` |
 | Rollback of a bad load, or a schema change, on an Iceberg table | [cdc-to-lake](cdc-to-lake/) `ext-rollback-or-schema/` |
-| S3 landing bucket and an S3 event that starts a check of each file; bad rows set aside | [s3-event-etl](s3-event-etl/) `main/` |
-| Glue job that loads files into an Iceberg table | [s3-event-etl](s3-event-etl/) `main/` |
+| S3 landing bucket and an S3 event that starts a check of each file; bad rows set aside | [s3-event-etl](s3-event-etl/) |
+| Glue job that loads files into an Iceberg table | [s3-event-etl](s3-event-etl/) |
 | One-off load of history (CTAS, DynamoDB import or batch writes) | [project-skeleton](project-skeleton/) `ext-backfill/` |
 | Nightly export of a DynamoDB table to S3 for reports | [dynamodb](dynamodb/) `ext-nightly-report/` |
-| Lake table layout (Hive or Iceberg, with or without partitions) | [lake-layout-experiment](lake-layout-experiment/) `main/` |
-| DuckDB in a Lambda function instead of Athena | [lake-layout-experiment](lake-layout-experiment/) `main/` |
+| Lake table layout (Hive or Iceberg, with or without partitions) | [lake-layout-experiment](lake-layout-experiment/) |
+| DuckDB in a Lambda function instead of Athena | [lake-layout-experiment](lake-layout-experiment/) |
 | Athena workgroup with a limit on Data scanned | [dashboard-chat](dashboard-chat/) `ext-athena-engine/` |
-| First end-to-end slice of the system, per project shape | [project-skeleton](project-skeleton/) `main/` |
-| Simulated events with known faults, replayed into a stream, queue or API | [simulated-runs](simulated-runs/) `main/` |
-| Cost script, inventory, tags, teardown | [cost-and-teardown](cost-and-teardown/) `main/` |
+| First end-to-end slice of the system, per project shape | [project-skeleton](project-skeleton/) |
+| Simulated events with known faults, replayed into a stream, queue or API | [simulated-runs](simulated-runs/) |
+| Cost script, inventory, tags, teardown | [cost-and-teardown](cost-and-teardown/) |
 | AWS Budgets alert and CloudWatch alarms for a Lambda function; SNS topic for alarm email; CloudWatch dashboard | [limits-and-alarms](limits-and-alarms/) `main/` |
 | Cap on an agent's model and tool calls | [limits-and-alarms](limits-and-alarms/) `ext-runaway-loop/` |
 | Model call through the course LLM gateway | [llm-gateway](llm-gateway/) `main/` |
@@ -264,17 +273,30 @@ The table lists the packages the recipes use, their purposes and the recipes whe
 | [uv](https://docs.astral.sh/uv/) and [`pyproject.toml`](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) | `uv sync` installs the dependency versions recorded in `uv.lock`. `uv run` runs tests and scenarios with commands such as `uv run pytest -q` and `uv run behave`. | every recipe |
 | [boto3](https://docs.aws.amazon.com/boto3/latest/) | AWS calls in the scripts and clean-up; see each recipe's README for details | the recipes with an AWS part, listed under their "AWS permissions" |
 | [moto](https://docs.getmoto.org/en/latest/) | a stand-in for AWS in the offline tests | the recipes with an AWS part |
-| [Pydantic](https://pydantic.dev/docs/validation/latest/get-started/) | the event models every line is validated against | cdc-to-lake, cost-and-teardown, lambda-dynamodb, s3-event-etl, simulated-runs |
-| [HTTPX](https://www.python-httpx.org/) | HTTP calls to the course LLM gateway and to other model endpoints | dashboard-chat, hybrid-retrieval-eval, llm-gateway, llm-probes, model-routing, zero-etl-search |
-| [DuckDB](https://duckdb.org/docs/2.0/clients/python/overview.html) | SQL over local files in the offline runs | cdc-to-lake, dashboard-chat, lambda-dynamodb, mcp-server-minimal, project-skeleton, prompt-optimization, s3-event-etl, simulated-runs |
+| [Pydantic](https://pydantic.dev/docs/validation/latest/get-started/) | the event models every line is validated against; typed settings and typed model output in agent-agentcore | agent-agentcore, cdc-to-lake, cost-and-teardown, lambda-dynamodb, s3-event-etl, simulated-runs, streaming-ingestion |
+| [HTTPX](https://www.python-httpx.org/) | HTTP calls to the course LLM gateway and to other model endpoints | agent-agentcore, dashboard-chat, hybrid-retrieval-eval, llm-gateway, llm-probes, model-routing, workflow-patterns, zero-etl-search |
+| [DuckDB](https://duckdb.org/docs/2.0/clients/python/overview.html) | SQL over local files in the offline runs; in lake-layout-experiment and agent-agentcore (`ext-sdk-lambda/`) also the engine inside a Lambda function | agent-agentcore, cdc-to-lake, dashboard-chat, lake-layout-experiment, lambda-dynamodb, mcp-server-minimal, project-skeleton, prompt-optimization, s3-event-etl, simulated-runs |
 | [pytest](https://docs.pytest.org/en/stable/) | offline tests; run `uv run pytest -q` inside a recipe folder | every recipe |
 | [behave](https://behave.readthedocs.io/en/latest/) | scenarios that check the requirements in the recipe's Requirements section; run `uv run behave` inside a recipe folder | every recipe with a Requirements section |
 | [DSPy](https://dspy.ai/) and [GEPA](https://github.com/gepa-ai/gepa) | prompt optimization; see the recipe's README for each package's role | prompt-optimization |
-| [SciPy](https://scipy.org/) and [NumPy](https://numpy.org/) | the exact McNemar test and the stratified bootstrap of the eval matrix | prompt-optimization |
-| [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | a Model Context Protocol (MCP) server and a client that connects to the server | mcp-server-minimal |
-| [querychat](https://posit-dev.github.io/querychat/) and [Shiny for Python](https://shiny.posit.co/py/) | a chat web page over a data table; see the recipe's README for each package's role | dashboard-chat (`ext-shiny-app/`) |
+| [SciPy](https://scipy.org/) and [NumPy](https://numpy.org/) | the exact McNemar test and the stratified bootstrap of the eval matrix | prompt-optimization; NumPy also in hybrid-retrieval-eval (vector math for the embeddings) |
+| [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | a Model Context Protocol (MCP) server and a client that connects to the server | agent-agentcore, mcp-server-minimal |
+| [querychat](https://posit-dev.github.io/querychat/) and [Shiny for Python](https://shiny.posit.co/py/), with [chatlas](https://posit-dev.github.io/chatlas/) and [pandas](https://pandas.pydata.org/) | a chat web page over a data table (the `app` dependency group); see the recipe's README for each package's role | dashboard-chat (`ext-shiny-app/`) |
 | [opensearch-py](https://docs.opensearch.org/latest/clients/python-low-level/) | signed requests to an OpenSearch Serverless collection; see the recipes' READMEs for details | hybrid-retrieval-eval, zero-etl-search |
 | [PyIceberg](https://py.iceberg.apache.org/) | rollback of the Iceberg table and changes to its schema | cdc-to-lake |
+| [PyArrow](https://arrow.apache.org/docs/python/) | reading and writing Parquet files | cdc-to-lake, project-skeleton |
+| [sqlglot](https://sqlglot.com/) | parsing SQL that a model wrote, so that app code can check it before it runs | agent-agentcore, dashboard-chat |
+| [OpenAI Python library](https://github.com/openai/openai-python) | the client for the course LLM gateway, which speaks the OpenAI chat format | project-skeleton (`rep-genai-first/`); agent-agentcore, through the `[openai]` extras of Strands and Pydantic AI |
+| [Strands Agents](https://strandsagents.com/) | the agent loop, its hooks (caps, approval before a write) and its tools | agent-agentcore |
+| [Pydantic AI](https://pydantic.dev/docs/ai/overview/) | the same agent built with a second framework, with typed output | agent-agentcore (`ext-sdk-lambda/`) |
+| [Inspect](https://inspect.aisi.org.uk/) | the eval of the whole agent: a task, a solver and a scorer in code (`agent-client-protocol` is pinned for it) | agent-agentcore |
+| [Logfire](https://pydantic.dev/docs/logfire/get-started/) | traces of the agent, sent only when `LOGFIRE_ENABLED=true` | agent-agentcore |
+| [pydantic-settings](https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/) | settings read from the environment | agent-agentcore, workflow-patterns |
+| [Playwright](https://playwright.dev/python/) | opening a page in a browser, in the scenarios tagged `@browser`; skipped when Chromium is not installed | dashboard-chat, lambda-dynamodb |
+| [marimo](https://marimo.io/) | the search demo notebook | zero-etl-search (`demo/`) |
+| [PyYAML](https://pyyaml.org/) | reading YAML files: eval cases, stub data, a pipeline definition | prompt-optimization, zero-etl-search |
+| [uvicorn](https://www.uvicorn.org/) | running the HTTP server | llm-gateway (`ext-deploy/`), mcp-server-minimal |
+| [tzdata](https://pypi.org/project/tzdata/) | time zone data for Python's `zoneinfo` where the system has none (simulated-runs uses it; the other three declare it) | cost-and-teardown, lambda-dynamodb, s3-event-etl, simulated-runs |
 
 ### Worth looking into
 
@@ -283,11 +305,7 @@ past a recipe.
 
 | Package | What it is |
 |---|---|
-| [pydantic-settings](https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/) | settings read from the environment, built on Pydantic (which simulated-runs uses) |
-| [Pydantic AI](https://pydantic.dev/docs/ai/overview/) and [Pydantic Evals](https://pydantic.dev/docs/ai/evals/evals/) | an agent framework and an evaluation library from the Pydantic project |
-| [Logfire](https://pydantic.dev/docs/logfire/get-started/) | tracing and logs for Python apps; Logfire is built on OpenTelemetry |
-| [Inspect](https://inspect.aisi.org.uk/) | a framework for LLM evaluations |
-| [Strands Agents](https://strandsagents.com/) | an open source toolkit for building AI agents in Python and TypeScript |
+| [Pydantic Evals](https://pydantic.dev/docs/ai/evals/evals/) | an evaluation library from the Pydantic project |
 | [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) | a Python framework for agents that hand work to each other and call tools |
 | [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) | agents and workflows written as a graph of steps with saved state |
 | [Agent Development Kit (ADK)](https://adk.dev/) | Google's framework for building and deploying agents |

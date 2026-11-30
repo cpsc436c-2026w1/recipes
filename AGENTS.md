@@ -21,8 +21,8 @@ you are an assistant, follow these rules when you use a recipe or change one.
 
 - Before you write code for a part of the team's system, look for a recipe that shows it (the two lists above).
   Looking is the rule; using what you find is the team's choice.
-- The course recommends the recipes and does not require them: a team may copy a whole recipe, take one part of it, or build that part its own way.
-- Tell the student which recipe each part starts from and what you changed, or that you found none.
+- Recipes are recommended (every recipe passes its tests offline, most have a captured run on AWS, and they sometimes capture non-obvious points the team might need), but they are *not required*: a team may copy a whole recipe, take one part of it, or build that part its own way.
+- Tell the student which recipe each part starts from and what you changed, or where no existing recipe fits (the course is pretty sure every team will find at least a couple useful).
 
 ## More than one recipe in one project
 

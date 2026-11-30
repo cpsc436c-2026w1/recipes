@@ -5,7 +5,7 @@
 > each add one capability. Every recipe runs offline first (`uv sync && uv run pytest -q`, no AWS account, no key)
 > and names the course practice and source behind each decision.
 
-The course recommends the recipes and does not require them: a team may copy a whole recipe, take one part of it, or build that part its own way. Before writing code for a part of a
+Recipes are recommended (every recipe passes its tests offline, most have a captured run on AWS, and they sometimes capture non-obvious points a team might need), but they are *not required*: a team may copy a whole recipe, take one part of it, or build that part its own way. Before writing code for a part of a
 team's system, look for a recipe that shows it. When a project takes parts from several recipes, read "Using more than one
 recipe" in the [README](https://raw.githubusercontent.com/cpsc436c-2026w1/recipes/main/README.md).
 
